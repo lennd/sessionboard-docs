@@ -1,0 +1,105 @@
+---
+title: "Cadmium Eventscribe"
+description: "Push accepted speakers and sessions from Sessionboard to Cadmium's Eventscribe Education Harvester as presenters and presentations, with each presentation's roster and roles."
+---
+
+import { Note, Tip, Warning, Steps, Step } from '@compat';
+
+Cadmium's Eventscribe powers the attendee app and online program for many association meetings. Its **Education Harvester** holds the presenters and presentations that Eventscribe shows. Connect Sessionboard to Harvester and Sessionboard pushes your accepted sessions and their speakers there, so the program in Eventscribe matches the program you manage in Sessionboard.
+
+The sync runs one way, from Sessionboard to Cadmium. Sessionboard stays the source of truth: edits made in Harvester are overwritten on the next sync.
+
+<Note>
+Cadmium Eventscribe is turned on by Sessionboard for each organization. If you don't see it in **Apps**, ask your Sessionboard contact to turn it on.
+</Note>
+
+## Why use it
+
+Without the connection, someone exports accepted sessions and speakers and re-keys them into Harvester, then does it again every time a time, room or speaker changes. With it, Sessionboard creates and updates the presenters and presentations for you, including each presentation's speaker list and their roles.
+
+## Before you start
+
+- **A Harvester API key from Cadmium.** Cadmium issues one key per Cadmium event. Ask your Cadmium project manager for the Eventscribe Education Harvester API key for the event you're connecting.
+- **Matching time zones.** Sessionboard sends dates and 24-hour start and end times in the Sessionboard event's time zone. The Cadmium event must use the same zone, or every time will be off by the difference.
+- **Accepted sessions.** Only accepted sessions are sent. Every speaker you want in Cadmium needs a first name, last name and email.
+
+## Connect Cadmium
+
+Cadmium is set up at the **organization**, with one connection per Cadmium event.
+
+<Steps>
+<Step title="Add the connection">
+Go to **Apps > Cadmium Eventscribe** and add a connection. Give it a name, paste the **Eventscribe Harvester API key**, and choose **Save connection**. Sessionboard checks the key with Cadmium before saving. A wrong key is refused with Cadmium's message.
+</Step>
+<Step title="Map your event">
+Open **Map Events**, pick the Sessionboard event, and choose **Save mapping**.
+
+Leave **Cadmium event ID (eID) (optional)** blank. A key covers one Cadmium event, and Cadmium refuses that key whenever an eID is sent, even its own event ID. Fill in the eID only if Cadmium gave you a key that covers several events.
+</Step>
+<Step title="Choose the event settings">
+Select the mapped event to open **Event Settings**. See [Event settings](#event-settings).
+</Step>
+<Step title="Map the fields">
+Check **Map Speaker Fields** and **Map Session Fields**. Each row pairs a Sessionboard field (left) with the Cadmium Harvester field it fills (right). See [Field mappings](#field-mappings).
+</Step>
+<Step title="Run the first sync">
+On **Map Events**, choose **Sync** on the event's row. Sessionboard queues the sync and shows a confirmation. Check the presenters and presentations in Harvester once it finishes.
+</Step>
+</Steps>
+
+## Event settings
+
+Each mapped event has its own settings.
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Enable Continuous Sync** | Pushes the event to Cadmium about every 30 minutes until the event's end date. **Sync** still works when this is off. | Off |
+| **Session roles to sync** | Which session roles become Cadmium presenters, for example speaker, moderator or chair. | All roles |
+| **Delete presentations from Cadmium when a session is un-accepted or deleted** | Removes the presentation from Harvester when its session is no longer accepted or is deleted. | On |
+| **Send session file links** | Sends links to each session's files into a custom presentation field in Harvester. | Off |
+
+<Note>
+Continuous sync stops after the event's end date, as Cadmium requires. You can still choose **Sync** by hand after that.
+</Note>
+
+## What syncs
+
+| Sessionboard | Cadmium Harvester | Matched on |
+| --- | --- | --- |
+| Contacts on accepted sessions, in the roles you choose | Presenters | The Sessionboard contact ID, sent as the presenter's member number |
+| Accepted sessions | Presentations, with the presenter roster and each person's role | The Sessionboard session ID, sent as the presentation's external ID |
+
+Because presenters and presentations are matched on Sessionboard IDs, a second sync updates the same records instead of creating duplicates. Changing a speaker's email in Sessionboard updates the same presenter.
+
+Each presentation carries its date, start and end time in the event's time zone, room, track, session type, abstract and roster.
+
+## Field mappings
+
+The default mapping covers the fields Cadmium expects. The right-hand column lists **Cadmium's** fields, such as Presenter Prefix, Suffix, Degrees, LinkedIn and Twitter, or Session Name and Presenters. They are where the data lands in Harvester, not fields you need to create in Sessionboard. Pick the Sessionboard field that should fill each one, or leave a row empty to send nothing.
+
+Some fields are filled by the sync itself and can't be remapped:
+
+- **Presenters** is the session's roster, built from the roles you chose.
+- **Presentation date, start and end time** come from the session's schedule in the event's time zone.
+- **Session file links** go out only when **Send session file links** is on.
+
+## Not in this version
+
+- **Sponsors and exhibitors.** These live in Cadmium's Expo Harvester, which needs a separate key.
+- **Headshots.**
+- **Deleting presenters.** Cadmium has no way to delete a presenter, so presenters stay in Harvester when they leave a session. Removed presenters are listed in the sync log.
+- **Session files as uploads.** Files go as links only.
+
+## Troubleshooting
+
+**"Your APIKey does not grant you access to eventID …"**
+You entered an eID with a single-event key. Clear **Cadmium event ID (eID)** on the mapping and save.
+
+**"The service rejected these credentials: Invalid API key"**
+The key was not copied in full, or it belongs to a different Cadmium event. Ask Cadmium to confirm the key for this event.
+
+**Times are off by a few hours**
+The Sessionboard event and the Cadmium event use different time zones. Change one so they match, then sync again.
+
+**A session is missing in Harvester**
+Only accepted sessions are sent. Check the session's status, then choose **Sync**.
