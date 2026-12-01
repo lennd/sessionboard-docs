@@ -9,7 +9,7 @@ import { Note, Accordion, AccordionGroup } from '@compat';
 
 Swoogo is a conference management system that facilitates registration, attendee tracking, and automated marketing tools.
 
-Sessionboard users can connect their events with Swoogo and sync session and speaker data from Sessionboard to Swoogo. Optionally, each sync can also write Swoogo Registration IDs back to the event's contacts (see [Write back Swoogo Registration ID to contacts](#write-back-swoogo-registration-id-to-contacts)). The integration is a user-friendly process that facilitates data transfer to Swoogo once users have approved and scheduled their sessions in Sessionboard.
+Sessionboard users can connect their events with Swoogo and sync session and speaker data from Sessionboard to Swoogo. Optionally, each sync can also write Swoogo Registration IDs back to the event's contacts (see [Write back Swoogo Registration ID to contacts](#write-back-swoogo-registration-id-to-contacts)) and register the event's contacts in Swoogo (see [Sync contacts to Swoogo registrants](#sync-contacts-to-swoogo-registrants)). The integration is a user-friendly process that facilitates data transfer to Swoogo once users have approved and scheduled their sessions in Sessionboard.
 
 ## Why use it
 
@@ -19,7 +19,7 @@ Your program lives in Sessionboard and your registration lives in Swoogo. Connec
 
 ## Why use it
 
-The Swoogo integration keeps your session and speaker data in sync between Sessionboard and Swoogo. Writing the Swoogo Registration ID back to contacts closes the loop on the registration side, giving your team a single place to see both programme and registration data for every attendee. Choose an existing contact field or let Sessionboard create a dedicated read-only field automatically.
+The Swoogo integration keeps your session and speaker data in sync between Sessionboard and Swoogo. Writing the Swoogo Registration ID back to contacts closes the loop on the registration side, giving your team a single place to see both program and registration data for every attendee. Choose an existing contact field or let Sessionboard create a dedicated read-only field automatically.
 
 ## Connect integration
 Integrations are connected on the organization level in Sessionboard.
@@ -89,6 +89,32 @@ Turning the setting off stops the write-back. The field and the IDs already writ
 
 <Note>
 Reading the registrant list uses part of the Swoogo API allowance. If Swoogo's rate limit is reached, the sync stops and says when you can run it again.
+</Note>
+
+### Sync contacts to Swoogo registrants
+
+Turn on **Sync contacts to Swoogo registrants** to register the event's people in Swoogo: speakers, submitters, chairpersons, moderators and every custom role. Each contact becomes a registrant of the mapped Swoogo event, so your speakers appear on Swoogo's registrant list without anyone registering them by hand. The setting is off by default and is set per event mapping.
+
+When you turn it on and save:
+
+- **Registrant type field.** Sessionboard adds a **Swoogo Registrant Type** drop-down field to the event's contacts. Its options are the Swoogo event's registrant types, and they are refreshed from Swoogo every time you save the settings and every time you sync.
+- **Default registrant type.** Under **Default registrant type**, pick the type for contacts whose **Swoogo Registrant Type** is empty. Keep **Swoogo's default registrant type** to let Swoogo choose.
+
+Every sync, scheduled or manual, then creates or updates one registrant per contact. Syncing only selected sessions from the agenda leaves registrants alone.
+
+- **Matching.** A contact that holds a **Swoogo Registration ID** for a registrant of this Swoogo event updates that registrant. Otherwise the contact is matched to the registrant with the same email address, ignoring capitals and spaces around it. Only when neither exists does Sessionboard create a registrant. The registrant's ID is saved to the contact's **Swoogo Registration ID**, so the next sync updates the same registrant instead of adding another.
+- **What is sent.** Email, first name, last name and registrant type. Empty names are not sent, so they never clear a name already in Swoogo. A changed email or name in Sessionboard reaches Swoogo on the next sync. Registrants that already match are not sent again.
+- **Registrant type.** The contact's **Swoogo Registrant Type**, else the **Default registrant type**. A type that has been removed from the Swoogo event is ignored and the default is used.
+- **Contacts skipped.** A contact with no email is skipped, because Swoogo requires one. When two contacts share an email, only one registrant is created or updated for that email: the contact that already holds its Registration ID, or else the first one synced.
+- **Removals.** Sessionboard never removes registrants from Swoogo, because Swoogo has no way to delete a registrant through its API. To remove someone, cancel or delete the registrant in Swoogo.
+- **History.** Each run's log in **History > Integrations > Sync History** lists every contact that could not be synced with Swoogo's own error message, and a summary of how many registrants were created, updated, unchanged, skipped and failed.
+
+New registrants get Swoogo's default registration status (confirmed).
+
+Turning the setting off stops the sync to registrants. The registrants already in Swoogo, the **Swoogo Registrant Type** field and its values all stay.
+
+<Note>
+This setting and **Write back Swoogo Registration ID to contacts** share the same **Swoogo Registration ID** field, so you can turn on either or both.
 </Note>
 
 ## Mapping session fields
@@ -209,6 +235,8 @@ Syncing Specific Sessions: Go to **Program > Collect & Review > Agenda**, select
 Syncing Specific Speakers:
 
 Go to **CRM > People > Speakers**. Click **Options > Sync to Swoogo (event: …)** to sync every speaker, or select speakers and click **More** to sync only those.
+
+Syncing specific contacts to Swoogo registrants: when **Sync contacts to Swoogo registrants** is on, **Sync to Swoogo (event: …)** also appears on the other people views under **CRM > People**: all contacts, chairpersons, moderators, session submitters and additional contacts. Click **Options** to sync every contact, or select contacts and click **More** to sync only those. On the speakers view, the same action also syncs the selected speakers to registrants.
 
 ![You are able to manually sync individual speakers by selecting your desired speakers from your speakers view](/images/kb/29022040-image-png-Feb-27-2026-06-12-48-8265-PM.png)
 
