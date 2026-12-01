@@ -33,6 +33,48 @@ test('signed-in tier: registration-and-expo guide, Expo reference, field events'
   assert.equal(isSignedInOnlySlug('field-events/registration-form', site), true);
 });
 
+test('pathways docs are public, including repurpose run (Josh, 2026-11-30)', () => {
+  for (const p of [
+    '/pathways/overview',
+    '/pathways/engagement',
+    '/pathways/content',
+    '/pathways/approvals-and-messages',
+    '/pathways/cohorts',
+    '/pathways/surveys',
+    '/pathways/app',
+    '/pathways/member-app',
+    '/pathways/roles-and-permissions',
+    '/pathways/repurpose-run',
+    '/og/pathways--overview.png',
+    '/og/pathways--repurpose-run.png',
+    '/images/kb/pathways-setup-checklist.png',
+    '/participants/connect-your-assistant',
+  ]) {
+    assert.equal(isStaffOnlyPath(p, site), false, p);
+    assert.equal(isStaffTierPath(p, site), false, p);
+    assert.equal(isSignedInOnlyPath(p, site), false, p);
+  }
+  assert.equal(staffOnlyGlobs(site).some((g) => g === 'pathways' || g === 'pathways/**'), false);
+});
+
+test('session attendance, enablement and the other staff subjects stay staff-only', () => {
+  for (const p of [
+    '/sessions/session-attendance-and-room-fit',
+    '/og/sessions--session-attendance-and-room-fit.png',
+    '/images/kb/pathways-session-fill-by-session.png',
+    '/images/kb/pathways-agenda-room-fit.png',
+    '/enablement',
+    '/registration/overview',
+    '/expo/floor-plan',
+    '/onsite/web-desk',
+    '/attend/leads',
+  ]) {
+    assert.equal(isStaffOnlyPath(p, site), true, p);
+    assert.equal(isStaffTierPath(p, site), true, p);
+    assert.equal(isSignedInOnlyPath(p, site), false, p);
+  }
+});
+
 test('ordinary pages and every product suite are public', () => {
   for (const p of ['/', '/sessions/accept-decline', '/api/insights/mcp-server', '/api/reference/overview', '/skills/build-the-agenda', '/sessionboard-marketing/get-started', '/sessionboard-crm/people', '/sessionboard-learning/get-started']) {
     assert.equal(isStaffOnlyPath(p, site), false, p);
