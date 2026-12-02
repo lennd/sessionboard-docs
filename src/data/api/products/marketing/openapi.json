@@ -232,6 +232,265 @@
         }
       }
     },
+    "/v1/organization/{orgId}/marketing/events/{eventId}/webinar/publish": {
+      "post": {
+        "operationId": "publish-webinar-to-provider",
+        "summary": "Publish a webinar to its provider",
+        "description": "Creates (or updates) the webinar in the provider set on the event (Zoom, Goldcast, Microsoft Teams and others) and gives every registrant their personal join link. People who registered before the webinar was published get it in a \"Your join link\" email with a calendar invite; anyone who registers afterwards gets it in their confirmation. Send `{ \"dry_run\": true }` first: it says what would be created and how many registrants get each email, and calls no provider and writes nothing. Then send `{ \"confirmed\": true }` only after the person said OK. Publishing again is safe: it updates the provider's webinar and never emails anyone twice. From a connected assistant, with Assistant Approvals on, it answers `202 needs_approval` with the link where a person approves. MCP tool `publish_webinar`. Also at `POST /v1/marketing/events/{eventId}/webinar/publish`.",
+        "tags": [
+          "Marketing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MarketingOrgId"
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The webinar's event id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "dry_run": {
+                    "type": "boolean",
+                    "description": "Preview only. Calls no provider and writes nothing."
+                  },
+                  "confirmed": {
+                    "type": "boolean",
+                    "description": "true only after the person saw the dry run and said OK."
+                  }
+                }
+              },
+              "example": {
+                "dry_run": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The dry run (`provider`, `connected`, what would be created and the registrant counts; `connect_url` when the provider is not connected), or the published result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "webinar": {
+                          "type": "object",
+                          "description": "The provider webinar as Sessionboard stores it."
+                        },
+                        "steps": {
+                          "type": "array",
+                          "description": "Each publish step and its status.",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "join_url": {
+                          "type": "string"
+                        },
+                        "registration_url": {
+                          "type": "string"
+                        },
+                        "manage_url": {
+                          "type": "string"
+                        },
+                        "connect_url": {
+                          "type": "string",
+                          "description": "Dry run only, when the provider is not connected."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "`needs_approval`: waits for a person's OK in Sessionboard (`url`)."
+          },
+          "400": {
+            "description": "Neither `dry_run` nor `confirmed: true` was sent."
+          },
+          "403": {
+            "description": "Needs `write:marketing`."
+          },
+          "422": {
+            "description": "`provider_not_connected`: the organization has not connected the webinar's provider. `connect_url` is where a person connects it; then call again, dry run first."
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/marketing/events/signup-notifications": {
+      "get": {
+        "operationId": "get-org-signup-notifications",
+        "summary": "Read the Slack channel webinar sign-ups post to",
+        "description": "The organization default every webinar follows: the Slack `channel` new sign-ups post to (null when off), the `triggers`, the `delivery` (instant or a daily digest) and the upcoming webinars it reaches. MCP tool `signup_notifications` with `scope: org`. Also at `GET /v1/marketing/events/signup-notifications`.",
+        "tags": [
+          "Marketing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MarketingOrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The organization's sign-up notification rule."
+          },
+          "403": {
+            "description": "Needs `read:marketing`."
+          }
+        }
+      },
+      "post": {
+        "operationId": "set-org-signup-notifications",
+        "summary": "Post webinar sign-ups to a Slack channel",
+        "description": "Sets the organization default: every webinar without its own rule posts its sign-ups to this channel. Needs the Slack app connected. Send only what changes; `channel: null` turns it off. `send_test: true` posts a sample sign-up so you can see it arrive. Also at `POST /v1/marketing/events/signup-notifications`.",
+        "tags": [
+          "Marketing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MarketingOrgId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupNotificationsRule"
+              },
+              "example": {
+                "channel": "#marketing-conversions",
+                "delivery": "instant",
+                "send_test": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved; the rule as it now stands."
+          },
+          "400": {
+            "description": "An unknown trigger or delivery, or a channel longer than 90 characters."
+          },
+          "403": {
+            "description": "Needs `write:marketing`."
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/marketing/events/{eventId}/signup-notifications": {
+      "get": {
+        "operationId": "get-event-signup-notifications",
+        "summary": "Read one webinar's Slack sign-up rule",
+        "description": "This webinar's own rule, or `use_org_default: true` and the organization default it follows. MCP tool `signup_notifications` with `scope: event`. Also at `GET /v1/marketing/events/{eventId}/signup-notifications`.",
+        "tags": [
+          "Marketing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MarketingOrgId"
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The webinar's event id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The webinar's rule."
+          },
+          "403": {
+            "description": "Needs `read:marketing`."
+          }
+        }
+      },
+      "post": {
+        "operationId": "set-event-signup-notifications",
+        "summary": "Set one webinar's Slack sign-up channel, or opt it out",
+        "description": "Gives this webinar its own channel, triggers or delivery, or `use_org_default: false` with no channel to stop posting this webinar's sign-ups while the organization default stays on. `use_org_default: true` goes back to the default. Also at `POST /v1/marketing/events/{eventId}/signup-notifications`.",
+        "tags": [
+          "Marketing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MarketingOrgId"
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The webinar's event id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SignupNotificationsRule"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "use_org_default": {
+                        "type": "boolean",
+                        "description": "true follows the organization default; false uses this webinar's own rule."
+                      }
+                    }
+                  }
+                ]
+              },
+              "example": {
+                "use_org_default": false,
+                "channel": null
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved; the webinar's rule as it now stands."
+          },
+          "400": {
+            "description": "An unknown trigger or delivery, or a channel longer than 90 characters."
+          },
+          "403": {
+            "description": "Needs `write:marketing`."
+          }
+        }
+      }
+    },
     "/v1/organization/{orgId}/marketing/goals/turnout": {
       "get": {
         "operationId": "get-event-turnout",
@@ -5154,6 +5413,46 @@
       }
     },
     "schemas": {
+      "SignupNotificationsRule": {
+        "type": "object",
+        "description": "Where and when webinar sign-ups post in Slack.",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "maxLength": 90,
+            "nullable": true,
+            "description": "\"#name\" or a channel id from `list_slack_channels`; null turns posting off."
+          },
+          "triggers": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "enum": [
+                "created",
+                "changed",
+                "cancelled",
+                "voided",
+                "waitlisted",
+                "approval_pending"
+              ]
+            },
+            "description": "Which changes post. Default `[\"created\"]` (new sign-ups)."
+          },
+          "delivery": {
+            "type": "string",
+            "enum": [
+              "instant",
+              "digest"
+            ],
+            "description": "`instant`: one post per sign-up. `digest`: one daily summary."
+          },
+          "send_test": {
+            "type": "boolean",
+            "description": "Post a sample sign-up to the channel now, to prove the Slack app can post there."
+          }
+        }
+      },
       "SignupForm": {
         "type": "object",
         "description": "A sign-up form on the organization's own pages.",

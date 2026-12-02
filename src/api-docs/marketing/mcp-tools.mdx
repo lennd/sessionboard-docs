@@ -164,6 +164,28 @@ Each route is also served as `/v1/organization/{orgId}/...`.
 
 Pages push `sb_form_submit`, `sb_cta_click`, `sb_video_gate_unlocked`, `sb_video_play` and `sb_video_progress` to the `dataLayer`, with no personal data. Sign-ups, recording gates, library gates and registrations are saved with their source: `utm_*`, `gclid`, `li_fat_id`, `fbclid`, `msclkid`, the HubSpot cookie, `landing_page`, `referrer`, `entry_source` and `conversion_page`. Page addresses are stored without their query or hash. Sending sign-ups to the organization's own HubSpot form is an admin setting that no assistant can change.
 
+## Publishing a webinar, sign-ups in Slack and the email header color
+
+Put a webinar on its provider (Zoom, Goldcast, Microsoft Teams and others) so registrants get their personal join link, post sign-ups to a Slack channel, and set the color of the header band on your emails. These tools need `read:marketing` / `write:marketing` (the Brand kit color needs `write:brand_kits`) and an organization-wide token.
+
+| Tool | Hints | Description |
+|------|-------|-------------|
+| `publish_webinar` | write · destructive | Create or update the webinar in its provider and give every registrant their personal join link. `dry_run: true` first: what would be created and how many registrants get each email, without calling the provider. Then `confirmed: true`, only after the person said OK. People who registered before publishing get a "Your join link" email with a calendar invite, once; people who register afterwards get the link in their confirmation. With Assistant Approvals on, the answer is `needs_approval` and a person approves it in Sessionboard. When the provider isn't connected, the answer carries a `connect_url` for the person to open; then call again, dry run first |
+| `signup_notifications` | write | Read or set where webinar sign-ups post in Slack. `scope: org` sets the default every webinar follows; `scope: event` with `event_id` gives one webinar its own rule, and `use_org_default: false` with no channel stops posting for that webinar only. `channel` is `#name` or an id from `list_slack_channels`, and `null` turns posting off. `triggers` picks which changes post (`created` by default; also `changed`, `cancelled`, `voided`, `waitlisted`, `approval_pending`), `delivery` is `instant` or a daily `digest`, and `send_test: true` posts a sample sign-up. Omit `channel` and `use_org_default` to read |
+| `update_brand_kit` | write | Also sets `colors.header`, the header band at the top of your emails, as a hex color (for example `#1F3A5F`). Without it the band uses the kit's primary color. Pick a color your logo and white text read well on |
+
+Try: *"Dry run publishing the Northwind Health Summit 2027 preview webinar to Zoom, then publish it once I say OK"*, *"Post every new sign-up for our webinars to #summit-signups"* or *"Make the email header navy, #1F3A5F"*.
+
+### REST routes
+
+Each route is also served as `/v1/organization/{orgId}/...`.
+
+| Route | Scope | Tool |
+|-------|-------|------|
+| `POST /v1/marketing/events/{eventId}/webinar/publish` | `write:marketing` | `publish_webinar` (body `dry_run` or `confirmed`) |
+| `GET`, `POST /v1/marketing/events/signup-notifications` | `read:marketing`, `write:marketing` | `signup_notifications` with `scope: org` (body `channel`, `triggers`, `delivery`, `send_test`) |
+| `GET`, `POST /v1/marketing/events/{eventId}/signup-notifications` | `read:marketing`, `write:marketing` | `signup_notifications` with `scope: event` (the same body, plus `use_org_default`) |
+
 ## Your event page
 
 Edits land in the event page's draft; nothing goes live until `publish_site`, which an assistant calls only after the person has seen the changes and said OK. Reading needs `read:sites` or `read:marketing`; changing needs `write:sites` or `write:marketing`.
