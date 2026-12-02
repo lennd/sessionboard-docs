@@ -68,13 +68,20 @@ A show you record on a schedule, such as a weekly video show, with numbered epis
 | `list_shows` | read | The organization's shows: cadence, hosts, linked podcast, newsletter and page, and episode counts by status |
 | `get_show` | read | One show with every episode: number, topic, guests by name, time, meeting link, recording, status, what was drafted and results |
 | `create_show` | write | A draft show: name, how often and when it records, hosts, and links to a podcast, newsletter, page and Brand Kit in your workspace |
-| `update_show` | write · destructive | Change a show; only the fields you send |
+| `update_show` | write · destructive | Change a show; only the fields you send. `cardTemplates` `{titleCardOutputId, shareCardOutputId}` sets the show's title and share cards (image outputs from `write_output`) |
 | `archive_show` | write · destructive | Archive a show. Podcast drafts, content and newsletter issues made from its episodes stay where they are |
 | `create_show_episode` | write | Add an episode, numbered for you. A recording time marks it booked; a recording marks it recorded |
-| `update_show_episode` | write · destructive | Change an episode: link the recording, move its status, record results (results are added to, never wiped) |
+| `update_show_episode` | write · destructive | Change an episode: link the recording, move its status, record results (results are added to, never wiped). `slug` sets the episode page's address; `titleCardUrl` and `shareCardUrl` set its cards by hand |
 | `remove_show_episode` | write · destructive | Remove an episode. Its recording and anything made from it stay |
-| `run_show_episode` | write | From the episode's recording, make as drafts: a podcast episode in the show's podcast, a reel, clips, quote cards, a post pack and recap, a newsletter issue, the guest kit (who would get what, nothing sent) and the episode's section for the show page. Safe to run again: finished steps are not repeated, and the guest kit fills in once the clips are ready |
+| `run_show_episode` | write | From the episode's recording, make as drafts: a podcast episode in the show's podcast, a reel, clips, quote cards, a post pack and recap, a newsletter issue, the guest kit (who would get what, nothing sent) the show's title and share cards for the episode (a `cards` step, skipped without card templates) and the episode's section for the show page. Clips of an episode with no guests are approved when made; with guests they wait for `send_content_kits`. Safe to run again: finished steps are not repeated (`redo: ['cards']` makes the cards again), and the guest kit fills in once the clips are ready |
+| `add_show_clip` | write | Register a finished cut as a clip of an episode: `mediaId`, `title`, optional `hook`, `slug`, `startSeconds`, `endSeconds`, `coverUrl`. The same cut again updates it. Approved at once for an episode with no guests |
+| `list_show_clips` | read | A show's clips across its episodes: title, hook, slug, episode, start, cover and whether each is approved |
+| `rename_chapters` | write | Rename a recording's chapters, or send `set: [{start_seconds, title}]` to replace the list (for a recording with none) |
 | `create_podcast` | write | A podcast of its own, not tied to one event, for example a show's feed. Blank fields come from your organization and Brand Kit. Nothing is published |
+
+### Show pages
+
+A show's Site builds its pages from this data. Add an episodes route `{ path: "/{slug}", bind: { collection: "episodes:<show id>" } }` and a clips route `{ path: "/clips/{slug}", bind: { collection: "clips:<show id>" } }`; bind the show home to `{ kind: "show", id }` and use the `episodes` source and the `clips` source with `episode="latest"` (or an episode number). An episode page's `page` source returns the recording's copy, chapters and transcript plus `number`, `show`, `guests`, `previous` and `next`, `title_card_url`, `share_image_url`, `page_url`, `linkedin_share_url` and `x_share_url`. The `episodes` source returns `slug`, `media_id`, `url`, `image_url` (the title card), `share_image_url` and the real `duration`. The `clips` source returns `hook`, `image_url`, `start_seconds`, `episode.at_url` (the episode page at the clip's start), `share_url` and the share links. The share card is the episode page's `og:image`, and a clip's cover is the clip page's. `write_output` accepts `bind: { kind: "episode", id }`. the Help Center guide *Give every episode and clip its own page* explains it for people.
 
 Try: *"Set up our weekly show, Tuesdays at 2 pm Eastern"*, *"Plan next week's episode with Dana on hybrid sponsorship"* or *"Episode 3 is recorded: make everything from it."* The **Run your weekly show** skill walks through a whole week.
 
