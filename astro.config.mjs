@@ -11,6 +11,7 @@ import { isStaffOnlyHref, staffOnlyGlobs } from './src/lib/staff-only.mjs';
 import suitesConfig from './src/data/suites.json' with { type: 'json' };
 import { suiteStaticFiles } from './src/lib/suites-build.mjs';
 import { restrictedCards } from './src/lib/restricted-cards.mjs';
+import { cleanHtmlHrefsIntegration } from './src/lib/clean-html-hrefs.mjs';
 import { ACADEMY_SLUG, academyOpen } from './src/lib/academy.mjs';
 import { createLastmodLookup } from './src/lib/sitemap-lastmod.mjs';
 
@@ -67,6 +68,8 @@ export default defineConfig({
     suiteStaticFiles(suitesConfig),
     // Cards linking to a restricted page carry its tier marker, so the Worker drops the whole card.
     restrictedCards(site),
+    // Starlight emits /path.html hrefs with build.format 'file'; the Worker 301s those.
+    cleanHtmlHrefsIntegration(),
     // Staff-only sections (site.json `staffOnly`, src/lib/staff-only.mjs) stay out too.
     sitemap({
       filter: (page) =>
