@@ -19,6 +19,11 @@ import { PLATFORM, anySelfServeBuilt, deployedSuites, suiteForId } from '../lib/
 
 const suite = suiteForId(Astro.locals.starlightRoute.id, suitesConfig);
 const suitePath = suite === PLATFORM ? null : suitesConfig.suites[suite as keyof typeof suitesConfig.suites].path;
+// Not every suite has its own What's new / Troubleshooting page yet (CRM and Sessions do not): link only to pages
+// that exist, so the header never points at a 404 (HubSpot SEO audit 2026-12-04). Without a suite Troubleshooting page,
+// Contact support is the support inbox: a self-serve suite never links into Platform pages.
+const suitePages = Object.keys(import.meta.glob('../content/docs/sessionboard-*/{whats-new,troubleshooting}.{md,mdx}'));
+const suiteHas = (page: string) => !!suitePath && suitePages.some((f) => f.replace(/\.mdx?$/, '').endsWith(`${suitePath}/${page}`));
 // Search stays inside the reader's suite; only when a self-serve suite is built.
 const suitesOn = anySelfServeBuilt(deployedSuites(suitesConfig, process.env));
 ---
@@ -27,8 +32,8 @@ const suitesOn = anySelfServeBuilt(deployedSuites(suitesConfig, process.env));
 
 {suitePath ? (
   <>
-    <a class="sb-updates-link" href={`${suitePath}/whats-new`}>What's new</a>
-    <a class="support-link" href={`${suitePath}/troubleshooting`}>Contact support</a>
+    {suiteHas('whats-new') && <a class="sb-updates-link" href={`${suitePath}/whats-new`}>What's new</a>}
+    <a class="support-link" href={suiteHas('troubleshooting') ? `${suitePath}/troubleshooting` : 'mailto:support@sessionboard.com'}>Contact support</a>
   </>
 ) : (
   <>

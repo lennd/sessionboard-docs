@@ -232,6 +232,265 @@
         }
       }
     },
+    "/v1/organization/{orgId}/marketing/events/{eventId}/webinar/publish": {
+      "post": {
+        "operationId": "publish-webinar-to-provider",
+        "summary": "Publish a webinar to its provider",
+        "description": "Creates (or updates) the webinar in the provider set on the event (Zoom, Goldcast, Microsoft Teams and others) and gives every registrant their personal join link. People who registered before the webinar was published get it in a \"Your join link\" email with a calendar invite; anyone who registers afterwards gets it in their confirmation. Send `{ \"dry_run\": true }` first: it says what would be created and how many registrants get each email, and calls no provider and writes nothing. Then send `{ \"confirmed\": true }` only after the person said OK. Publishing again is safe: it updates the provider's webinar and never emails anyone twice. From a connected assistant, with Assistant Approvals on, it answers `202 needs_approval` with the link where a person approves. MCP tool `publish_webinar`. Also at `POST /v1/marketing/events/{eventId}/webinar/publish`.",
+        "tags": [
+          "Marketing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MarketingOrgId"
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The webinar's event id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "dry_run": {
+                    "type": "boolean",
+                    "description": "Preview only. Calls no provider and writes nothing."
+                  },
+                  "confirmed": {
+                    "type": "boolean",
+                    "description": "true only after the person saw the dry run and said OK."
+                  }
+                }
+              },
+              "example": {
+                "dry_run": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The dry run (`provider`, `connected`, what would be created and the registrant counts; `connect_url` when the provider is not connected), or the published result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "webinar": {
+                          "type": "object",
+                          "description": "The provider webinar as Sessionboard stores it."
+                        },
+                        "steps": {
+                          "type": "array",
+                          "description": "Each publish step and its status.",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "join_url": {
+                          "type": "string"
+                        },
+                        "registration_url": {
+                          "type": "string"
+                        },
+                        "manage_url": {
+                          "type": "string"
+                        },
+                        "connect_url": {
+                          "type": "string",
+                          "description": "Dry run only, when the provider is not connected."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "`needs_approval`: waits for a person's OK in Sessionboard (`url`)."
+          },
+          "400": {
+            "description": "Neither `dry_run` nor `confirmed: true` was sent."
+          },
+          "403": {
+            "description": "Needs `write:marketing`."
+          },
+          "422": {
+            "description": "`provider_not_connected`: the organization has not connected the webinar's provider. `connect_url` is where a person connects it; then call again, dry run first."
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/marketing/events/signup-notifications": {
+      "get": {
+        "operationId": "get-org-signup-notifications",
+        "summary": "Read the Slack channel webinar sign-ups post to",
+        "description": "The organization default every webinar follows: the Slack `channel` new sign-ups post to (null when off), the `triggers`, the `delivery` (instant or a daily digest) and the upcoming webinars it reaches. MCP tool `signup_notifications` with `scope: org`. Also at `GET /v1/marketing/events/signup-notifications`.",
+        "tags": [
+          "Marketing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MarketingOrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The organization's sign-up notification rule."
+          },
+          "403": {
+            "description": "Needs `read:marketing`."
+          }
+        }
+      },
+      "post": {
+        "operationId": "set-org-signup-notifications",
+        "summary": "Post webinar sign-ups to a Slack channel",
+        "description": "Sets the organization default: every webinar without its own rule posts its sign-ups to this channel. Needs the Slack app connected. Send only what changes; `channel: null` turns it off. `send_test: true` posts a sample sign-up so you can see it arrive. Also at `POST /v1/marketing/events/signup-notifications`.",
+        "tags": [
+          "Marketing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MarketingOrgId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupNotificationsRule"
+              },
+              "example": {
+                "channel": "#marketing-conversions",
+                "delivery": "instant",
+                "send_test": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved; the rule as it now stands."
+          },
+          "400": {
+            "description": "An unknown trigger or delivery, or a channel longer than 90 characters."
+          },
+          "403": {
+            "description": "Needs `write:marketing`."
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/marketing/events/{eventId}/signup-notifications": {
+      "get": {
+        "operationId": "get-event-signup-notifications",
+        "summary": "Read one webinar's Slack sign-up rule",
+        "description": "This webinar's own rule, or `use_org_default: true` and the organization default it follows. MCP tool `signup_notifications` with `scope: event`. Also at `GET /v1/marketing/events/{eventId}/signup-notifications`.",
+        "tags": [
+          "Marketing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MarketingOrgId"
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The webinar's event id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The webinar's rule."
+          },
+          "403": {
+            "description": "Needs `read:marketing`."
+          }
+        }
+      },
+      "post": {
+        "operationId": "set-event-signup-notifications",
+        "summary": "Set one webinar's Slack sign-up channel, or opt it out",
+        "description": "Gives this webinar its own channel, triggers or delivery, or `use_org_default: false` with no channel to stop posting this webinar's sign-ups while the organization default stays on. `use_org_default: true` goes back to the default. Also at `POST /v1/marketing/events/{eventId}/signup-notifications`.",
+        "tags": [
+          "Marketing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MarketingOrgId"
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The webinar's event id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SignupNotificationsRule"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "use_org_default": {
+                        "type": "boolean",
+                        "description": "true follows the organization default; false uses this webinar's own rule."
+                      }
+                    }
+                  }
+                ]
+              },
+              "example": {
+                "use_org_default": false,
+                "channel": null
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved; the webinar's rule as it now stands."
+          },
+          "400": {
+            "description": "An unknown trigger or delivery, or a channel longer than 90 characters."
+          },
+          "403": {
+            "description": "Needs `write:marketing`."
+          }
+        }
+      }
+    },
     "/v1/organization/{orgId}/marketing/goals/turnout": {
       "get": {
         "operationId": "get-event-turnout",
@@ -770,396 +1029,6 @@
           },
           "403": {
             "$ref": "#/components/responses/MarketingForbidden"
-          }
-        }
-      }
-    },
-    "/v1/organization/{orgId}/marketing/events/{eventId}/assets": {
-      "get": {
-        "operationId": "list-event-assets",
-        "summary": "List an event's takeaways",
-        "description": "The webinar's (or any event's) takeaways in page order, each with `downloads` (`clicks`, `people`). `gate_form_id` is the event's takeaways sign-up form (placement `asset_gate`), when one exists. Requires `read:marketing`. Also at `GET /v1/marketing/events/{eventId}/assets`.",
-        "tags": [
-          "Marketing"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/MarketingOrgId"
-          },
-          {
-            "name": "eventId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "`payload`",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "payload": {
-                      "type": "object",
-                      "properties": {
-                        "event": {
-                          "type": "object",
-                          "properties": {
-                            "id": {
-                              "type": "integer"
-                            },
-                            "name": {
-                              "type": "string"
-                            }
-                          }
-                        },
-                        "assets": {
-                          "type": "array",
-                          "items": {
-                            "$ref": "#/components/schemas/EventAsset"
-                          }
-                        },
-                        "gate_form_id": {
-                          "type": "string",
-                          "format": "uuid",
-                          "nullable": true
-                        },
-                        "count": {
-                          "type": "integer"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "$ref": "#/components/responses/MarketingForbidden"
-          },
-          "404": {
-            "description": "Event not found in this organization"
-          }
-        }
-      },
-      "post": {
-        "operationId": "attach-event-asset",
-        "summary": "Attach a takeaway",
-        "description": "Attach one takeaway from exactly one source: `key` (after the presigned upload), `from_url` (an https file Sessionboard downloads and checks), `content_base64` with `filename` (up to 10 MB) or `link_url` (a link; nothing stored). Files are PDFs, slides, documents, spreadsheets, PNG or JPG, up to 100 MB, and pass the virus and file-type checks. Gated by default: the event's agent page asks for an email once per page view, and each download is recorded as a `content.downloaded` signal on the person and event. The first gated takeaway also creates the event's takeaways sign-up form (`gate_form_id`). Up to 50 per event. Requires `write:marketing`. Also at `POST /v1/marketing/events/{eventId}/assets`.",
-        "tags": [
-          "Marketing"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/MarketingOrgId"
-          },
-          {
-            "name": "eventId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "allOf": [
-                  {
-                    "$ref": "#/components/schemas/EventAssetInput"
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "key": {
-                        "type": "string",
-                        "description": "From the presign response, after the PUT"
-                      },
-                      "from_url": {
-                        "type": "string",
-                        "format": "uri",
-                        "description": "An https file to copy"
-                      },
-                      "content_base64": {
-                        "type": "string",
-                        "description": "The file, base64 (up to 10 MB). Send `filename` too"
-                      },
-                      "filename": {
-                        "type": "string"
-                      },
-                      "link_url": {
-                        "type": "string",
-                        "format": "uri",
-                        "description": "An https link instead of a file"
-                      }
-                    }
-                  }
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "`payload.asset`, `payload.gate_form_id` for a gated takeaway, and a `message`",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "payload": {
-                      "type": "object",
-                      "properties": {
-                        "asset": {
-                          "$ref": "#/components/schemas/EventAsset"
-                        },
-                        "gate_form_id": {
-                          "type": "string",
-                          "format": "uuid"
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not exactly one source, a file type that can't be attached, a failed check, or the per-event limit"
-          },
-          "403": {
-            "$ref": "#/components/responses/MarketingForbidden"
-          },
-          "404": {
-            "description": "Event not found in this organization"
-          }
-        }
-      }
-    },
-    "/v1/organization/{orgId}/marketing/events/{eventId}/assets/presign": {
-      "post": {
-        "operationId": "presign-event-asset-upload",
-        "summary": "Get an upload URL for a takeaway",
-        "description": "A presigned `PUT` to Sessionboard's content storage (15 minutes). Send the bytes with exactly the returned `headers`, then attach with `{ \"key\": \"…\" }`. Requires `write:marketing`. Also at `POST /v1/marketing/events/{eventId}/assets/presign`.",
-        "tags": [
-          "Marketing"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/MarketingOrgId"
-          },
-          {
-            "name": "eventId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "filename",
-                  "content_type",
-                  "size_bytes"
-                ],
-                "properties": {
-                  "filename": {
-                    "type": "string",
-                    "description": "With its extension (pdf, ppt, pptx, doc, docx, xls, xlsx, csv, txt, rtf, odt, ods, odp, png, jpg)"
-                  },
-                  "content_type": {
-                    "type": "string"
-                  },
-                  "size_bytes": {
-                    "type": "integer",
-                    "maximum": 104857600
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "`payload`: where and how to upload",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "payload": {
-                      "type": "object",
-                      "properties": {
-                        "key": {
-                          "type": "string"
-                        },
-                        "url": {
-                          "type": "string",
-                          "format": "uri"
-                        },
-                        "method": {
-                          "type": "string",
-                          "enum": [
-                            "PUT"
-                          ]
-                        },
-                        "headers": {
-                          "type": "object",
-                          "additionalProperties": {
-                            "type": "string"
-                          }
-                        },
-                        "max_bytes": {
-                          "type": "integer"
-                        },
-                        "next": {
-                          "type": "string"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A file type that can't be attached, or too large"
-          },
-          "403": {
-            "$ref": "#/components/responses/MarketingForbidden"
-          },
-          "404": {
-            "description": "Event not found in this organization"
-          }
-        }
-      }
-    },
-    "/v1/organization/{orgId}/marketing/events/{eventId}/assets/{assetId}": {
-      "put": {
-        "operationId": "update-event-asset",
-        "summary": "Change a takeaway",
-        "description": "Change a takeaway's title, description, kind, cover image, gate or position. Requires `write:marketing`. Also at `PUT /v1/marketing/events/{eventId}/assets/{assetId}`.",
-        "tags": [
-          "Marketing"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/MarketingOrgId"
-          },
-          {
-            "name": "eventId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "name": "assetId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EventAssetInput"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "`payload.asset`",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "payload": {
-                      "type": "object",
-                      "properties": {
-                        "asset": {
-                          "$ref": "#/components/schemas/EventAsset"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input (for example two sources, a file type that can't be attached, or a link that is not https)"
-          },
-          "403": {
-            "$ref": "#/components/responses/MarketingForbidden"
-          },
-          "404": {
-            "description": "Event or takeaway not found in this organization"
-          }
-        }
-      },
-      "delete": {
-        "operationId": "remove-event-asset",
-        "summary": "Remove a takeaway",
-        "description": "Takes the takeaway off the event's page. Its download history stays on each person. Requires `write:marketing`. Also at `DELETE /v1/marketing/events/{eventId}/assets/{assetId}`.",
-        "tags": [
-          "Marketing"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/MarketingOrgId"
-          },
-          {
-            "name": "eventId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "name": "assetId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "`payload.removed` and the takeaway's `id` and `title`"
-          },
-          "403": {
-            "$ref": "#/components/responses/MarketingForbidden"
-          },
-          "404": {
-            "description": "Event or takeaway not found in this organization"
           }
         }
       }
@@ -3090,7 +2959,7 @@
             "description": "`payload` is the VideoOptions after the change"
           },
           "400": {
-            "description": "A time after the end of the recording, a custom button without a label or link, or a link that is not a web address."
+            "description": "A time after the end of the recording, a custom button without a label or link, a link that is not a web address, `poster` and `posterImageUrl` sent together, or `poster` set to `title` on a recording that is not a branded render."
           },
           "403": {
             "$ref": "#/components/responses/MarketingForbidden"
@@ -5440,6 +5309,396 @@
           }
         }
       }
+    },
+    "/v1/organization/{orgId}/marketing/events/{eventId}/assets": {
+      "get": {
+        "operationId": "list-event-assets",
+        "summary": "List an event's takeaways",
+        "description": "The webinar's (or any event's) takeaways in page order, each with `downloads` (`clicks`, `people`). `gate_form_id` is the event's takeaways sign-up form (placement `asset_gate`), when one exists. Requires `read:marketing`. Also at `GET /v1/marketing/events/{eventId}/assets`.",
+        "tags": [
+          "Marketing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MarketingOrgId"
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`payload`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "object",
+                      "properties": {
+                        "event": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "assets": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/EventAsset"
+                          }
+                        },
+                        "gate_form_id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "nullable": true
+                        },
+                        "count": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/MarketingForbidden"
+          },
+          "404": {
+            "description": "Event not found in this organization"
+          }
+        }
+      },
+      "post": {
+        "operationId": "attach-event-asset",
+        "summary": "Attach a takeaway",
+        "description": "Attach one takeaway from exactly one source: `key` (after the presigned upload), `from_url` (an https file Sessionboard downloads and checks), `content_base64` with `filename` (up to 10 MB) or `link_url` (a link; nothing stored). Files are PDFs, slides, documents, spreadsheets, PNG or JPG, up to 100 MB, and pass the virus and file-type checks. Gated by default: the event's agent page asks for an email once per page view, and each download is recorded as a `content.downloaded` signal on the person and event. The first gated takeaway also creates the event's takeaways sign-up form (`gate_form_id`). Up to 50 per event. Requires `write:marketing`. Also at `POST /v1/marketing/events/{eventId}/assets`.",
+        "tags": [
+          "Marketing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MarketingOrgId"
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EventAssetInput"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "description": "From the presign response, after the PUT"
+                      },
+                      "from_url": {
+                        "type": "string",
+                        "format": "uri",
+                        "description": "An https file to copy"
+                      },
+                      "content_base64": {
+                        "type": "string",
+                        "description": "The file, base64 (up to 10 MB). Send `filename` too"
+                      },
+                      "filename": {
+                        "type": "string"
+                      },
+                      "link_url": {
+                        "type": "string",
+                        "format": "uri",
+                        "description": "An https link instead of a file"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`payload.asset`, `payload.gate_form_id` for a gated takeaway, and a `message`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "object",
+                      "properties": {
+                        "asset": {
+                          "$ref": "#/components/schemas/EventAsset"
+                        },
+                        "gate_form_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not exactly one source, a file type that can't be attached, a failed check, or the per-event limit"
+          },
+          "403": {
+            "$ref": "#/components/responses/MarketingForbidden"
+          },
+          "404": {
+            "description": "Event not found in this organization"
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/marketing/events/{eventId}/assets/presign": {
+      "post": {
+        "operationId": "presign-event-asset-upload",
+        "summary": "Get an upload URL for a takeaway",
+        "description": "A presigned `PUT` to Sessionboard's content storage (15 minutes). Send the bytes with exactly the returned `headers`, then attach with `{ \"key\": \"…\" }`. Requires `write:marketing`. Also at `POST /v1/marketing/events/{eventId}/assets/presign`.",
+        "tags": [
+          "Marketing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MarketingOrgId"
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "filename",
+                  "content_type",
+                  "size_bytes"
+                ],
+                "properties": {
+                  "filename": {
+                    "type": "string",
+                    "description": "With its extension (pdf, ppt, pptx, doc, docx, xls, xlsx, csv, txt, rtf, odt, ods, odp, png, jpg)"
+                  },
+                  "content_type": {
+                    "type": "string"
+                  },
+                  "size_bytes": {
+                    "type": "integer",
+                    "maximum": 104857600
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`payload`: where and how to upload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "PUT"
+                          ]
+                        },
+                        "headers": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        },
+                        "max_bytes": {
+                          "type": "integer"
+                        },
+                        "next": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A file type that can't be attached, or too large"
+          },
+          "403": {
+            "$ref": "#/components/responses/MarketingForbidden"
+          },
+          "404": {
+            "description": "Event not found in this organization"
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/marketing/events/{eventId}/assets/{assetId}": {
+      "put": {
+        "operationId": "update-event-asset",
+        "summary": "Change a takeaway",
+        "description": "Change a takeaway's title, description, kind, cover image, gate or position. Requires `write:marketing`. Also at `PUT /v1/marketing/events/{eventId}/assets/{assetId}`.",
+        "tags": [
+          "Marketing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MarketingOrgId"
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "assetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventAssetInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`payload.asset`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "object",
+                      "properties": {
+                        "asset": {
+                          "$ref": "#/components/schemas/EventAsset"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (for example two sources, a file type that can't be attached, or a link that is not https)"
+          },
+          "403": {
+            "$ref": "#/components/responses/MarketingForbidden"
+          },
+          "404": {
+            "description": "Event or takeaway not found in this organization"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "remove-event-asset",
+        "summary": "Remove a takeaway",
+        "description": "Takes the takeaway off the event's page. Its download history stays on each person. Requires `write:marketing`. Also at `DELETE /v1/marketing/events/{eventId}/assets/{assetId}`.",
+        "tags": [
+          "Marketing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MarketingOrgId"
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "assetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`payload.removed` and the takeaway's `id` and `title`"
+          },
+          "403": {
+            "$ref": "#/components/responses/MarketingForbidden"
+          },
+          "404": {
+            "description": "Event or takeaway not found in this organization"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5546,140 +5805,43 @@
       }
     },
     "schemas": {
-      "EventAssetInput": {
+      "SignupNotificationsRule": {
         "type": "object",
+        "description": "Where and when webinar sign-ups post in Slack.",
         "properties": {
-          "title": {
+          "channel": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 90,
+            "nullable": true,
+            "description": "\"#name\" or a channel id from `list_slack_channels`; null turns posting off."
           },
-          "description": {
-            "type": "string",
-            "maxLength": 2000,
-            "nullable": true
+          "triggers": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "enum": [
+                "created",
+                "changed",
+                "cancelled",
+                "voided",
+                "waitlisted",
+                "approval_pending"
+              ]
+            },
+            "description": "Which changes post. Default `[\"created\"]` (new sign-ups)."
           },
-          "kind": {
+          "delivery": {
             "type": "string",
             "enum": [
-              "pdf",
-              "slides",
-              "worksheet",
-              "document",
-              "spreadsheet",
-              "image",
-              "file",
-              "link"
-            ]
+              "instant",
+              "digest"
+            ],
+            "description": "`instant`: one post per sign-up. `digest`: one daily summary."
           },
-          "image_url": {
-            "type": "string",
-            "format": "uri",
-            "nullable": true,
-            "description": "A cover image (https)"
-          },
-          "gated": {
+          "send_test": {
             "type": "boolean",
-            "default": true,
-            "description": "Behind the page's email gate"
-          },
-          "sort_order": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 1000
-          }
-        }
-      },
-      "EventAsset": {
-        "type": "object",
-        "description": "A takeaway attached to a webinar or event.",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "event_id": {
-            "type": "integer"
-          },
-          "title": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string",
-            "nullable": true
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "pdf",
-              "slides",
-              "worksheet",
-              "document",
-              "spreadsheet",
-              "image",
-              "file",
-              "link"
-            ]
-          },
-          "type": {
-            "type": "string",
-            "description": "The kind as a label (PDF, Slides…)"
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "file",
-              "link"
-            ]
-          },
-          "filename": {
-            "type": "string",
-            "nullable": true
-          },
-          "size_bytes": {
-            "type": "integer",
-            "nullable": true
-          },
-          "size": {
-            "type": "string",
-            "nullable": true,
-            "description": "For example \"2.4 MB\""
-          },
-          "image_url": {
-            "type": "string",
-            "format": "uri",
-            "nullable": true
-          },
-          "gated": {
-            "type": "boolean"
-          },
-          "sort_order": {
-            "type": "integer"
-          },
-          "file_url": {
-            "type": "string",
-            "format": "uri",
-            "description": "The stored file or the link. Pages link `open_url` instead."
-          },
-          "open_url": {
-            "type": "string",
-            "format": "uri",
-            "description": "What a page links; it checks the gate and records the download"
-          },
-          "downloads": {
-            "type": "object",
-            "description": "In list responses",
-            "properties": {
-              "clicks": {
-                "type": "integer"
-              },
-              "people": {
-                "type": "integer"
-              }
-            }
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time"
+            "description": "Post a sample sign-up to the channel now, to prove the Slack app can post there."
           }
         }
       },
@@ -5839,6 +6001,50 @@
           },
           "is_default": {
             "type": "boolean"
+          },
+          "poster": {
+            "type": "object",
+            "description": "The still frame shown before a recording plays. Every recording, clip and branded video gets one automatically.",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "title",
+                  "at",
+                  "image"
+                ],
+                "description": "auto = picked for you (speaker mid-sentence, eyes open, face centered and sharp); title = the title card (branded renders); at = a frame at `at` seconds; image = your own image"
+              },
+              "at": {
+                "type": "number",
+                "nullable": true,
+                "description": "Seconds into the video when mode is at"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "ready",
+                  "failed",
+                  "none"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "nullable": true,
+                "description": "Why this frame was picked"
+              },
+              "error": {
+                "type": "string",
+                "nullable": true
+              },
+              "url": {
+                "type": "string",
+                "nullable": true,
+                "description": "The poster image once status is ready"
+              }
+            }
           }
         }
       },
@@ -5883,6 +6089,26 @@
           },
           "endCard": {
             "type": "boolean"
+          },
+          "poster": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "title"
+                ]
+              },
+              {
+                "type": "number",
+                "minimum": 0
+              }
+            ],
+            "description": "Which frame to use as the still: `auto` picks one for you, `title` uses the title card (branded renders only), or a number of seconds picks the frame at that time. Mutually exclusive with `posterImageUrl`."
+          },
+          "posterImageUrl": {
+            "type": "string",
+            "description": "An https image URL to use as the still. Mutually exclusive with `poster`."
           }
         }
       },
@@ -8052,6 +8278,143 @@
                 "description": "False once the draft has changed since it was approved."
               }
             }
+          }
+        }
+      },
+      "EventAssetInput": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000,
+            "nullable": true
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "pdf",
+              "slides",
+              "worksheet",
+              "document",
+              "spreadsheet",
+              "image",
+              "file",
+              "link"
+            ]
+          },
+          "image_url": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "A cover image (https)"
+          },
+          "gated": {
+            "type": "boolean",
+            "default": true,
+            "description": "Behind the page's email gate"
+          },
+          "sort_order": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          }
+        }
+      },
+      "EventAsset": {
+        "type": "object",
+        "description": "A takeaway attached to a webinar or event.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "event_id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "pdf",
+              "slides",
+              "worksheet",
+              "document",
+              "spreadsheet",
+              "image",
+              "file",
+              "link"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "description": "The kind as a label (PDF, Slides…)"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "file",
+              "link"
+            ]
+          },
+          "filename": {
+            "type": "string",
+            "nullable": true
+          },
+          "size_bytes": {
+            "type": "integer",
+            "nullable": true
+          },
+          "size": {
+            "type": "string",
+            "nullable": true,
+            "description": "For example \"2.4 MB\""
+          },
+          "image_url": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true
+          },
+          "gated": {
+            "type": "boolean"
+          },
+          "sort_order": {
+            "type": "integer"
+          },
+          "file_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The stored file or the link. Pages link `open_url` instead."
+          },
+          "open_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "What a page links; it checks the gate and records the download"
+          },
+          "downloads": {
+            "type": "object",
+            "description": "In list responses",
+            "properties": {
+              "clicks": {
+                "type": "integer"
+              },
+              "people": {
+                "type": "integer"
+              }
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }

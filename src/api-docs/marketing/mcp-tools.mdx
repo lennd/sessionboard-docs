@@ -68,13 +68,24 @@ A show you record on a schedule, such as a weekly video show, with numbered epis
 | `list_shows` | read | The organization's shows: cadence, hosts, linked podcast, newsletter and page, and episode counts by status |
 | `get_show` | read | One show with every episode: number, topic, guests by name, time, meeting link, recording, status, what was drafted and results |
 | `create_show` | write | A draft show: name, how often and when it records, hosts, and links to a podcast, newsletter, page and Brand Kit in your workspace |
-| `update_show` | write · destructive | Change a show; only the fields you send |
+| `update_show` | write · destructive | Change a show; only the fields you send. `cardTemplates` `{titleCardOutputId, shareCardOutputId}` sets the show's title and share cards (image outputs from `write_output`); `clipTemplateId` is the overlay template `make_clips` uses |
 | `archive_show` | write · destructive | Archive a show. Podcast drafts, content and newsletter issues made from its episodes stay where they are |
 | `create_show_episode` | write | Add an episode, numbered for you. A recording time marks it booked; a recording marks it recorded |
-| `update_show_episode` | write · destructive | Change an episode: link the recording, move its status, record results (results are added to, never wiped) |
+| `update_show_episode` | write · destructive | Change an episode: link the recording, move its status, record results (results are added to, never wiped). `slug` sets the episode page's address; `titleCardUrl` and `shareCardUrl` set its cards by hand |
 | `remove_show_episode` | write · destructive | Remove an episode. Its recording and anything made from it stay |
-| `run_show_episode` | write | From the episode's recording, make as drafts: a podcast episode in the show's podcast, a reel, clips, quote cards, a post pack and recap, a newsletter issue, the guest kit (who would get what, nothing sent) and the episode's section for the show page. Safe to run again: finished steps are not repeated, and the guest kit fills in once the clips are ready |
+| `run_show_episode` | write | From the episode's recording, make as drafts: a podcast episode in the show's podcast, a reel, clips, quote cards, a post pack and recap, a newsletter issue, the guest kit (who would get what, nothing sent) the show's title and share cards for the episode (a `cards` step, skipped without card templates) and the episode's section for the show page. Clips of an episode with no guests are approved when made; with guests they wait for `send_content_kits`. Safe to run again: finished steps are not repeated (`redo: ['cards']` makes the cards again), and the guest kit fills in once the clips are ready |
+| `add_show_clip` | write | Register a finished cut as a clip of an episode: `mediaId`, `title`, optional `hook`, `slug`, `startSeconds`, `endSeconds`, `coverUrl`. The same cut again updates it. Approved at once for an episode with no guests |
+| `list_show_clips` | read | A show's clips across its episodes, in the show's clip order: title, hook, slug, episode, start, cover, `position` and whether each is approved |
+| `update_show_clip` | write · destructive | Change a clip; only the fields you send. `mediaId` swaps in another cut at the same address; `position` sets its place in the show's clip order (1 = first, `null` = unnumbered) |
+| `suggest_clips` | write · destructive | 10–20 ranked clip candidates from the episode's recording: `start_seconds`/`end_seconds` on sentence boundaries, `speaker`, a 6–10 word `hook`, `opening_line` (verbatim), `type` (`hot_take`, `prediction`, `story`, `funny`, `how_to`), `format` (`vertical`, `wide`, `square`), `quote`, `reason`, `chapter`. The first call answers `running`; call again for the list. `count` (10–20), `refresh`. Nothing is rendered |
+| `make_clips` | write · destructive | Render the approved clips and add each to the episode with its own page: `clips: [{ candidateId \| startSeconds + endSeconds + hook, hook?, slug?, format?, position? }]`. Uses the show's `clipTemplateId` (wide clips: `overlayTemplateId`) and bumpers; the name tag follows whoever is on camera. The same window again returns the existing clip (`redo` renders it again). Approved at once for an episode with no guests |
+| `make_episode_render` | write · destructive | The branded full episode: the recording with the show's `overlayTemplateId` (or `templateId`) and opener/closer, attached to the episode. Once ready, the episode page source has it as `branded_media_id` (the main player stays on the recording) |
+| `rename_chapters` | write | Rename a recording's chapters, or send `set: [{start_seconds, title}]` to replace the list (for a recording with none) |
 | `create_podcast` | write | A podcast of its own, not tied to one event, for example a show's feed. Blank fields come from your organization and Brand Kit. Nothing is published |
+
+### Show pages
+
+A show's Site builds its pages from this data. Add an episodes route `{ path: "/{slug}", bind: { collection: "episodes:<show id>" } }` and a clips route `{ path: "/clips/{slug}", bind: { collection: "clips:<show id>" } }`; bind the show home to `{ kind: "show", id }` and use the `episodes` source and the `clips` source with `episode="latest"` (or an episode number). An episode page's `page` source returns the recording's copy, chapters and transcript plus `number`, `show`, `guests`, `previous` and `next`, `title_card_url`, `share_image_url`, `page_url`, `linkedin_share_url` and `x_share_url`. The `episodes` source returns `slug`, `media_id`, `url`, `image_url` (the title card), `share_image_url` and the real `duration`. The `clips` source returns `hook`, `image_url`, `start_seconds`, `episode.at_url` (the episode page at the clip's start), `share_url` and the share links. The share card is the episode page's `og:image`, and a clip's cover is the clip page's. `write_output` accepts `bind: { kind: "episode", id }`. the Help Center guide *Give every episode and clip its own page* explains it for people.
 
 Try: *"Set up our weekly show, Tuesdays at 2 pm Eastern"*, *"Plan next week's episode with Dana on hybrid sponsorship"* or *"Episode 3 is recorded: make everything from it."* The **Run your weekly show** skill walks through a whole week.
 
@@ -102,8 +113,8 @@ The same scopes and the same organization-wide rule apply. Tools that publish, s
 | `get_video_playback` | read | A recording's playback details: the stream or file, poster, captions and chapters |
 | `get_watch_report` | read | Who watched a recording and how far (percent and minutes), newest first; can keep only people who watched at least a given share |
 | `gate_video` | write | Ask for an email to watch a recording, before it plays or after a set time (for example five minutes in). Any valid email unlocks it; only people who tick the box join your list. Returns the page to share |
-| `get_video_options` | read | A recording's gate, button and end card, and what viewers see today (by default "Register for" your next event at the end, then a "Watch next" card) |
-| `set_video_options` | write · destructive | Change the button (your next event, your own label and link, or none; at the end or from a set time) or turn off the end card. Changes what visitors see, so the assistant asks you first |
+| `get_video_options` | read | A recording's gate, button and end card, and what viewers see today (by default "Register for" your next event at the end, then a "Watch next" card), plus its poster (the still frame: mode, status and URL) |
+| `set_video_options` | write · destructive | Change the button (your next event, your own label and link, or none; at the end or from a set time) or turn off the end card, or choose the poster with `poster` (`auto`, `title` for branded videos, or a number of seconds as text) or `poster_image_url` (an https image). Changes what visitors see, so the assistant asks you first |
 | `schedule_premiere` | write | Play a recording at a set time for everyone on the event page, with questions and polls beside it and a Remind me button; on demand afterwards. It goes on the page draft; publishing stays yours. Calling it again moves the time |
 | `list_premieres` | read | Premieres with their state (upcoming, live, ended, cancelled), reminders asked for and questions |
 | `update_premiere` | write · destructive | Move, cancel or end a premiere, or stop taking questions. The assistant asks you first |
@@ -179,6 +190,28 @@ Each route is also served as `/v1/organization/{orgId}/...`.
 ### Tracking events and attribution
 
 Pages push `sb_form_submit`, `sb_cta_click`, `sb_video_gate_unlocked`, `sb_video_play` and `sb_video_progress` to the `dataLayer`, with no personal data. Sign-ups, recording gates, library gates and registrations are saved with their source: `utm_*`, `gclid`, `li_fat_id`, `fbclid`, `msclkid`, the HubSpot cookie, `landing_page`, `referrer`, `entry_source` and `conversion_page`. Page addresses are stored without their query or hash. Sending sign-ups to the organization's own HubSpot form is an admin setting that no assistant can change.
+
+## Publishing a webinar, sign-ups in Slack and the email header color
+
+Put a webinar on its provider (Zoom, Goldcast, Microsoft Teams and others) so registrants get their personal join link, post sign-ups to a Slack channel, and set the color of the header band on your emails. These tools need `read:marketing` / `write:marketing` (the Brand kit color needs `write:brand_kits`) and an organization-wide token.
+
+| Tool | Hints | Description |
+|------|-------|-------------|
+| `publish_webinar` | write · destructive | Create or update the webinar in its provider and give every registrant their personal join link. `dry_run: true` first: what would be created and how many registrants get each email, without calling the provider. Then `confirmed: true`, only after the person said OK. People who registered before publishing get a "Your join link" email with a calendar invite, once; people who register afterwards get the link in their confirmation. With Assistant Approvals on, the answer is `needs_approval` and a person approves it in Sessionboard. When the provider isn't connected, the answer carries a `connect_url` for the person to open; then call again, dry run first |
+| `signup_notifications` | write | Read or set where webinar sign-ups post in Slack. `scope: org` sets the default every webinar follows; `scope: event` with `event_id` gives one webinar its own rule, and `use_org_default: false` with no channel stops posting for that webinar only. `channel` is `#name` or an id from `list_slack_channels`, and `null` turns posting off. `triggers` picks which changes post (`created` by default; also `changed`, `cancelled`, `voided`, `waitlisted`, `approval_pending`), `delivery` is `instant` or a daily `digest`, and `send_test: true` posts a sample sign-up. Omit `channel` and `use_org_default` to read |
+| `update_brand_kit` | write | Also sets `colors.header`, the header band at the top of your emails, as a hex color (for example `#1F3A5F`). Without it the band uses the kit's primary color. Pick a color your logo and white text read well on |
+
+Try: *"Dry run publishing the Northwind Health Summit 2027 preview webinar to Zoom, then publish it once I say OK"*, *"Post every new sign-up for our webinars to #summit-signups"* or *"Make the email header navy, #1F3A5F"*.
+
+### REST routes
+
+Each route is also served as `/v1/organization/{orgId}/...`.
+
+| Route | Scope | Tool |
+|-------|-------|------|
+| `POST /v1/marketing/events/{eventId}/webinar/publish` | `write:marketing` | `publish_webinar` (body `dry_run` or `confirmed`) |
+| `GET`, `POST /v1/marketing/events/signup-notifications` | `read:marketing`, `write:marketing` | `signup_notifications` with `scope: org` (body `channel`, `triggers`, `delivery`, `send_test`) |
+| `GET`, `POST /v1/marketing/events/{eventId}/signup-notifications` | `read:marketing`, `write:marketing` | `signup_notifications` with `scope: event` (the same body, plus `use_org_default`) |
 
 ## Your event page
 

@@ -19,6 +19,8 @@ import { headScript, scopeCss, scopePaths } from '../lib/help-scope.mjs';
 import suitesConfig from '../data/suites.json';
 import { SUITE_COOKIE, anySelfServeBuilt, builtSuites, deployedSuites, suiteForPath, suiteHeadScript } from '../lib/suites.mjs';
 import { isSkillsPath, skillsCss, skillsHeadScript } from '../lib/skills.mjs';
+import { ga4LinkerDomains } from '../lib/ga4.mjs';
+import { faqPageNode } from '../lib/faq-schema.mjs';
 
 const SITE = `https://${site.canonicalHost}`;
 const WWW = 'https://www.sessionboard.com';
@@ -29,8 +31,46 @@ const { head, entry, id } = Astro.locals.starlightRoute;
 
 const cleanUrl = (url: string) => url.replace(/\/index\.html$/, '/').replace(/\.html$/, '');
 
+// <title> (HubSpot SEO audit 2026-12-04: 25 titles over 70 characters, duplicate titles across the API reference,
+// the self-serve suites and Platform articles). API pages say "Sessionboard API", a self-serve suite page names its
+// product ("Sessionboard CRM"), everything else keeps "Sessionboard Help Center"; a title that would pass 65
+// characters drops to "| Sessionboard <Suite>" or "| Sessionboard". The H1 and og:title are unchanged.
+const TITLE_MAX = 65;
+const routeSlug = id === 'index' ? '' : id;
+const suiteKey = routeSlug.match(/^sessionboard-([a-z]+)(\/|$)/)?.[1];
+const suiteProduct = suiteKey ? (suitesConfig.suites as Record<string, { product?: string }>)[suiteKey]?.product : undefined;
+const isApiPage = /^(sessionboard-[a-z]+\/)?api(\/|$)/.test(routeSlug);
+const titleSuffix = isApiPage ? `${suiteProduct || 'Sessionboard'} API` : suiteProduct || 'Sessionboard Help Center';
+const pageTitle = (t: string) => {
+  if (!routeSlug) return null; // the home page keeps Starlight's title
+  const full = `${t} | ${titleSuffix}`;
+  if (full.length <= TITLE_MAX) return full;
+  // a suite page keeps its product name when it fits, so the same API page in three suites stays distinct
+  if (suiteProduct && `${t} | ${suiteProduct}`.length <= TITLE_MAX) return `${t} | ${suiteProduct}`;
+  return `${t} | Sessionboard`;
+};
+// A meta description over 160 characters is cut back to its whole sentences when those still say something
+// (>= 70 characters); otherwise it is left as written. og:description, Twitter and JSON-LD keep the full text.
+const shortDescription = (d: string) => {
+  if (d.length <= 160) return d;
+  let out = '';
+  for (const sentence of d.match(/[^.!?]+[.!?]+(\s|$)/g) || []) {
+    if ((out + sentence).trim().length > 155) break;
+    out += sentence;
+  }
+  out = out.trim();
+  return out.length >= 70 ? out : d;
+};
+
 // Patch canonical + og:url emitted by Starlight core.
 const patchedHead = head.map((tag) => {
+  if (tag.tag === 'title' && typeof tag.content === 'string') {
+    const t = pageTitle(String(entry.data.title));
+    return t ? { ...tag, content: t } : tag;
+  }
+  if (tag.tag === 'meta' && tag.attrs?.name === 'description' && typeof tag.attrs.content === 'string') {
+    return { ...tag, attrs: { ...tag.attrs, content: shortDescription(tag.attrs.content) } };
+  }
   if (tag.tag === 'link' && tag.attrs?.rel === 'canonical' && typeof tag.attrs.href === 'string') {
     return { ...tag, attrs: { ...tag.attrs, href: cleanUrl(tag.attrs.href) } };
   }
@@ -131,6 +171,23 @@ const jsonLd = {
   ],
 };
 
+// /faq/* only. Staff-only and signed-in pages take the branch below and emit
+// no JSON-LD at all. The answer is the page's own opening paragraph, plus any
+// Accordion or question headings on the page.
+if (slug.startsWith('faq/')) {
+  const faqBody = (() => {
+    const filePath = (entry as { filePath?: string }).filePath;
+    if (!filePath) return '';
+    try {
+      return readFileSync(filePath, 'utf8').replace(/^---\r?\n[\s\S]*?\r?\n---/, '');
+    } catch {
+      return '';
+    }
+  })();
+  const faq = faqPageNode({ slug, title, description, body: faqBody, canonical });
+  if (faq) (jsonLd['@graph'] as unknown[]).push(faq);
+}
+
 // Self-serve product scope (src/lib/help-scope.mjs): an inline script that
 // stamps <html data-sb-scope> from `?via=` or the cookie before first paint,
 // and the CSS that hides out-of-scope sidebar entries. Inert without a scope.
@@ -174,7 +231,7 @@ const marketingJs = `
     function gtag(){dataLayer.push(arguments);}
     window.gtag=gtag;
     gtag('js', new Date());
-    gtag('config', '${GA4_ID}', {send_page_view:true,linker:{domains:${JSON.stringify(['sessionboard.com','www.sessionboard.com',site.canonicalHost,...site.legacyHosts])}}});
+    gtag('config', '${GA4_ID}', {send_page_view:true,linker:{domains:${JSON.stringify(ga4LinkerDomains(site))}}});
     if(/[?&]ga_debug=1(?:&|$)/.test(location.search)){gtag('config','${GA4_ID}',{debug_mode:true});}
   }
   if(document.readyState==='complete'){setTimeout(loadMarketing,0);}
@@ -208,7 +265,7 @@ const marketingJs = `
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
     <meta name="twitter:image:alt" content={ogAlt} />
-    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />
     <script set:html={marketingJs} />
   </>
 )}
