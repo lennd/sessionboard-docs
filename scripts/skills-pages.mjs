@@ -23,7 +23,13 @@ const check = process.argv.includes('--check');
 const esc = (s) => String(s).replace(/[{}<>]/g, (c) => ({ '{': '&#123;', '}': '&#125;', '<': '&lt;', '>': '&gt;' })[c]);
 const yaml = (s) => JSON.stringify(String(s));
 
-function page(s) {
+/** A hand-written "## Why use it" section (the release-note check asks for one) survives regeneration. */
+function whySection(text) {
+  const m = text && text.match(/^## Why use it\n[\s\S]*?(?=^## )/m);
+  return m ? m[0].replace(/\n+$/, '') : null;
+}
+
+function page(s, why = null) {
   const lines = [];
   const push = (...l) => lines.push(...l);
   push('---', `title: ${yaml(s.title)}`, `description: ${yaml(s.summary)}`);
@@ -40,6 +46,7 @@ function page(s) {
     push('<Note>', 'This skill is for **attendees**. It runs on the attendee connection for one event, which the organizer switches on per event, and it only reads. See [Use the event app with AI assistants](/attend/ai-assistants).', '</Note>', '');
   }
 
+  if (why) push(why, '');
   push('## How it works', '');
   s.steps.forEach((step, i) => push(`${i + 1}. ${esc(step)}`));
   push('');
@@ -89,7 +96,12 @@ function page(s) {
 
 const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8'));
 if (!existsSync(DIR)) mkdirSync(DIR, { recursive: true });
-const want = new Map(manifest.skills.map((s) => [`${s.id}.mdx`, page(s)]));
+const want = new Map(
+  manifest.skills.map((s) => {
+    const p = join(DIR, `${s.id}.mdx`);
+    return [`${s.id}.mdx`, page(s, whySection(existsSync(p) ? readFileSync(p, 'utf8') : null))];
+  }),
+);
 const stale = [];
 for (const [file, text] of want) {
   const p = join(DIR, file);
