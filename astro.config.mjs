@@ -11,6 +11,7 @@ import { isStaffOnlyHref, staffOnlyGlobs } from './src/lib/staff-only.mjs';
 import suitesConfig from './src/data/suites.json' with { type: 'json' };
 import { suiteStaticFiles } from './src/lib/suites-build.mjs';
 import { restrictedCards } from './src/lib/restricted-cards.mjs';
+import { cleanHtmlHrefsIntegration } from './src/lib/clean-html-hrefs.mjs';
 import { ACADEMY_SLUG, academyOpen } from './src/lib/academy.mjs';
 import { createLastmodLookup } from './src/lib/sitemap-lastmod.mjs';
 
@@ -67,6 +68,8 @@ export default defineConfig({
     suiteStaticFiles(suitesConfig),
     // Cards linking to a restricted page carry its tier marker, so the Worker drops the whole card.
     restrictedCards(site),
+    // Starlight emits /path.html hrefs with build.format 'file'; the Worker 301s those.
+    cleanHtmlHrefsIntegration(),
     // Staff-only sections (site.json `staffOnly`, src/lib/staff-only.mjs) stay out too.
     sitemap({
       filter: (page) =>
@@ -104,7 +107,26 @@ export default defineConfig({
       // Keeps staff-only pages out of the Pagefind index.
       routeMiddleware: './src/route-data.ts',
       plugins: [
-        starlightLlmsTxt({ exclude: [...staffOnlyGlobs(site), ...(academyOpen(site) ? [] : [ACADEMY_SLUG])] }),
+        starlightLlmsTxt({
+          projectName: 'Sessionboard Help Center',
+          description:
+            'Official Help Center and API documentation for Sessionboard, the speaker and content management platform for conferences, field events, webinars and awards programs.',
+          details: [
+            'Sessionboard runs the program side of an event on one record: call for papers and abstract management, committee review, the agenda builder, speaker portals and the speaker CRM, awards, session capture and transcription, and publishing to the event website. It integrates with the registration and event tools a team already uses rather than replacing them.',
+            '',
+            'How to use these files:',
+            '- Product how-to guides live under the Guides section; start with Get started, then the module you need (Program, Awards, Webinars, Portals, CRM).',
+            '- Connectors with Cvent, Bizzabo, Swoogo and Stova are documented under Apps. iMIS is under Apps too, and Fonteva and Nimble AMS are under the CRM section. Each article says what syncs and in which direction.',
+            '- The Public API, webhooks, OAuth for AI clients and the MCP server are documented under /api. A machine-readable index is at /api/llms.txt and the OpenAPI spec is at /api/openapi.json.',
+            '- Product marketing pages, comparisons and integration overviews are on https://www.sessionboard.com/ (plain-text guides at https://www.sessionboard.com/llms.txt). Integration overviews are listed at https://www.sessionboard.com/works-with/.',
+          ].join('\n'),
+          optionalLinks: [
+            { label: 'Public API index', url: 'https://learn.sessionboard.com/api/llms.txt', description: 'Guides and reference for the REST API, webhooks and MCP server' },
+            { label: 'Sessionboard website', url: 'https://www.sessionboard.com/llms.txt', description: 'Products, integrations and platform overviews for Sessionboard' },
+            { label: 'Integrations overview', url: 'https://www.sessionboard.com/works-with/', description: 'How Sessionboard works beside Cvent, Bizzabo, Swoogo, Stova, iMIS, Fonteva, Nimble AMS and more' },
+          ],
+          exclude: [...staffOnlyGlobs(site), ...(academyOpen(site) ? [] : [ACADEMY_SLUG])],
+        }),
         // /_account/sign-in (the 404 page's sign-in link) is a Worker route, not a page.
         // API endpoint pages and the spec files are generated (src/pages/api, public/api), which
         // the validator cannot see; scripts/api-spec.mjs and tests/api-docs.test.mjs check them.

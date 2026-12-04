@@ -31,8 +31,46 @@ const { head, entry, id } = Astro.locals.starlightRoute;
 
 const cleanUrl = (url: string) => url.replace(/\/index\.html$/, '/').replace(/\.html$/, '');
 
+// <title> (HubSpot SEO audit 2026-12-04: 25 titles over 70 characters, duplicate titles across the API reference,
+// the self-serve suites and Platform articles). API pages say "Sessionboard API", a self-serve suite page names its
+// product ("Sessionboard CRM"), everything else keeps "Sessionboard Help Center"; a title that would pass 65
+// characters drops to "| Sessionboard <Suite>" or "| Sessionboard". The H1 and og:title are unchanged.
+const TITLE_MAX = 65;
+const routeSlug = id === 'index' ? '' : id;
+const suiteKey = routeSlug.match(/^sessionboard-([a-z]+)(\/|$)/)?.[1];
+const suiteProduct = suiteKey ? (suitesConfig.suites as Record<string, { product?: string }>)[suiteKey]?.product : undefined;
+const isApiPage = /^(sessionboard-[a-z]+\/)?api(\/|$)/.test(routeSlug);
+const titleSuffix = isApiPage ? `${suiteProduct || 'Sessionboard'} API` : suiteProduct || 'Sessionboard Help Center';
+const pageTitle = (t: string) => {
+  if (!routeSlug) return null; // the home page keeps Starlight's title
+  const full = `${t} | ${titleSuffix}`;
+  if (full.length <= TITLE_MAX) return full;
+  // a suite page keeps its product name when it fits, so the same API page in three suites stays distinct
+  if (suiteProduct && `${t} | ${suiteProduct}`.length <= TITLE_MAX) return `${t} | ${suiteProduct}`;
+  return `${t} | Sessionboard`;
+};
+// A meta description over 160 characters is cut back to its whole sentences when those still say something
+// (>= 70 characters); otherwise it is left as written. og:description, Twitter and JSON-LD keep the full text.
+const shortDescription = (d: string) => {
+  if (d.length <= 160) return d;
+  let out = '';
+  for (const sentence of d.match(/[^.!?]+[.!?]+(\s|$)/g) || []) {
+    if ((out + sentence).trim().length > 155) break;
+    out += sentence;
+  }
+  out = out.trim();
+  return out.length >= 70 ? out : d;
+};
+
 // Patch canonical + og:url emitted by Starlight core.
 const patchedHead = head.map((tag) => {
+  if (tag.tag === 'title' && typeof tag.content === 'string') {
+    const t = pageTitle(String(entry.data.title));
+    return t ? { ...tag, content: t } : tag;
+  }
+  if (tag.tag === 'meta' && tag.attrs?.name === 'description' && typeof tag.attrs.content === 'string') {
+    return { ...tag, attrs: { ...tag.attrs, content: shortDescription(tag.attrs.content) } };
+  }
   if (tag.tag === 'link' && tag.attrs?.rel === 'canonical' && typeof tag.attrs.href === 'string') {
     return { ...tag, attrs: { ...tag.attrs, href: cleanUrl(tag.attrs.href) } };
   }

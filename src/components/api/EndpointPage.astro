@@ -18,7 +18,8 @@ interface Props { product?: string; slug: string }
 const { product = 'platform', slug } = Astro.props;
 const P = apiProduct(product)!;
 const spec = P.spec;
-const o = listOperations(spec, P.base).find((x) => x.slug === slug)!;
+const allOps = listOperations(spec, P.base);
+const o = allOps.find((x) => x.slug === slug)!;
 // The product's own authentication page, when it has one (self-serve suites never link into Platform).
 const authRoute = `${P.base.replace(/^\//, '')}/authentication`;
 const authHref = P.source?.guides?.[authRoute] ? `/${authRoute}` : null;
@@ -35,7 +36,11 @@ const firstSentence = (text = '') => {
   const m = plain.match(/^(.{20,200}?[.!?])(\s|$)/);
   return (m ? m[1] : plain.slice(0, 160)).trim();
 };
-const description = firstSentence(o.op.description) || `${method} ${o.path} — ${o.tag}`;
+const baseDescription = firstSentence(o.op.description);
+// Several operations open with the same sentence (an org-level alias, PUT vs PATCH); name the route so each page's
+// meta description is its own (HubSpot SEO audit 2026-12-04: 39 duplicate descriptions, all API reference).
+const sharedDescription = !!baseDescription && allOps.filter((x) => x !== o && firstSentence(x.op.description) === baseDescription).length > 0;
+const description = !baseDescription ? `${method} ${o.path} — ${o.tag}` : sharedDescription ? `${method} ${o.path}: ${baseDescription}` : baseDescription;
 
 const responseExamples = resps
   .filter((r) => r.contentType)
