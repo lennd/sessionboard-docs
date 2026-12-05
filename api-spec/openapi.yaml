@@ -19588,6 +19588,204 @@ paths:
           $ref: '#/components/responses/MarketingForbidden'
         '404':
           description: Event or takeaway not found in this organization
+  /v1/organization/{orgId}/marketing/content/recordings/{mediaId}/clips/find:
+    post:
+      operationId: find-clips
+      summary: Find clips about a topic in a recording
+      description: >-
+        Finds clip suggestions in one recording, optionally about a topic ("find moments about pricing"). Every clip is a
+        run of real transcript sentences, so its start and end are where someone actually said it. With `prompt`, only
+        moments on that topic are returned; when nothing in the recording is about it, `added` is empty and `message` says
+        so, and no clip is invented. `minSeconds` / `maxSeconds` and `speakerIds` filter the result. Found clips are added
+        to the recording's suggestions and carry `source_prompt`; a find that covers a suggestion already there keeps that
+        one. Send `replace: true` to replace the suggestions instead (a find with none of the options replaces them, as
+        it always has). Renders, publishes and sends nothing; uses AI credits. Requires `write:marketing`. Also at
+        `POST /v1/marketing/content/recordings/{mediaId}/clips/find`.
+      tags:
+        - Marketing
+      parameters:
+        - $ref: '#/components/parameters/MarketingOrgId'
+        - name: mediaId
+          in: path
+          required: true
+          description: The recording (`GET /v1/organization/{orgId}/marketing/content/recordings`).
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                prompt:
+                  type: string
+                  maxLength: 500
+                  description: What the clips should be about. Empty means any strong moment.
+                  example: rankings methodology
+                minSeconds:
+                  type: integer
+                  minimum: 10
+                  maximum: 180
+                  description: Shortest clip, in seconds.
+                maxSeconds:
+                  type: integer
+                  minimum: 10
+                  maximum: 180
+                  description: Longest clip, in seconds. Defaults to your brand kit's clip length. Not less than `minSeconds`.
+                speakerIds:
+                  type: array
+                  maxItems: 20
+                  items:
+                    type: string
+                  description: Keep only clips whose main speaker is one of these transcript speaker labels (for example `spk_1`).
+                max:
+                  type: integer
+                  minimum: 1
+                  maximum: 12
+                  description: At most this many clips. Defaults to a number that scales with the recording's length.
+                replace:
+                  type: boolean
+                  description: Replace the recording's suggestions instead of adding to them.
+            example:
+              prompt: rankings methodology
+              minSeconds: 30
+              maxSeconds: 60
+      responses:
+        '200':
+          description: OK. The clips this find added.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payload:
+                    type: object
+                    properties:
+                      recording_id:
+                        type: string
+                        format: uuid
+                      prompt:
+                        type:
+                          - string
+                          - 'null'
+                      added_count:
+                        type: integer
+                      added:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/FoundClip'
+                      total:
+                        type: integer
+                        description: Suggestions on the recording after this find.
+                      message:
+                        type:
+                          - string
+                          - 'null'
+                        description: Why nothing was found, for a find with a topic, length or speakers that matched nothing.
+        '400':
+          description: A field is out of range, or `minSeconds` is more than `maxSeconds`, or the recording has no transcript yet.
+        '403':
+          $ref: '#/components/responses/MarketingForbidden'
+        '404':
+          description: The recording is not in your organization or not one you can see.
+  /v1/organization/{orgId}/marketing/content/clips/find:
+    post:
+      operationId: find-clips-batch
+      summary: Find clips across many recordings
+      description: >-
+        Finds clip suggestions in up to 50 recordings at once, optionally about a topic, in the background. Each recording
+        gets the same find as `POST /v1/organization/{orgId}/marketing/content/recordings/{mediaId}/clips/find`, with its
+        clips added to that recording's suggestions. Returns `202` with the batch at once; read
+        `GET /v1/organization/{orgId}/marketing/content/clips/find/{batchId}` until `status` is `done` for one combined
+        list. Recordings without a transcript are skipped and say why. Every recording must be one you can see, or the call
+        is `403` and nothing starts. Uses AI credits. Requires `write:marketing`. Also at
+        `POST /v1/marketing/content/clips/find`.
+      tags:
+        - Marketing
+      parameters:
+        - $ref: '#/components/parameters/MarketingOrgId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - mediaIds
+              properties:
+                mediaIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: string
+                    format: uuid
+                prompt:
+                  type: string
+                  maxLength: 500
+                minSeconds:
+                  type: integer
+                  minimum: 10
+                  maximum: 180
+                maxSeconds:
+                  type: integer
+                  minimum: 10
+                  maximum: 180
+            example:
+              mediaIds:
+                - 0b6f3c1e-2a4d-4f6e-9a1b-3c5d7e9f1a2b
+                - 4e8a2c6d-1b3f-4d5a-8c7e-9f1a3b5c7d9e
+              prompt: rankings
+      responses:
+        '202':
+          description: Started. The batch as the GET returns it.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payload:
+                    $ref: '#/components/schemas/ClipFindBatch'
+        '400':
+          description: No recordings, more than 50, or a field out of range.
+        '403':
+          description: A recording is outside what your key or account can see, or the key lacks `write:marketing`.
+        '404':
+          description: A recording is not in your organization.
+  /v1/organization/{orgId}/marketing/content/clips/find/{batchId}:
+    get:
+      operationId: get-clip-find-batch
+      summary: Get a multi-recording clip find
+      description: >-
+        A find started with `POST /v1/organization/{orgId}/marketing/content/clips/find`: `status` (`running` or `done`),
+        each recording's progress, and every clip the find picked across them, best score first. Only recordings you can
+        see are listed. Requires `read:marketing`. Also at `GET /v1/marketing/content/clips/find/{batchId}`.
+      tags:
+        - Marketing
+      parameters:
+        - $ref: '#/components/parameters/MarketingOrgId'
+        - name: batchId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payload:
+                    $ref: '#/components/schemas/ClipFindBatch'
+        '403':
+          $ref: '#/components/responses/MarketingForbidden'
+        '404':
+          description: No such find in your organization, or none of its recordings is one you can see.
   /v1/organization/{orgId}/marketing/content/clips/public-links:
     post:
       operationId: copy-clip-public-links
@@ -28948,6 +29146,109 @@ components:
         url:
           type: string
           description: The Sessionboard page where a person approves or declines it.
+    FoundClip:
+      type: object
+      description: A clip suggestion, grounded in the recording's transcript.
+      properties:
+        title:
+          type: string
+        t_start:
+          type: number
+          description: Start, in seconds from the start of the recording.
+        t_end:
+          type: number
+        hook:
+          type: string
+          description: The opening line, verbatim.
+        quote:
+          type: string
+          description: The best line inside the clip, verbatim.
+        reason:
+          type: string
+        score:
+          type: integer
+          minimum: 1
+          maximum: 10
+        speaker:
+          type:
+            - string
+            - 'null'
+        source_prompt:
+          type: string
+          description: The topic the clip was found for, when there was one.
+    ClipFindBatch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - running
+            - done
+        prompt:
+          type:
+            - string
+            - 'null'
+        min_seconds:
+          type:
+            - integer
+            - 'null'
+        max_seconds:
+          type:
+            - integer
+            - 'null'
+        total:
+          type: integer
+        done:
+          type: integer
+          description: Recordings finished (done, failed or skipped).
+        failed:
+          type: integer
+        skipped:
+          type: integer
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              media_id:
+                type: string
+                format: uuid
+              title:
+                type: string
+              status:
+                type: string
+                enum:
+                  - queued
+                  - running
+                  - done
+                  - failed
+                  - skipped
+              added:
+                type: integer
+              error:
+                type:
+                  - string
+                  - 'null'
+              message:
+                type:
+                  - string
+                  - 'null'
+        clips:
+          type: array
+          description: Every clip the find picked, best score first.
+          items:
+            allOf:
+              - $ref: '#/components/schemas/FoundClip'
+              - type: object
+                properties:
+                  media_id:
+                    type: string
+                    format: uuid
+                  media_title:
+                    type: string
     ClipShareSelection:
       type: object
       required: [eventId]
