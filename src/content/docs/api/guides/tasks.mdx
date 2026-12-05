@@ -1,16 +1,16 @@
 ---
 title: "Tasks"
-description: "Read and write your team's tasks: link them to records, assign by email, set due dates and reminders, and complete them with a note."
+description: "Read and write your team's tasks and milestones: link records, assign a person or an assistant, set what a task waits on, set due dates and reminders, and complete tasks with a note."
 ---
 
 import { Note } from '@compat';
 
-Tasks are your team's to-dos in Sessionboard Platform. Each one has a title, an assignee, a due date with an optional time, an optional reminder, a priority, and the records it is about: contacts, sessions (a submission is a session), sponsors, exhibitors and groups. A task belongs to one event, or to the whole organization when it has no event. People see their tasks under **My tasks**, on the record's Tasks card, and in their daily digest.
+Team tasks are your team's own to-dos in Sessionboard Platform. The API calls them tasks. Each one has a title, an assignee, a due date with an optional time, an optional reminder, a priority, and the records it is about: contacts, sessions (a submission is a session), sponsors, exhibitors and groups. A task belongs to one event, or to the whole organization when it has no event. Tasks can sit under a **milestone**, a dated step in the event plan such as "Speakers confirmed". People see their tasks under **My tasks**, on the record's Team tasks card, and in their daily digest. For how your team uses them in Sessionboard, see [Plan your event with Team tasks](/event-team/team-tasks).
 
-Tasks are not Portal tasks, which are the to-dos a speaker or other participant sees in the portal. The API does not change Portal tasks.
+Team tasks are not Portal tasks, which are the to-dos a speaker or other participant sees in the portal. The API does not change Portal tasks.
 
 <Note>
-  Tasks are part of Sessionboard Platform. An organization that uses a self-serve Sessionboard product gets `403` with `TASKS_PLATFORM_ONLY` and the message "Tasks are part of Sessionboard Platform."
+  Team tasks are part of Sessionboard Platform. An organization that uses a self-serve Sessionboard product gets `403` with `TASKS_PLATFORM_ONLY` and the message "Team tasks are part of Sessionboard Platform."
 </Note>
 
 ## Why use it
@@ -36,7 +36,10 @@ curl "https://public-api.sessionboard.com/v1/tasks?assignee=me&due=overdue" \
 | Filter | Values |
 | --- | --- |
 | `event_id` | One event's tasks |
-| `assignee` | `me` (the key's user), a user id, the email of a member of your organization, `none` (unassigned) or `any` (everyone) |
+| `assignee` | `me` (the key's user), a user id, the email of a member of your organization, `none` (no person and no assistant), `any` (everyone), `agents` (any assistant), `ask` (Ask) or `agent:<agent_id>` (one connected assistant) |
+| `kind` | `task` (the default) or `milestone` |
+| `milestone_id` | The tasks under one milestone |
+| `agent_state` | Assistant-owned tasks in one state: `queued`, `working`, `needs_you`, `done` or `failed` |
 | `status` | `open` (the default) or `completed` |
 | `due` | `overdue`, `today`, `upcoming` or `none` (no due date) |
 | `due_from`, `due_to` | Due dates, `YYYY-MM-DD`, inclusive |
@@ -66,7 +69,35 @@ A task comes back with each record's `label` (the contact's name, the session's 
 
 Send `assignee_email` (or `assignee_id`). The assignee must be a member of your organization, or a user on the task's event; anyone else is a `400`. The assignee is told when a task is assigned to them, and again when someone else changes its due date, reassigns it or renames it. Send `assignee_email: null` to unassign.
 
-## 5. Dates and reminders
+## 5. Milestones
+
+A milestone is a task with `kind: milestone`. Create one with `kind: milestone`, then put tasks under it with `milestone_id`. A task sits under a milestone of its own event, and a milestone sits under none. Each task comes back with its `milestone` (`id`, `title`, `due_at`, `ask_watch`) and its `position`, its place inside the milestone when someone ordered it by hand (`0` when nobody has).
+
+```bash
+curl -X POST "https://public-api.sessionboard.com/v1/tasks" \
+  -H "x-access-token: $SESSIONBOARD_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{ "event_id": 7001, "title": "Send speaker contracts", "milestone_id": "5c0d9a2e-1b3f-4e6a-8d7c-9f0e1a2b3c4d", "assignee_email": "dana@example.org", "due_date": "2027-02-12" }'
+```
+
+## 6. Waiting on another task
+
+Send `waiting_on_id` with the id of the one task this task waits on. When that task is done, the owner of the waiting task is told it can go ahead. Send `null` to clear it. A task can't wait on itself or on a task that already waits on it, and a milestone can't wait on a task. The response gives `waiting_on` (`id`, `title`, `status`, `done`, `due_at`, `assignee`), or `null` when the key's user can't read that task.
+
+## 7. Give a task to an assistant
+
+In an organization with AI features on, a task can be owned by an assistant instead of a person. Send `assignee_agent_id`:
+
+- `ask`: Ask, Sessionboard's assistant. Ask drafts the work, and a person approves anything that would go out.
+- The id of a person's connected assistant, such as "Priya's Claude". Its owner is told. The assistant finds its work with `assignee=agent:<agent_id>`, and reports back by updating the task with `agent_note` (what it did), `agent_state` (`queued`, `working`, `needs_you`, `done` or `failed`) and `agent_links` (`[{ url, label }]`, what it made).
+
+A task has one owner, so send `assignee_agent_id` or a person, not both. Send `assignee_agent_id: null` to take the assistant off. Assistants never own milestones. The response gives `assignee_agent` (`id`, `kind`, `display_name`, `vendor`, `status`, `owner`) and `agent_state`.
+
+## 8. Ask keeps an eye on it
+
+Send `ask_watch: true` on a milestone (or on one task). Ask then checks in with each owner two days before their task is due ("Still on track?") and tells the milestone's owner when a task under it slips. Ask sends these during working hours in the event's time zone (the organization's for an organization task), and leaves a note in the task's activity each time. Organizations with AI features on only.
+
+## 9. Dates and reminders
 
 Send the date as `due_date` (`YYYY-MM-DD`) and, if it matters, the time as `due_time` (`HH:mm`, 24-hour). Both are in the event's time zone; an organization task uses the assignee's time zone, else `America/New_York`. Without a time, the task is due at the end of that day and `has_due_time` is `false`. The response gives the local `due_date`, `due_time` and `timezone`, and `due_at` as a UTC timestamp.
 
@@ -83,7 +114,7 @@ Send the date as `due_date` (`YYYY-MM-DD`) and, if it matters, the time as `due_
 
 `reminder_at` is when it goes out. Changing the due date, the reminder or the assignee moves it. An overdue task tells its assignee (and its creator) once.
 
-## 6. Complete and reopen
+## 10. Complete and reopen
 
 [Complete a task](/api/reference/tasks/complete-a-task) with an optional `completion_note`, a short reply such as "Forms received". Pending reminders are cancelled and the creator and followers are told. [Reopen a task](/api/reference/tasks/reopen-a-task) to put it back; its reminder comes back if the time is still ahead.
 
@@ -96,6 +127,6 @@ curl -X POST "https://public-api.sessionboard.com/v1/tasks/7d1c2b8e-4f0a-4c3e-9b
 
 ## From an AI assistant
 
-The [MCP server](/api/insights/mcp-server) has two tools on these endpoints: `list_tasks` and `manage_task`. Try: *"What's on my plate this week?"*, *"Remind Dana to chase Dr. Okafor's disclosure by Friday"*, *"What's overdue across my events?"* or *"Mark the AV task done: forms received"*.
+The [MCP server](/api/insights/mcp-server) has two tools on these endpoints: `list_tasks` and `manage_task`. Try: *"What's on my plate this week?"*, *"Remind Dana to chase Dr. Okafor's disclosure by Friday"*, *"What's overdue across my events?"*, *"Mark the AV task done: forms received"* or *"Have Ask keep an eye on the Speakers confirmed milestone"*.
 
 To create tasks from another system, see [Create a follow-up task from your CRM](/api/recipes/create-a-follow-up-task-from-your-crm).

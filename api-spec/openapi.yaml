@@ -10928,7 +10928,9 @@ paths:
         Your organization's tasks, open ones first by due date. Filters combine.
 
         - `assignee`: `me` (the API key's user), a user id, the email of a
-          member of your organization, `none` (unassigned) or `any` (everyone).
+          member of your organization, `none` (no person and no assistant),
+          `any` (everyone), `agents` (any assistant), `ask` (Ask) or
+          `agent:<agent_id>` (one connected assistant).
         - `due`: `overdue`, `today`, `upcoming` or `none` (no due date),
           judged in each task's time zone. `due_from` / `due_to` bound the due
           date (`YYYY-MM-DD`, inclusive).
@@ -10938,7 +10940,7 @@ paths:
         completed totals for the same filters, ignoring `status` and `due`.
 
         Tasks are read as the API key's user: a key that belongs to no user
-        gets `400 USER_REQUIRED`. Needs `read:tasks`. Tasks are part of
+        gets `400 USER_REQUIRED`. Needs `read:tasks`. Team tasks are part of
         Sessionboard Platform.
       tags:
         - Tasks
@@ -10952,8 +10954,20 @@ paths:
           in: query
           schema:
             type: string
-          description: '`me`, a user id, an email, `none` or `any`.'
+          description: '`me`, a user id, an email, `none`, `any`, `agents`, `ask` or `agent:<agent_id>`.'
           example: me
+        - name: milestone_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+          description: Only the tasks under this milestone.
+        - name: agent_state
+          in: query
+          schema:
+            type: string
+            enum: [queued, working, needs_you, done, failed]
+          description: Only tasks owned by an assistant that are in this state.
         - name: status
           in: query
           schema:
@@ -11113,6 +11127,24 @@ paths:
           and in the task's event when the task has one.
         - **Reminder**: with a due date and no `reminder`, the assignee is
           reminded at 09:00 on the due date (`9am`). Send `none` to skip it.
+        - **Milestones**: send `kind: milestone` to make a milestone, and
+          `milestone_id` to put a task under one. A task sits under a
+          milestone of its own event; a milestone sits under none.
+        - **Assistant owner**: instead of a person, `assignee_agent_id` can be
+          `ask` (Ask, Sessionboard's assistant) or the id of a person's
+          connected assistant. A task has one owner, so don't send both. Ask
+          drafts the work and a person approves anything that would go out.
+          A connected assistant's owner is told. Assistants never own
+          milestones. Organizations with AI features off can't give work to
+          an assistant.
+        - **Waiting on**: `waiting_on_id` is the one task this task waits on.
+          When that task is done, the owner of this one is told. A task can't
+          wait on itself or on a task that waits on it, and a milestone can't
+          wait on a task.
+        - **Ask keeps an eye on it**: `ask_watch: true` on a milestone (or a
+          task) has Ask check in with owners two days before their tasks are
+          due and tell the milestone owner when a task slips. Organizations
+          with AI features on only.
 
         Unknown fields are a `400`. `source` is `api`. Needs `write:tasks`.
       tags:
@@ -28245,10 +28277,61 @@ components:
         priority:
           type: string
           enum: [low, normal, high, urgent]
+        position:
+          type: integer
+          description: The task's place inside its milestone when someone ordered it by hand; `0` when nobody has.
         assignee:
           oneOf:
             - $ref: '#/components/schemas/TaskPerson'
             - type: 'null'
+        assignee_agent:
+          type: [object, 'null']
+          description: The assistant that owns the task instead of a person (never both).
+          properties:
+            id:
+              type: string
+              format: uuid
+            kind:
+              type: string
+              enum: [ask, assistant]
+              description: '`ask` is Sessionboard''s assistant; `assistant` is a person''s connected assistant, such as their Claude or ChatGPT.'
+            display_name:
+              type: string
+              example: Priya's Claude
+            vendor:
+              type: [string, 'null']
+            status:
+              type: string
+            owner:
+              type: [object, 'null']
+              description: The person whose assistant it is.
+        agent_state:
+          type: [string, 'null']
+          enum: [queued, working, needs_you, done, failed, null]
+          description: How far the assistant owner got; `null` when a person owns the task.
+        ask_watch:
+          type: boolean
+          description: Ask keeps an eye on this milestone or task.
+        waiting_on:
+          type: [object, 'null']
+          description: The task this one waits on. `null` when there is none, or when the key's user can't read it.
+          properties:
+            id:
+              type: string
+              format: uuid
+            title:
+              type: string
+            status:
+              type: string
+            done:
+              type: boolean
+            due_at:
+              type: [string, 'null']
+              format: date-time
+            assignee:
+              oneOf:
+                - $ref: '#/components/schemas/TaskPerson'
+                - type: 'null'
         creator:
           oneOf:
             - $ref: '#/components/schemas/TaskPerson'
@@ -28305,9 +28388,11 @@ components:
             due_at:
               type: [string, 'null']
               format: date-time
+            ask_watch:
+              type: boolean
         source:
           type: [string, 'null']
-          description: Where the task came from, such as `api`, `custom`, `note` or `milestone`.
+          description: Where the task came from, such as `api`, `custom`, `note`, `milestone` or `knowledge`.
         source_note_id:
           type: [string, 'null']
           description: The note this task follows up, when it was created from one.
@@ -28416,6 +28501,24 @@ components:
           type: string
           enum: [low, normal, high, urgent]
           default: normal
+        kind:
+          type: string
+          enum: [task, milestone]
+          default: task
+        milestone_id:
+          type: [string, 'null']
+          format: uuid
+          description: The milestone this task sits under. It must be a milestone of the task's event.
+        assignee_agent_id:
+          type: [string, 'null']
+          description: '`ask`, the id of a connected assistant, or `null` to take the assistant off. Instead of a person.'
+        waiting_on_id:
+          type: [string, 'null']
+          format: uuid
+          description: The one task this task waits on. Its owner is told when that task is done. `null` clears it.
+        ask_watch:
+          type: boolean
+          description: Ask checks in with owners before tasks are due and tells the milestone owner what slips. AI-on organizations only.
     TaskUpdate:
       type: object
       description: Any of the create fields except `event_id`; `null` clears a field.
@@ -28445,6 +28548,41 @@ components:
         priority:
           type: string
           enum: [low, normal, high, urgent]
+        kind:
+          type: string
+          enum: [task, milestone]
+        milestone_id:
+          type: [string, 'null']
+          format: uuid
+          description: The milestone this task sits under. It must be a milestone of the task's event.
+        assignee_agent_id:
+          type: [string, 'null']
+          description: '`ask`, the id of a connected assistant, or `null` to take the assistant off. Instead of a person.'
+        waiting_on_id:
+          type: [string, 'null']
+          format: uuid
+          description: The one task this task waits on. Its owner is told when that task is done. `null` clears it.
+        ask_watch:
+          type: boolean
+          description: Ask checks in with owners before tasks are due and tells the milestone owner what slips. AI-on organizations only.
+        agent_note:
+          type: string
+          description: What the assigned connected assistant did. Sent by that assistant, which acts as its owner.
+        agent_state:
+          type: string
+          enum: [queued, working, needs_you, done, failed]
+          description: The assigned connected assistant's progress.
+        agent_links:
+          type: array
+          description: Links to what the assistant made.
+          items:
+            type: object
+            required: [url]
+            properties:
+              url:
+                type: string
+              label:
+                type: string
     TaskApiError:
       type: object
       properties:
@@ -38798,7 +38936,7 @@ components:
       description: The event is not a webinar.
     TasksForbidden:
       description: |
-        - `TASKS_PLATFORM_ONLY`: the organization uses a self-serve Sessionboard product; Tasks are part of Sessionboard Platform.
+        - `TASKS_PLATFORM_ONLY`: the organization uses a self-serve Sessionboard product; Team tasks are part of Sessionboard Platform.
         - `SCOPE_REQUIRED`: the key lacks `read:tasks` (reads) or `write:tasks` (writes). Legacy keys with no scopes can read but not write.
         - `ORG_WIDE_TOKEN_REQUIRED`: the key is restricted to particular events; Tasks need a key without an event restriction.
         - `FORBIDDEN`: the key's user can read this task but not change it (only the assignee, the creator, a follower or an admin can; only the creator or an admin can delete), or cannot use Tasks (reviewers and portal users).
@@ -38811,7 +38949,7 @@ components:
               summary: A self-serve organization
               value:
                 error: TASKS_PLATFORM_ONLY
-                message: Tasks are part of Sessionboard Platform.
+                message: Team tasks are part of Sessionboard Platform.
             scope_required:
               summary: The key lacks write:tasks
               value:
