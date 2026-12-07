@@ -11101,6 +11101,280 @@
         }
       }
     },
+    "/v1/event/{eventId}/transcriptions/sessions": {
+      "get": {
+        "operationId": "list-event-transcribed-sessions",
+        "summary": "List the sessions that have a transcript",
+        "description": "The event's sessions with a transcript, in schedule order, with the day (in the event's time zone), room and track, so you can choose which to export. Requires `read:transcriptions` scope.",
+        "tags": [
+          "Transcriptions"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sessions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "starts_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "ends_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "day": {
+                            "type": "string",
+                            "format": "date",
+                            "nullable": true,
+                            "description": "YYYY-MM-DD in the event time zone"
+                          },
+                          "room_id": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "room_name": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "track_id": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "track_name": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    },
+                    "timezone": {
+                      "type": "string",
+                      "example": "America/Chicago"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing read:transcriptions scope"
+          },
+          "404": {
+            "description": "Event not found"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/transcriptions/export": {
+      "post": {
+        "operationId": "export-event-transcripts",
+        "summary": "Export every session transcript into one file",
+        "description": "Starts an export of every transcribed session of the event (or the sessions in `sessionIds`) into one Word, PDF or plain-text document, one section per session with its title. The export runs in the background: read its status and download link with `GET /v1/event/{eventId}/transcriptions/export/{jobId}`. Sessions without a transcript are left out. Reads only; nothing in the event changes. Requires `read:transcriptions` scope.",
+        "tags": [
+          "Transcriptions"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "docx",
+                      "pdf",
+                      "txt"
+                    ],
+                    "default": "docx"
+                  },
+                  "sessionIds": {
+                    "type": "array",
+                    "maxItems": 2000,
+                    "items": {
+                      "type": "string"
+                    },
+                    "nullable": true,
+                    "description": "Only these sessions. Omit for every transcribed session."
+                  },
+                  "includeTimestamps": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "includeSummary": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Add each session's AI summary before its transcript."
+                  }
+                }
+              },
+              "example": {
+                "format": "pdf",
+                "includeTimestamps": true,
+                "includeSummary": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Export started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "jobId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "sessionCount": {
+                      "type": "integer",
+                      "description": "Sessions that will be in the file"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The event (or none of the chosen sessions) has no transcript yet"
+          },
+          "403": {
+            "description": "Missing read:transcriptions scope"
+          },
+          "404": {
+            "description": "Event not found"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/transcriptions/export/{jobId}": {
+      "get": {
+        "operationId": "get-event-transcripts-export",
+        "summary": "Get the status and download link of a transcript export",
+        "description": "`status` is `running` until the file is ready, then `ready` with `url`, or `failed`. Poll every few seconds. The link is signed and expires; read this endpoint again for a fresh one. Only an export started for this event is returned. Requires `read:transcriptions` scope.",
+        "tags": [
+          "Transcriptions"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "job_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "running",
+                            "ready",
+                            "failed"
+                          ]
+                        },
+                        "format": {
+                          "type": "string",
+                          "enum": [
+                            "docx",
+                            "pdf",
+                            "txt"
+                          ],
+                          "nullable": true
+                        },
+                        "url": {
+                          "type": "string",
+                          "format": "uri",
+                          "nullable": true
+                        },
+                        "filename": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "exported_count": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "skipped_count": {
+                          "type": "integer",
+                          "nullable": true,
+                          "description": "Chosen sessions left out for having no transcript"
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "job_id": "6f1c2b8e-4a0d-4c7e-9a51-2d3f4e5a6b7c",
+                    "status": "ready",
+                    "format": "pdf",
+                    "url": "https://api.sessionboard.com/files/6f1c2b8e-4a0d-4c7e-9a51-2d3f4e5a6b7c?signature=...",
+                    "filename": "Northwind Health Summit 2027 - Transcripts.pdf",
+                    "exported_count": 24,
+                    "skipped_count": 0
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing read:transcriptions scope"
+          },
+          "404": {
+            "description": "No such export for this event"
+          }
+        }
+      }
+    },
     "/v1/event/{eventId}/transcriptions/{transcriptionId}": {
       "get": {
         "operationId": "get-transcription",
