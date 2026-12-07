@@ -1,6 +1,6 @@
 ---
 title: "Tasks"
-description: "Read and write your team's tasks and milestones: link records, assign a person or an assistant, set what a task waits on, set due dates and reminders, and complete tasks with a note."
+description: "Read and write your team's tasks and milestones: link records, assign a person or an assistant, set what a task waits on, set due dates and reminders, complete tasks with a note, read subtasks, and where comments, @mentions and the audit log fit."
 ---
 
 import { Note } from '@compat';
@@ -124,6 +124,36 @@ curl -X POST "https://public-api.sessionboard.com/v1/tasks/7d1c2b8e-4f0a-4c3e-9b
   -H "Content-Type: application/json" \
   -d '{ "completion_note": "Forms received" }'
 ```
+
+## 11. Subtasks
+
+A task can have subtasks, one level deep. Every task in a response has `parent` (`id`, `title`) when it is a subtask, else `null`, and `subtask_counts` (`total`, `done`). [List tasks](/api/reference/tasks/list-tasks) returns subtasks like any other task, so `assignee=me` includes the subtasks the key's user owns.
+
+The `/v1` endpoints don't create subtasks yet: add them in Sessionboard or ask Ask ("Split the venue task into steps"). Ask's `create_team_task` tool takes `parentId`, and a subtask created without an owner is owned by the parent's owner (unassigned when the parent belongs to an assistant).
+
+## 12. Comments and @mentions
+
+Comments and @mentions are in Sessionboard and in Ask, not in the `/v1` endpoints yet. In Ask, `comment_on_team_task` takes the task, the comment and `mentionUserIds` (teammates found with `find_task_assignees`). Each person mentioned gets the Notes mention notification, in the app and by email, and starts following the task. The owner, the creator and followers are told about the comment, unless they were mentioned. Only people on the organization's team, or the task's event team, can be mentioned. See [Comment and @mention your team](/event-team/team-tasks#comment-and-mention-your-team).
+
+## 13. The audit log
+
+Every write through these endpoints is recorded in the organization's audit log (**History > Audit** in Sessionboard) as the key's user "via Public API", with field-level rows for each change. Changes Ask makes read "via Ask". See [Every change is in the audit log](/event-team/team-tasks#every-change-is-in-the-audit-log).
+
+## Ask's task tools
+
+Ask, the assistant inside Sessionboard, works on team tasks with these tools. They run as the signed-in person, with the same access as in Sessionboard.
+
+| Tool | What it does |
+| --- | --- |
+| `list_team_tasks` | List or search tasks: `whose` (me, everyone, none or a user id), `status`, `due`, `dueFrom`/`dueTo`, `q`, `eventId`, a linked record, `priority` |
+| `get_team_task` | Read one task |
+| `find_task_records` | Find contacts, sessions, sponsors, exhibitors and groups to link |
+| `find_task_assignees` | Find teammates who can own a task or be @mentioned |
+| `create_team_task` | Create a task; `parentId` makes it a subtask |
+| `update_team_task` | Reassign, reschedule, rename, change priority, records or status |
+| `complete_team_task` | Complete with an optional `completionNote` |
+| `reopen_team_task` | Reopen a completed task |
+| `comment_on_team_task` | Comment, with `mentionUserIds` to @mention teammates |
 
 ## From an AI assistant
 
