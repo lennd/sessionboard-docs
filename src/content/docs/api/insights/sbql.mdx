@@ -150,6 +150,9 @@ WHERE title NOT CONTAINS 'Workshop'
 - **`COUNT(DISTINCT field)`** and **`LIST(DISTINCT field)`**: count or list each value once. `COUNT_DISTINCT` is the same as `COUNT(DISTINCT …)`.
 - **Multi-field `LIST`**: `LIST(field1, field2)` puts several fields in one cell.
 - **Trailing comma**: a comma after the last `INCLUDE` item, before the next clause, is accepted (as after `"Track and room"` above).
+- **`LIST` next to plain columns**: a query with plain columns and only `LIST(...)` over related rows, and no `GROUP BY`, returns one row per record with the related values joined in one cell, for example `FIND Session INCLUDE title, LIST(tags.name)`. Two `LIST`s on different relationships list each value once. `COUNT` on a related field next to plain columns still needs a `GROUP BY`.
+- **Long aliases**: an `AS "..."` alias longer than 63 bytes keeps its full text as the column name in the result.
+- **`reviews`** works as another name for `ratings` in `INCLUDE` and `WHERE`, for example `FIND Session INCLUDE title, reviews.rating`.
 
 ### Fields added
 
@@ -161,7 +164,7 @@ WHERE title NOT CONTAINS 'Workshop'
 
 ## Errors, Suggestions and Warnings
 
-- **Nearest matches.** An unknown field or relationship error ends with `Closest: a, b, c`, the three nearest names in your schema. When the name looks like a custom field, the message shows the bracket form (`Session["Field Name"]`). A field given as a uuid asks for the field's name, and an Event field `code` points to `id`.
+- **Nearest matches.** An unknown field or relationship error ends with `Closest: a, b, c`, the three nearest names in your schema. When the name looks like a custom field, the message shows the bracket form (`Session["Field Name"]`). An Event field `code` points to `id`. When an event field and an organization field share an internal name, the query is refused as ambiguous and the message lists each field's level, type and id. Pick one by its id in brackets, for example `Session["<field id>"]`.
 - **Suggested query for GROUP BY.** When a query that aggregates leaves a column out of `GROUP BY`, validation fails with the usual error plus a `suggested_query`: your query with the missing columns added. The suggestion has already passed validation, so you can run it as it is.
 - **Slow-shape warning.** Validating a query returns `{ "valid": true, "warnings": [{ "type": "slow_query_shape", … }] }` when a query joins three one-to-many lists, or two when one is a review list. The rows multiply, and the query can hit the 30-second limit. Report one list at a time, or add a `WHERE` filter. A query that does time out returns the same advice, and an identical retry within five minutes fails fast instead of running again.
 
