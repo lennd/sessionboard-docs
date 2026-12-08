@@ -12648,6 +12648,15 @@
             "description": "Only the tasks under this milestone."
           },
           {
+            "name": "parent_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Only the subtasks of this task. Without it the list is top-level tasks only, except `assignee=me`, which includes the subtasks the key's user owns."
+          },
+          {
             "name": "agent_state",
             "in": "query",
             "schema": {
@@ -13225,6 +13234,143 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/TasksForbidden"
+          },
+          "404": {
+            "description": "No such task, or the key's user cannot read it (`NOT_FOUND`)."
+          }
+        }
+      }
+    },
+    "/v1/tasks/{taskId}/comments": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/TaskId"
+        }
+      ],
+      "get": {
+        "operationId": "list-task-comments",
+        "summary": "List a task's comments",
+        "description": "A task's comments, newest first, from its Activity. Anyone who can read\nthe task can read them. Needs `read:tasks`.\n",
+        "tags": [
+          "Tasks"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TaskComment"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/TasksForbidden"
+          },
+          "404": {
+            "description": "No such task, or the key's user cannot read it (`NOT_FOUND`)."
+          }
+        }
+      },
+      "post": {
+        "operationId": "add-task-comment",
+        "summary": "Comment on a task",
+        "description": "Adds a comment to the task's Activity as the key's user. Anyone who can\nread the task can comment. Needs `write:tasks`.\n\n**@mentions**: name teammates with `mention_user_ids` or\n`mention_emails`. Only the task's team can be mentioned: organization\nstaff, plus the event's team for an event task (never reviewers or\nportal users). Naming anyone else returns `400` and nothing is written.\nEach person mentioned gets the Notes mention notification (in the app\nand by email), starts following the task, and shows as a mention in\nthe comment. The owner, the creator and followers are told about the\ncomment, unless they were mentioned; the author never is.\n\nHistory records the comment as \"via Public API\".\n",
+        "tags": [
+          "Tasks"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "body"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "maxLength": 5000,
+                    "description": "The comment. `@[Name](user:ID)` markup also tags a teammate."
+                  },
+                  "mention_user_ids": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "integer"
+                    },
+                    "description": "Teammates to @mention, by user id."
+                  },
+                  "mention_emails": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "string",
+                      "format": "email"
+                    },
+                    "description": "Teammates to @mention, by the email of a member of the organization."
+                  }
+                }
+              },
+              "example": {
+                "body": "The AV quote is in. Can you approve it by Friday?",
+                "mention_emails": [
+                  "dana@example.com"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TaskComment"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An empty comment, an unknown field, an email that is not a member, or someone who cannot be mentioned on this task (`VALIDATION_ERROR`)."
           },
           "401": {
             "description": "Unauthorized"
@@ -18020,7 +18166,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "The task this one is a subtask of, else `null`."
           },
           "start_at": {
             "type": [
@@ -18120,6 +18267,80 @@
             "format": "date-time"
           },
           "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "TaskComment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "body": {
+            "type": "string",
+            "description": "The comment, with `@[Name](user:ID)` markup for each mention."
+          },
+          "author": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "A person (`type` person: `id`, `first_name`, `last_name`, `email`) or an assistant (`type` agent: `id`, `name`).",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "agent"
+                ]
+              },
+              "id": {},
+              "first_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "last_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "email": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "mentions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "created_at": {
             "type": "string",
             "format": "date-time"
           }
@@ -18285,6 +18506,14 @@
           "ask_watch": {
             "type": "boolean",
             "description": "Ask checks in with owners before tasks are due and tells the milestone owner what slips. AI-on organizations only."
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Makes this task a subtask of another task, one level deep. The parent\nmust be a task (not a milestone) that is not itself a subtask, in the\nsame organization. The subtask belongs to the parent's event: omit\n`event_id` to take it, or send the same one. A subtask created without\nan owner is owned by the parent's owner.\n"
           }
         }
       },
@@ -18387,6 +18616,14 @@
           "ask_watch": {
             "type": "boolean",
             "description": "Ask checks in with owners before tasks are due and tells the milestone owner what slips. AI-on organizations only."
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Moves the task under another task as a subtask (same event, one level\ndeep; a task that has subtasks cannot become one), or `null` to move it\nback to the top level.\n"
           },
           "agent_note": {
             "type": "string",

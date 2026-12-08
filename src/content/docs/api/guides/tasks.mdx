@@ -1,6 +1,6 @@
 ---
 title: "Tasks"
-description: "Read and write your team's tasks and milestones: link records, assign a person or an assistant, set what a task waits on, set due dates and reminders, complete tasks with a note, read subtasks, and where comments, @mentions and the audit log fit."
+description: "Read and write your team's tasks and milestones: link records, assign a person or an assistant, set what a task waits on, set due dates and reminders, complete tasks with a note, create and move subtasks, comment and @mention teammates, and read the audit log."
 ---
 
 import { Note } from '@compat';
@@ -21,8 +21,8 @@ Tasks gives your team a single place to create, assign and track action items th
 
 | Scope | Lets the key |
 | --- | --- |
-| `read:tasks` | [List tasks](/api/reference/tasks/list-tasks) and [get a task](/api/reference/tasks/get-a-task) |
-| `write:tasks` | [Create](/api/reference/tasks/create-a-task), [update](/api/reference/tasks/update-a-task), [complete](/api/reference/tasks/complete-a-task), [reopen](/api/reference/tasks/reopen-a-task) and [delete](/api/reference/tasks/delete-a-task) tasks |
+| `read:tasks` | [List tasks](/api/reference/tasks/list-tasks), [get a task](/api/reference/tasks/get-a-task) and [list a task's comments](/api/reference/tasks/list-a-tasks-comments) |
+| `write:tasks` | [Create](/api/reference/tasks/create-a-task), [update](/api/reference/tasks/update-a-task), [complete](/api/reference/tasks/complete-a-task), [reopen](/api/reference/tasks/reopen-a-task), [delete](/api/reference/tasks/delete-a-task) and [comment on](/api/reference/tasks/comment-on-a-task) tasks |
 
 A write scope does not include the read scope. Tasks span every event, so a key restricted to particular events is refused with `403 ORG_WIDE_TOKEN_REQUIRED`. Tasks are read and written as the key's user: that person is the creator of the tasks the key makes, `assignee=me` is them, and the same rules apply as in Sessionboard. A key that belongs to no user gets `400 USER_REQUIRED`. The assignee, the creator, a follower or an admin can change a task; only the creator or an admin can delete one. See [API keys](/api/authentication).
 
@@ -127,13 +127,37 @@ curl -X POST "https://public-api.sessionboard.com/v1/tasks/7d1c2b8e-4f0a-4c3e-9b
 
 ## 11. Subtasks
 
-A task can have subtasks, one level deep. Every task in a response has `parent` (`id`, `title`) when it is a subtask, else `null`, and `subtask_counts` (`total`, `done`). [List tasks](/api/reference/tasks/list-tasks) returns subtasks like any other task, so `assignee=me` includes the subtasks the key's user owns.
+A task can have subtasks, one level deep. Every task in a response has `parent_id`, `parent` (`id`, `title`) when it is a subtask (else `null`), and `subtask_counts` (`total`, `done`).
 
-The `/v1` endpoints don't create subtasks yet: add them in Sessionboard or ask Ask ("Split the venue task into steps"). Ask's `create_team_task` tool takes `parentId`, and a subtask created without an owner is owned by the parent's owner (unassigned when the parent belongs to an assistant).
+- **Create a subtask**: send `parent_id` with [create a task](/api/reference/tasks/create-a-task). The subtask belongs to the parent's event: leave out `event_id`, or send the same one. A subtask created without an owner is owned by the parent's owner (unassigned when the parent belongs to an assistant).
+- **Move a task**: [update a task](/api/reference/tasks/update-a-task) with `parent_id` puts it under another task. `parent_id: null` moves it back to the top level.
+- **List one task's subtasks**: [list tasks](/api/reference/tasks/list-tasks) with `parent_id`. Without it the list holds top-level tasks only, except `assignee=me`, which includes the subtasks the key's user owns.
+
+The parent must be a task, not a milestone, and not a subtask itself. It must be in the same organization and the same event; a task that has subtasks cannot become one. Anything else returns `400 VALIDATION_ERROR` with a message that says which rule failed.
+
+```bash
+curl -X POST https://public-api.sessionboard.com/v1/tasks \
+  -H "x-access-token: $SESSIONBOARD_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{ "title": "Get the AV quote", "parent_id": "6f1c…", "due_date": "2027-03-01" }'
+```
 
 ## 12. Comments and @mentions
 
-Comments and @mentions are in Sessionboard and in Ask, not in the `/v1` endpoints yet. In Ask, `comment_on_team_task` takes the task, the comment and `mentionUserIds` (teammates found with `find_task_assignees`). Each person mentioned gets the Notes mention notification, in the app and by email, and starts following the task. The owner, the creator and followers are told about the comment, unless they were mentioned. Only people on the organization's team, or the task's event team, can be mentioned. See [Comment and @mention your team](/event-team/team-tasks#comment-and-mention-your-team).
+[Comment on a task](/api/reference/tasks/comment-on-a-task) with `POST /v1/tasks/{taskId}/comments` and a `body`. Anyone who can read the task can comment. [List a task's comments](/api/reference/tasks/list-a-tasks-comments) with `GET` on the same path, newest first.
+
+To @mention teammates, send `mention_user_ids`, `mention_emails`, or both (up to 20). Each person mentioned gets the Notes mention notification, in the app and by email, starts following the task, and shows as a mention chip in the comment. The owner, the creator and followers are told about the comment, unless they were mentioned; the author never is.
+
+Only the task's team can be mentioned: people on the organization's team, plus the event's team for an event task. Reviewers and portal users can't be. Naming anyone else returns `400 VALIDATION_ERROR` and nothing is written. (Ask drops them instead.)
+
+```bash
+curl -X POST https://public-api.sessionboard.com/v1/tasks/6f1c…/comments \
+  -H "x-access-token: $SESSIONBOARD_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{ "body": "The AV quote is in. Can you approve it by Friday?", "mention_emails": ["dana@example.com"] }'
+```
+
+A comment comes back as `id`, `body` (with `@[Name](user:ID)` markup for each mention), `author`, `mentions` (`user_id`, `name`) and `created_at`. In Ask, `comment_on_team_task` does the same with `mentionUserIds`. See [Comment and @mention your team](/event-team/team-tasks#comment-and-mention-your-team).
 
 ## 13. The audit log
 
@@ -165,6 +189,6 @@ Ask makes these changes as soon as you ask, the way you would in Sessionboard, a
 
 ## From an AI assistant
 
-The [MCP server](/api/insights/mcp-server) has two tools on these endpoints: `list_tasks` and `manage_task`. Try: *"What's on my plate this week?"*, *"Remind Dana to chase Dr. Okafor's disclosure by Friday"*, *"What's overdue across my events?"*, *"Mark the AV task done: forms received"* or *"Have Ask keep an eye on the Speakers confirmed milestone"*.
+The [MCP server](/api/insights/mcp-server) has two tools on these endpoints: `list_tasks` and `manage_task`. Try: *"What's on my plate this week?"*, *"Remind Dana to chase Dr. Okafor's disclosure by Friday"*, *"What's overdue across my events?"*, *"Mark the AV task done: forms received"*, *"Split the venue task into three steps"*, *"Tell Dana on the AV task that the quote is in"* or *"Have Ask keep an eye on the Speakers confirmed milestone"*.
 
 To create tasks from another system, see [Create a follow-up task from your CRM](/api/recipes/create-a-follow-up-task-from-your-crm).
