@@ -26,6 +26,9 @@ const SITE = `https://${site.canonicalHost}`;
 const WWW = 'https://www.sessionboard.com';
 const GA4_ID = 'G-Y3H82ZJMKG';
 const GTM_ID = 'GTM-T69ZL692';
+const GOOGLE_ADS_ID = 'AW-10960876464';
+const HUBSPOT_PORTAL_ID = '657654';
+const RB2B_KEY = 'GNLKQHMEGQ6Q';
 
 const { head, entry, id } = Astro.locals.starlightRoute;
 
@@ -216,27 +219,64 @@ const onSuitePage = suiteForPath(Astro.url.pathname, suitesConfig) !== 'platform
 // scope would hide them and its prev/next, so Skills pages carry no scope either.
 const unscoped = onSuitePage || isSkillsPath(Astro.url.pathname);
 
-// Deferred marketing tags — mirrors growth-pages marketing_head_snippet().
+// Deferred marketing tags: the same set and order as www.sessionboard.com (sessionboard-tam
+// growth-pages/home2027/marketing.py): GA4, Google Ads, GTM (LinkedIn, Meta) and HubSpot tracking.
+// gtag.js and our GA4 config go first and GTM starts once gtag.js has run, so the container reuses
+// that gtag.js instead of downloading a second copy. The onerror handler and the 4 s timer still
+// start GTM when gtag.js is blocked.
+// One page_view per page: the container's own tag for this GA4 id sends it, so our config sends none
+// (send_page_view:false). With both on, every page counted twice (measured 2026-12-08, here and on
+// www). If the container's page_view is ever removed, turn ours back on.
+// HubSpot tracking only: the chat widget stays off here (loadImmediately:false); "Contact support"
+// in the header is the way to reach us from the Help Center.
+const contentGroup = slug.split('/')[0] || 'home';
 const marketingJs = `
 (function(){
   function loadMarketing(){
-    (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});
-    var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';
-    j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-    })(window,document,'script','dataLayer','${GTM_ID}');
-    var g=document.createElement('script');g.async=true;
-    g.src='https://www.googletagmanager.com/gtag/js?id=${GA4_ID}';
-    document.head.appendChild(g);
     window.dataLayer=window.dataLayer||[];
     function gtag(){dataLayer.push(arguments);}
     window.gtag=gtag;
     gtag('js', new Date());
-    gtag('config', '${GA4_ID}', {send_page_view:true,linker:{domains:${JSON.stringify(ga4LinkerDomains(site))}}});
+    gtag('config', '${GA4_ID}', {send_page_view:false,content_group:${JSON.stringify(contentGroup)},page_type:'help_center',page_section:${JSON.stringify(contentGroup)},linker:{domains:${JSON.stringify(ga4LinkerDomains(site))}}});
+    gtag('config', '${GOOGLE_ADS_ID}');
     if(/[?&]ga_debug=1(?:&|$)/.test(location.search)){gtag('config','${GA4_ID}',{debug_mode:true});}
+    var gtmOn=false;
+    function loadGTM(){
+      if(gtmOn)return;gtmOn=true;
+      (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});
+      var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';
+      j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+      })(window,document,'script','dataLayer','${GTM_ID}');
+    }
+    var g=document.createElement('script');g.async=true;g.onload=g.onerror=loadGTM;
+    g.src='https://www.googletagmanager.com/gtag/js?id=${GA4_ID}';
+    document.head.appendChild(g);
+    setTimeout(loadGTM,4000);
+    window.hsConversationsSettings={loadImmediately:false};
+    var h=document.createElement('script');h.id='hs-script-loader';h.async=true;h.defer=true;
+    h.src='https://js.hs-scripts.com/${HUBSPOT_PORTAL_ID}.js';
+    document.head.appendChild(h);
   }
   if(document.readyState==='complete'){setTimeout(loadMarketing,0);}
   else{window.addEventListener('load',function(){setTimeout(loadMarketing,0);});}
+  // What readers look for: one GA4 "search" event per settled query in the search dialog.
+  // Anything that looks like an email address is never sent.
+  var searchTimer,lastTerm='';
+  document.addEventListener('input',function(e){
+    var el=e.target;
+    if(!el||!el.closest||!el.closest('site-search'))return;
+    clearTimeout(searchTimer);
+    searchTimer=setTimeout(function(){
+      var term=String(el.value||'').trim().toLowerCase().slice(0,100);
+      if(term.length<3||term===lastTerm||term.indexOf('@')>-1||!window.gtag)return;
+      lastTerm=term;
+      window.gtag('event','search',{search_term:term});
+    },1500);
+  });
 })();`;
+// RB2B's own snippet, character for character, and outside the deferred loader above: RB2B's
+// "Test Script" check looks for it in the page source as RB2B ships it.
+const rb2bJs = `!function(key) {if (window.reb2b) return;window.reb2b = {loaded: true};var s = document.createElement("script");s.async = true;s.src = "https://ddwl4m2hdecbv.cloudfront.net/b/" + key + "/" + key + ".js.gz";document.getElementsByTagName("script")[0].parentNode.insertBefore(s, document.getElementsByTagName("script")[0]);}("${RB2B_KEY}");`;
 ---
 
 {isInternal ? (
@@ -267,6 +307,7 @@ const marketingJs = `
     <meta name="twitter:image:alt" content={ogAlt} />
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />
     <script set:html={marketingJs} />
+    <script is:inline set:html={rb2bJs} />
   </>
 )}
 {suiteHead && <script is:inline set:html={suiteHead} />}
