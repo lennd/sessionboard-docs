@@ -26,6 +26,26 @@ test('GA4 linker follows legacy hosts and keeps the single Help Center measureme
   assert.match(head, /ga4LinkerDomains\(site\)/);
 });
 
+test('public pages carry the marketing site tag set, and GTM starts after gtag.js', () => {
+  const head = read('src/components/Head.astro');
+  for (const id of ['GTM-T69ZL692', 'AW-10960876464', "HUBSPOT_PORTAL_ID = '657654'", "RB2B_KEY = 'GNLKQHMEGQ6Q'"]) {
+    assert.ok(head.includes(id), id);
+  }
+  // GTM starts after gtag.js so the container reuses it.
+  assert.match(head, /g\.onload=g\.onerror=loadGTM/);
+  assert.equal(head.match(/googletagmanager\.com\/gtm\.js/g).length, 1);
+  // The container sends the page_view; a second one from our config doubles every page in GA4.
+  assert.match(head, /send_page_view:false/);
+  assert.doesNotMatch(head, /send_page_view:true,/);
+  // Tracking only: no chat widget on the Help Center.
+  assert.match(head, /hsConversationsSettings=\{loadImmediately:false\}/);
+  // RB2B verifies its snippet as shipped, so it is its own script and not part of the deferred loader.
+  assert.match(head, /<script is:inline set:html=\{rb2bJs\} \/>/);
+  // Staff-only and unlisted pages take the first branch and carry no tags.
+  const internalBranch = head.slice(head.indexOf('{isInternal ? ('), head.indexOf(') : ('));
+  assert.doesNotMatch(internalBranch, /marketingJs|rb2bJs/);
+});
+
 test('the release-notes email widget is not a second h1', () => {
   for (const rel of [
     'src/components/ReleaseNotesSubscribe.astro',
