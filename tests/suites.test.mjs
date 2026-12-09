@@ -32,8 +32,10 @@ const config = { ...live, suites: Object.fromEntries(Object.entries(live.suites)
 const ALL = builtSuites(config, { SB_PREVIEW_SUITES: '1' });
 const NONE = builtSuites(config, {});
 
-test('every suite is released (Josh, 2026-11-14: anyone can switch product views)', () => {
-  for (const key of Object.keys(live.suites)) assert.equal(live.suites[key].released ?? true, true, `${key} is released`);
+test('every self-serve suite is staff-only, Platform is public (Josh, 2026-12-08: "Lock all self-serve")', () => {
+  for (const [key, s] of Object.entries(live.suites)) {
+    assert.equal(s.released ?? true, key === 'platform', `${key} released is ${key === 'platform'}`);
+  }
 });
 
 test('production builds only Platform until a suite is released', () => {
