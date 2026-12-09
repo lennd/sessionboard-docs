@@ -76,9 +76,14 @@ test('session attendance, enablement and the other staff subjects stay staff-onl
 });
 
 test('ordinary pages and every product suite are public', () => {
-  for (const p of ['/', '/sessions/accept-decline', '/api/insights/mcp-server', '/api/reference/overview', '/skills/build-the-agenda', '/sessionboard-marketing/get-started', '/sessionboard-crm/people', '/sessionboard-learning/get-started']) {
+  for (const p of ['/', '/sessions/accept-decline', '/api/insights/mcp-server', '/api/reference/overview', '/skills/build-the-agenda', '/sessionboard-marketing/get-started', '/sessionboard-crm/people', '/learning/courses']) {
     assert.equal(isStaffOnlyPath(p, site), false, p);
   }
+});
+
+test('the self-serve Learning suite is staff-only; Platform Learning stays public (Josh, 2026-12-08)', () => {
+  assert.equal(isStaffOnlyPath('/sessionboard-learning/get-started', site), true);
+  assert.equal(isStaffOnlyPath('/learning/credits', site), false);
 });
 
 test('every build surface (sitemap, llms.txt, search, noindex) keeps out both tiers', () => {
