@@ -37,8 +37,8 @@ test('public pages carry the marketing site tag set, and GTM starts after gtag.j
   // The container sends the page_view; a second one from our config doubles every page in GA4.
   assert.match(head, /send_page_view:false/);
   assert.doesNotMatch(head, /send_page_view:true,/);
-  // The container's page_view reads its page params from the data layer.
-  assert.match(head, /event:'site_page_meta',page_type:'help_center'/);
+  // The container's page_view reads its page params from window.SB_PAGE.
+  assert.match(head, /window\.SB_PAGE=\{page_type:'help_center'/);
   // Tracking only: no chat widget on the Help Center.
   assert.match(head, /hsConversationsSettings=\{loadImmediately:false\}/);
   // RB2B verifies its snippet as shipped, so it is its own script and not part of the deferred loader.
