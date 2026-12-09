@@ -16229,6 +16229,186 @@ paths:
           $ref: '#/components/responses/LearningAssistantsPaused'
         '429':
           $ref: '#/components/responses/LearningTooManyRequests'
+  /v1/organization/{orgId}/learning/workspace/credit-profile:
+    get:
+      operationId: learning-get-credit-profile
+      summary: Read who accredits your credit
+      description: >-
+        Your organization's answer to "Do learners earn credit or contact hours from your courses?" and which bodies
+        accredit it (Sessionboard Platform Learning), with what that turns on: `level` 0–3 (0 no credit; 1 credit on;
+        2 an accrediting body; 3 MOC or reporting), the credit types, the steps before a claim, the details learners
+        give, whether faculty must disclose, and reporting destinations with their real `status` (`not_built`: ACCME
+        PARS and CPE Monitor are not connected; `mock`: CE Broker sends nothing). `asked: false` means nobody has
+        answered yet. Also returns the `choices` (bodies, destinations, details, MOC boards). Requires
+        `read:learning`. Also at `GET /v1/learning/workspace/credit-profile`.
+      tags:
+        - Learning workspace
+      parameters:
+        - $ref: '#/components/parameters/LearningOrgId'
+      responses:
+        '200':
+          description: The answer and what it turns on.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payload:
+                    type: object
+                    properties:
+                      accreditation: { $ref: '#/components/schemas/LearningAccreditation' }
+                      credit_types:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: string, format: uuid }
+                            key: { type: string }
+                            name: { type: string }
+                            unit: { type: string }
+                            jurisdiction: { type: [string, 'null'] }
+                            archived: { type: boolean }
+                      choices:
+                        type: object
+                        description: The bodies, reporting destinations, learner details and MOC boards you can pick.
+              example:
+                payload:
+                  accreditation: { asked: true, credit: true, bodies: [accme, ancc], moc: false, reporting: [], level: 2, accredited: true, credit_type_keys: [ama_pra_cat_1, ancc_contact_hours], learner_fields: [{ key: npi, required: false }], claim_gates: [{ key: attendance, label: Attendance }, { key: eval, label: Survey }, { key: quiz_pass, label: Pass the post-test }], disclosures_required: true, moc_available: true, destinations: [], video_rules: { no_skip: true, max_speed: 1.25 } }
+                  credit_types: [{ id: 3f1c2a9e-0000-4000-8000-000000000011, key: ancc_contact_hours, name: ANCC Contact Hours, unit: hours, jurisdiction: null, archived: false }]
+        '400':
+          $ref: '#/components/responses/LearningBadRequest'
+        '401':
+          $ref: '#/components/responses/LearningUnauthorized'
+        '403':
+          $ref: '#/components/responses/LearningWorkspaceForbidden'
+        '404':
+          $ref: '#/components/responses/LearningOrgNotFound'
+        '429':
+          $ref: '#/components/responses/LearningTooManyRequests'
+    put:
+      operationId: learning-set-credit-profile
+      summary: Set who accredits your credit
+      description: >-
+        Answer "Do learners earn credit, and from which bodies?" for every course without its own answer. Credit on
+        adds each body's credit types; credit off hides the credit tabs in Learning and keeps every type and claim.
+        `moc` needs `accme` or `ja`. `reporting` only records where credit should go: ACCME PARS and CPE Monitor are
+        not connected yet and CE Broker sends nothing. A connected assistant's change waits for a person's OK
+        (`202 needs_approval`). Requires `write:learning`. Also at `PUT /v1/learning/workspace/credit-profile`.
+      tags:
+        - Learning workspace
+      parameters:
+        - $ref: '#/components/parameters/LearningOrgId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LearningCreditProfileInput' }
+            example: { credit: true, bodies: [accme, ancc], moc: true, reporting: [pars] }
+      responses:
+        '200':
+          description: The new answer, the credit types it ensured and the features it turned on.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payload:
+                    type: object
+                    properties:
+                      accreditation: { $ref: '#/components/schemas/LearningAccreditation' }
+                      credit_types: { type: array, items: { type: object } }
+                      features_turned_on: { type: array, items: { type: string } }
+        '202':
+          $ref: '#/components/responses/LearningNeedsApproval'
+        '400':
+          $ref: '#/components/responses/LearningBadRequest'
+        '401':
+          $ref: '#/components/responses/LearningUnauthorized'
+        '403':
+          $ref: '#/components/responses/LearningWorkspaceForbidden'
+        '404':
+          $ref: '#/components/responses/LearningOrgNotFound'
+        '423':
+          $ref: '#/components/responses/LearningAssistantsPaused'
+        '429':
+          $ref: '#/components/responses/LearningTooManyRequests'
+  /v1/organization/{orgId}/learning/workspace/courses/{lessonId}/credit-profile:
+    get:
+      operationId: learning-get-course-credit-profile
+      summary: Read who accredits a course
+      description: >-
+        A course's answer beside your organization's. `overridden: true` when the course has its own; `accreditation`
+        is what applies to the course, `org` is the organization's. Requires `read:learning`. Also at
+        `GET /v1/learning/workspace/courses/{lessonId}/credit-profile`.
+      tags:
+        - Learning workspace
+      parameters:
+        - $ref: '#/components/parameters/LearningOrgId'
+        - $ref: '#/components/parameters/LearningLessonId'
+      responses:
+        '200':
+          description: The course's answer and the organization's.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LearningCourseCreditProfile' }
+        '400':
+          $ref: '#/components/responses/LearningBadRequest'
+        '401':
+          $ref: '#/components/responses/LearningUnauthorized'
+        '403':
+          $ref: '#/components/responses/LearningWorkspaceForbidden'
+        '404':
+          $ref: '#/components/responses/LearningOrgNotFound'
+        '429':
+          $ref: '#/components/responses/LearningTooManyRequests'
+    put:
+      operationId: learning-set-course-credit-profile
+      summary: Set who accredits a course
+      description: >-
+        Give a course its own answer, or send `profile: null` to follow your organization's again. New credit on the
+        course starts with its answer's steps before the claim; claims already made keep theirs. A connected
+        assistant's change waits for a person's OK (`202 needs_approval`). Requires `write:learning`. Also at
+        `PUT /v1/learning/workspace/courses/{lessonId}/credit-profile`.
+      tags:
+        - Learning workspace
+      parameters:
+        - $ref: '#/components/parameters/LearningOrgId'
+        - $ref: '#/components/parameters/LearningLessonId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [profile]
+              properties:
+                profile:
+                  oneOf:
+                    - $ref: '#/components/schemas/LearningCreditProfileInput'
+                    - type: 'null'
+                  description: The course's own answer, or null to follow the organization's.
+            example: { profile: { credit: true, bodies: [ancc] } }
+      responses:
+        '200':
+          description: The course's answer and the organization's.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LearningCourseCreditProfile' }
+        '202':
+          $ref: '#/components/responses/LearningNeedsApproval'
+        '400':
+          $ref: '#/components/responses/LearningBadRequest'
+        '401':
+          $ref: '#/components/responses/LearningUnauthorized'
+        '403':
+          $ref: '#/components/responses/LearningWorkspaceForbidden'
+        '404':
+          $ref: '#/components/responses/LearningOrgNotFound'
+        '423':
+          $ref: '#/components/responses/LearningAssistantsPaused'
+        '429':
+          $ref: '#/components/responses/LearningTooManyRequests'
   /v1/organization/{orgId}/learning/workspace/courses/{lessonId}/page:
     get:
       operationId: learning-get-course-page
@@ -37737,6 +37917,76 @@ components:
         event_name:
           type: [string, 'null']
           description: '`session` only.'
+    LearningCreditProfileInput:
+      type: object
+      additionalProperties: false
+      required: [credit]
+      properties:
+        credit: { type: boolean, description: 'Do learners earn credit or contact hours?' }
+        bodies:
+          type: array
+          items: { type: string, enum: [own, accme, ja, ancc, acpe, state_boards, nasba] }
+          description: 'Accrediting bodies. own = our own credit (Completion Hours); ja = Joint Accreditation; state_boards = state licensing boards (CE Broker). Credit on with none = own.'
+        moc: { type: boolean, description: 'Offer MOC points. Needs accme or ja.' }
+        reporting:
+          type: array
+          items: { type: string, enum: [pars, cpe_monitor, ce_broker] }
+          description: 'Where claimed credit should be reported. Recorded only: none of these sends anything yet.'
+    LearningAccreditation:
+      type: object
+      properties:
+        asked: { type: boolean, description: 'false = nobody has answered yet.' }
+        credit: { type: boolean }
+        bodies: { type: array, items: { type: string } }
+        moc: { type: boolean }
+        reporting: { type: array, items: { type: string } }
+        level: { type: integer, minimum: 0, maximum: 3, description: '0 no credit; 1 credit on; 2 an accrediting body; 3 MOC or reporting.' }
+        accredited: { type: boolean }
+        credit_type_keys: { type: array, items: { type: string } }
+        learner_fields:
+          type: array
+          items:
+            type: object
+            properties:
+              key: { type: string, enum: [npi, nabp_id, birth_month_day, license, moc_board] }
+              required: { type: boolean }
+        claim_gates:
+          type: array
+          items:
+            type: object
+            properties:
+              key: { type: string }
+              label: { type: string }
+        disclosures_required: { type: boolean }
+        moc_available: { type: boolean }
+        destinations:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+              status: { type: string, enum: [not_built, mock] }
+        video_rules:
+          type: [object, 'null']
+          description: 'For accredited credit: no skipping ahead, up to 1.25x speed. Not enforced by the player yet.'
+          properties:
+            no_skip: { type: boolean }
+            max_speed: { type: number }
+    LearningCourseCreditProfile:
+      type: object
+      properties:
+        payload:
+          type: object
+          properties:
+            course:
+              type: object
+              properties:
+                id: { type: string, format: uuid }
+                title: { type: string }
+            overridden: { type: boolean, description: 'true when the course has its own answer.' }
+            accreditation: { $ref: '#/components/schemas/LearningAccreditation' }
+            org: { $ref: '#/components/schemas/LearningAccreditation' }
     LearningCourseCredit:
       type: [object, 'null']
       description: >-
