@@ -295,6 +295,102 @@ paths:
                   totalResults: 97
         '401':
           description: Unauthorized
+    post:
+      operationId: create-event
+      summary: Create an event
+      description: |
+        Creates an event in the organization the key belongs to. Requires the
+        `write:event_configuration` scope.
+
+        - `standard` is a full conference or trade show (sessions, speakers,
+          sponsors, exhibitors, the app). It is the same create as the
+          Events page in the app: default session roles and the current
+          Sessions features. `dates.from` and `dates.to` are required
+          (`YYYY-MM-DD`, `to` on or after `from`); `kind_settings` does not
+          apply.
+        - `gathering` and `webinar` create a draft through the app's
+          "New event" path. Publishing is never done through the API.
+
+        The response carries the new event's `id` and `admin_url`.
+      tags:
+        - Events
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - event_format
+              properties:
+                name:
+                  type: string
+                event_format:
+                  type: string
+                  enum: [standard, gathering, webinar]
+                dates:
+                  type: object
+                  description: Required for `standard`.
+                  properties:
+                    from:
+                      type: string
+                      format: date
+                    to:
+                      type: string
+                      format: date
+                timezone:
+                  type: string
+                  description: IANA time zone, for example `America/New_York`.
+                kind_settings:
+                  type: object
+                  additionalProperties: true
+                  description: Settings for `gathering` and `webinar` only.
+            example:
+              name: Northwind Health Summit 2027
+              event_format: standard
+              dates:
+                from: '2027-05-25'
+                to: '2027-05-27'
+              timezone: America/New_York
+      responses:
+        '201':
+          description: Event created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  name:
+                    type: string
+                  slug:
+                    type: string
+                  event_format:
+                    type: string
+                  is_draft:
+                    type: boolean
+                  dates:
+                    type: object
+                    properties:
+                      from:
+                        type: string
+                        format: date
+                      to:
+                        type: string
+                        format: date
+                  timezone:
+                    type: string
+                    nullable: true
+                  admin_url:
+                    type: string
+        '400':
+          description: Validation error (unknown `event_format`, missing name, or missing or reversed dates for `standard`)
+        '401':
+          description: Unauthorized
+        '403':
+          description: Insufficient scope
 
   # ──────────────────────────────────────────────
   # Sessions
@@ -1627,6 +1723,18 @@ paths:
                 address_country:
                   type: string
                   description: ISO 3166-1 numeric code (as GET returns), alpha-2 or alpha-3 code, or English country name. Stored and returned as the numeric code. An unknown value returns `400` naming the field and nothing is written. A country your organization added to its own country list has an id from 900 to 999, and GET returns that id.
+                photo_url:
+                  type: string
+                  format: uri
+                  nullable: true
+                  description: >
+                    Headshot image URL (http or https), stored as the contact's
+                    photo. `null` clears it. Any other value returns `400`
+                    naming the field and nothing is written.
+                linkedin_url:
+                  type: string
+                  nullable: true
+                  description: LinkedIn profile URL. `null` or `""` clears it.
                 custom_fields:
                   type: object
                   additionalProperties: true
@@ -1818,6 +1926,40 @@ paths:
                     New sponsor name. Must be a non-empty string when
                     present — an explicit empty string returns `400`. Omit
                     the key to leave the name unchanged.
+                logo_url:
+                  type: string
+                  format: uri
+                  nullable: true
+                  description: >
+                    Logo image URL (http or https), stored as the record's logo
+                    file. `null` clears it. Any other value returns `400`
+                    naming the field and nothing is written.
+                website:
+                  type: string
+                  nullable: true
+                  description: Website URL. `null` or `""` clears it.
+                description:
+                  type: string
+                  nullable: true
+                  description: About text. `null` or `""` clears it.
+                tier:
+                  nullable: true
+                  description: >
+                    The level on this event (for example `Gold`). Send a name
+                    (string or `{ "name": "Gold" }`) or an existing level
+                    `{ "id": "<uuid>" }`. A name matches the event's levels
+                    case-insensitively and creates the level when none
+                    matches. An id that is not one of this event's levels
+                    returns `400` with `field: tier`. `null` clears it.
+                  oneOf:
+                    - type: string
+                    - type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
                 custom_fields:
                   type: object
                   additionalProperties: true
@@ -2052,6 +2194,40 @@ paths:
                 name:
                   type: string
                   description: New exhibitor name. When present it must be a non-empty string — an explicit empty string returns `400`. Omit the key to leave the name unchanged.
+                logo_url:
+                  type: string
+                  format: uri
+                  nullable: true
+                  description: >
+                    Logo image URL (http or https), stored as the record's logo
+                    file. `null` clears it. Any other value returns `400`
+                    naming the field and nothing is written.
+                website:
+                  type: string
+                  nullable: true
+                  description: Website URL. `null` or `""` clears it.
+                description:
+                  type: string
+                  nullable: true
+                  description: About text. `null` or `""` clears it.
+                tier:
+                  nullable: true
+                  description: >
+                    The level on this event (for example `Gold`). Send a name
+                    (string or `{ "name": "Gold" }`) or an existing level
+                    `{ "id": "<uuid>" }`. A name matches the event's levels
+                    case-insensitively and creates the level when none
+                    matches. An id that is not one of this event's levels
+                    returns `400` with `field: tier`. `null` clears it.
+                  oneOf:
+                    - type: string
+                    - type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
                 custom_fields:
                   type: object
                   additionalProperties: true
@@ -9035,6 +9211,18 @@ paths:
                 address_country:
                   type: string
                   description: ISO 3166-1 numeric code (as GET returns), alpha-2 or alpha-3 code, or English country name. Stored and returned as the numeric code. An unknown value returns `400` naming the field and nothing is written. A country your organization added to its own country list has an id from 900 to 999, and GET returns that id.
+                photo_url:
+                  type: string
+                  format: uri
+                  nullable: true
+                  description: >
+                    Headshot image URL (http or https), stored as the contact's
+                    photo. `null` clears it. Any other value returns `400`
+                    naming the field and nothing is written.
+                linkedin_url:
+                  type: string
+                  nullable: true
+                  description: LinkedIn profile URL. `null` or `""` clears it.
                 custom_fields:
                   type: object
                   additionalProperties: true
@@ -9214,6 +9402,40 @@ paths:
                     a record that is already a sponsor or an exhibitor and it
                     holds both roles on this event, under the same id.
                     Repeating a link it already holds is a no-op.
+                logo_url:
+                  type: string
+                  format: uri
+                  nullable: true
+                  description: >
+                    Logo image URL (http or https), stored as the record's logo
+                    file. `null` clears it. Any other value returns `400`
+                    naming the field and nothing is written.
+                website:
+                  type: string
+                  nullable: true
+                  description: Website URL. `null` or `""` clears it.
+                description:
+                  type: string
+                  nullable: true
+                  description: About text. `null` or `""` clears it.
+                tier:
+                  nullable: true
+                  description: >
+                    The level on this event (for example `Gold`). Send a name
+                    (string or `{ "name": "Gold" }`) or an existing level
+                    `{ "id": "<uuid>" }`. A name matches the event's levels
+                    case-insensitively and creates the level when none
+                    matches. An id that is not one of this event's levels
+                    returns `400` with `field: tier`. `null` clears it.
+                  oneOf:
+                    - type: string
+                    - type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
                 custom_fields:
                   type: object
                   additionalProperties: true
@@ -9379,6 +9601,40 @@ paths:
                     a record that is already a sponsor or an exhibitor and it
                     holds both roles on this event, under the same id.
                     Repeating a link it already holds is a no-op.
+                logo_url:
+                  type: string
+                  format: uri
+                  nullable: true
+                  description: >
+                    Logo image URL (http or https), stored as the record's logo
+                    file. `null` clears it. Any other value returns `400`
+                    naming the field and nothing is written.
+                website:
+                  type: string
+                  nullable: true
+                  description: Website URL. `null` or `""` clears it.
+                description:
+                  type: string
+                  nullable: true
+                  description: About text. `null` or `""` clears it.
+                tier:
+                  nullable: true
+                  description: >
+                    The level on this event (for example `Gold`). Send a name
+                    (string or `{ "name": "Gold" }`) or an existing level
+                    `{ "id": "<uuid>" }`. A name matches the event's levels
+                    case-insensitively and creates the level when none
+                    matches. An id that is not one of this event's levels
+                    returns `400` with `field: tier`. `null` clears it.
+                  oneOf:
+                    - type: string
+                    - type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
                 custom_fields:
                   type: object
                   additionalProperties: true
@@ -10804,6 +11060,121 @@ paths:
         '404':
           description: Event not found
 
+  /v1/event/{eventId}/sessions/{sessionId}/participants:
+    get:
+      operationId: list-session-participants
+      summary: List a session's people
+      description: |
+        Everyone on the session with their role (speakers, moderators,
+        chairs and the event's custom roles), in order. Requires the
+        `read:sessions` scope.
+      tags: [Session Writes]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: The session's people
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SessionPersonAssignment'
+        '404':
+          description: The session is not in this event
+    post:
+      operationId: add-session-participant
+      summary: Add a person to a session
+      description: |
+        Puts an event contact on the session in a role, for example as a
+        speaker. Requires the `write:sessions` scope. Create the contact first
+        with `POST /v1/event/{eventId}/contacts/create`.
+
+        `role` is a role slug or a core role (`speaker`, `moderator`,
+        `chairperson`) and defaults to `speaker`; `session_role_id` picks an
+        exact role instead. A contact already in that role on the session
+        returns `409`.
+      tags: [Session Writes]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - contact_id
+              properties:
+                contact_id:
+                  type: string
+                  format: uuid
+                role:
+                  type: string
+                  default: speaker
+                session_role_id:
+                  type: string
+                  format: uuid
+                is_public:
+                  type: boolean
+                  description: Shown on the public agenda. Defaults to the role's setting.
+                is_primary:
+                  type: boolean
+            example:
+              contact_id: 3f0c2b4e-8d1a-4c5b-9e7f-2a6b8c0d1e2f
+              role: speaker
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionPersonAssignment'
+        '400':
+          description: Unknown role, or `contact_id` is not a contact in this event (the error names the field)
+        '404':
+          description: The session is not in this event
+        '409':
+          description: The contact already has this role on the session
+  /v1/event/{eventId}/sessions/{sessionId}/participants/by-contact/{contactId}:
+    delete:
+      operationId: remove-session-participant
+      summary: Remove a person from a session
+      description: |
+        Takes the contact off the session in one role. Pass `role` (slug or
+        core role, default `speaker`) or `session_role_id`. Requires the
+        `write:sessions` scope. The contact itself is not deleted.
+      tags: [Session Writes]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - $ref: '#/components/parameters/SessionId'
+        - name: contactId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: role
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: session_role_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Removed
+        '404':
+          description: The session is not in this event, or the contact does not have this role on it
   /v1/event/{eventId}/sessions/{sessionId}/files:
     get:
       operationId: list-session-files
@@ -32293,12 +32664,67 @@ components:
           type: string
           format: date-time
 
+    SessionPersonAssignment:
+      type: object
+      description: A person on a session in one role.
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          example: session_participant
+        session_id:
+          type: string
+        contact_id:
+          type: string
+        role:
+          type: object
+          properties:
+            id:
+              type: string
+            slug:
+              type: string
+            name:
+              type: string
+            core_role:
+              type: string
+              nullable: true
+        order:
+          type: integer
+        is_public:
+          type: boolean
+        is_primary:
+          type: boolean
+        first_name:
+          type: string
+        last_name:
+          type: string
+        photo_url:
+          type: string
+          nullable: true
     Sponsor:
       type: object
       description: A sponsor associated with an event.
       properties:
         id:
           type: string
+        logo_url:
+          type: string
+          nullable: true
+          description: Logo image URL, when the write endpoints return the record.
+        website:
+          type: string
+          nullable: true
+        tier:
+          type: object
+          nullable: true
+          description: The record's level on this event, when the write endpoints return the record.
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
         friendly_id:
           type: string
         friendly_id_raw:
@@ -32454,6 +32880,23 @@ components:
       properties:
         id:
           type: string
+        logo_url:
+          type: string
+          nullable: true
+          description: Logo image URL, when the write endpoints return the record.
+        website:
+          type: string
+          nullable: true
+        tier:
+          type: object
+          nullable: true
+          description: The record's level on this event, when the write endpoints return the record.
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
         friendly_id:
           type: string
         friendly_id_raw:
