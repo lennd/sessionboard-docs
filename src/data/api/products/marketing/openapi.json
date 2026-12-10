@@ -4827,6 +4827,281 @@
         }
       }
     },
+    "/v1/organization/{orgId}/sites/import": {
+      "post": {
+        "operationId": "import-site",
+        "summary": "Import a website into a Site",
+        "description": "Reads an existing website and rebuilds it as ordinary, editable blocks in a Marketing Site's draft: its pages, menu, logo, colors, fonts, text, images, buttons, videos and logo walls. Pages for Speakers, Agenda, Exhibitors and Sponsors are not copied; the Site's own pages read them live from the event, and the response lists them under `bound`. Images are copied into Sessionboard unless `copyImages` is `false`. Registration stays the organizer's: its menu item links to their registration page. Send `dryRun: true` first to see what would happen without changing anything. Importing again replaces the blocks of the pages an earlier import made. Writes the draft only and never publishes: publish with `POST .../sites/{siteId}/publish` once the person has seen the result. Also at `POST /v1/sites/import`. Needs `write:sites` or `write:marketing`.",
+        "tags": [
+          "Sites"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SitesOrgId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "url"
+                ],
+                "description": "Send `url` and either `eventId` or `siteId`.",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "maxLength": 2048,
+                    "description": "The address of the website to import (`https` or `http`). It must be public."
+                  },
+                  "eventId": {
+                    "type": "string",
+                    "pattern": "^\\d+$",
+                    "description": "The event whose Site receives the import. The event's Site is made if it has none. Send this or `siteId`."
+                  },
+                  "siteId": {
+                    "type": "string",
+                    "description": "A Site you already have. Send this or `eventId`."
+                  },
+                  "from": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "asp_events",
+                      "wordpress",
+                      "web"
+                    ],
+                    "default": "auto",
+                    "description": "The platform the website runs on. `auto` works it out from the address. `web` reads any website."
+                  },
+                  "maxPages": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 30,
+                    "default": 12,
+                    "description": "How many pages to import at most."
+                  },
+                  "dryRun": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Return the plan only. Nothing is written and no image is copied."
+                  },
+                  "copyImages": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Copy the website's images into Sessionboard. When `false`, blocks keep the original image addresses."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What was read (and, unless `dry_run`, what was written). `dry_run` is `true` for a preview. The fields from `imported` down are present only when it is not.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "object",
+                      "properties": {
+                        "dry_run": {
+                          "type": "boolean"
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "asp_events",
+                            "wordpress",
+                            "web"
+                          ],
+                          "description": "The platform that was read."
+                        },
+                        "source_label": {
+                          "type": "string",
+                          "description": "The platform's name as people read it, for example \"WordPress\"."
+                        },
+                        "origin": {
+                          "type": "string",
+                          "description": "The website's address."
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "The website's name."
+                        },
+                        "brand": {
+                          "type": "object",
+                          "properties": {
+                            "logoUrl": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "primary": {
+                              "type": "string",
+                              "nullable": true,
+                              "description": "Primary color as a hex value."
+                            },
+                            "accent": {
+                              "type": "string",
+                              "nullable": true,
+                              "description": "Accent color as a hex value."
+                            },
+                            "font": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          }
+                        },
+                        "pages": {
+                          "type": "array",
+                          "description": "The pages found, in the website's order.",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              },
+                              "home": {
+                                "type": "boolean"
+                              },
+                              "bound_to": {
+                                "type": "string",
+                                "nullable": true,
+                                "description": "Set when the page is not copied because the Site's own page reads it live from the event (speakers, agenda, exhibitors, sponsors)."
+                              },
+                              "blocks": {
+                                "type": "array",
+                                "description": "The kinds of block the page becomes.",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "menu": {
+                          "type": "array",
+                          "description": "The menu as the website has it.",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "warnings": {
+                          "type": "array",
+                          "description": "Things to do by hand, for example a page whose content loads only in the browser, or pages past `maxPages`.",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "site": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "imported": {
+                          "type": "array",
+                          "description": "The pages written to the draft.",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "slug": {
+                                "type": "string"
+                              },
+                              "blocks": {
+                                "type": "integer"
+                              },
+                              "from": {
+                                "type": "string",
+                                "description": "The address the page was read from."
+                              }
+                            }
+                          }
+                        },
+                        "bound": {
+                          "type": "array",
+                          "description": "The Site's own pages that read live from the event instead of a copy.",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "role": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "from": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "menu_to_finish": {
+                          "type": "array",
+                          "description": "New pages that join the custom menu only after the first publish. Until then the menu lists the pages in the website's order.",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "blocks": {
+                          "type": "integer",
+                          "description": "Blocks written in all."
+                        },
+                        "images": {
+                          "type": "object",
+                          "properties": {
+                            "copied": {
+                              "type": "integer"
+                            },
+                            "kept": {
+                              "type": "integer",
+                              "description": "Images left at their original address."
+                            },
+                            "stored": {
+                              "type": "integer",
+                              "description": "Images already in Sessionboard that were reused."
+                            }
+                          }
+                        },
+                        "revision": {
+                          "type": "string",
+                          "description": "The draft's revision after the import. Send it on your next write."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The address could not be read or is private, a page limit outside 1–30, neither `eventId` nor `siteId`, or the Site has a single page."
+          },
+          "403": {
+            "$ref": "#/components/responses/SitesForbidden"
+          },
+          "404": {
+            "description": "Event or Site not found in your organization."
+          }
+        }
+      }
+    },
     "/v1/organization/{orgId}/sites/{siteId}": {
       "get": {
         "operationId": "get-site",
