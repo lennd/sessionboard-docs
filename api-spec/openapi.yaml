@@ -16,6 +16,8 @@ security:
   - ApiKey: []
   - BearerToken: []
 tags:
+  - name: Info hub
+    description: The event app's Info screen — sections of documents, links, venue maps and partner offers. Reads need `read:events`; writes need `write:event_configuration`.
   - name: Budgets
     description: Spending limits on an event, tracked against cost fields the event already holds. Reads need `read:events`; writes need `write:event_configuration`.
   - name: Events
@@ -28052,6 +28054,294 @@ paths:
         '429':
           $ref: '#/components/responses/CrmTooManyRequests'
 
+  /v1/event/{eventId}/info-hub:
+    get:
+      operationId: get-info-hub
+      x-hidden: true
+      summary: Get the info hub
+      description: |
+        Every section in order with its items (hidden items and expired offers included, as the admin sees them), the event floor maps an item can link, and the caps. Requires `read:events`.
+      tags: [Info hub]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  payload:
+                    type: object
+                    properties:
+                      sections:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: string, format: uuid }
+                            title: { type: string }
+                            sort_order: { type: integer }
+                            items:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  id: { type: string, format: uuid }
+                                  kind: { type: string, enum: [document, link, map, offer] }
+                                  title: { type: string, maxLength: 160 }
+                                  body: { type: [string, 'null'] }
+                                  url: { type: [string, 'null'], description: 'https only.' }
+                                  file:
+                                    type: [object, 'null']
+                                    properties:
+                                      url: { type: string }
+                                      filename: { type: string }
+                                      size: { type: integer }
+                                      mimetype: { type: string }
+                                  floor_map_id: { type: [string, 'null'], format: uuid }
+                                  partner_name: { type: [string, 'null'] }
+                                  code: { type: [string, 'null'] }
+                                  logo_url: { type: [string, 'null'] }
+                                  expires_at: { type: [string, 'null'], format: date-time }
+                                  sort_order: { type: integer }
+                                  enabled: { type: boolean }
+                      floor_maps:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: string, format: uuid }
+                            name: { type: string }
+                            status: { type: string, example: published }
+                      limits:
+                        type: object
+                        properties:
+                          sections: { type: integer, example: 20 }
+                          items: { type: integer, example: 200 }
+        '403':
+          description: Missing scope, or the token's user is not on the event.
+  /v1/event/{eventId}/info-hub/presign:
+    post:
+      operationId: presign-info-hub-upload
+      x-hidden: true
+      summary: Presign an info hub upload
+      description: |
+        A short-lived upload URL for a document file (`file`: PDF, PNG, JPG or WebP, up to 25 MB) or a partner logo (`logo`: an image, up to 5 MB). PUT the bytes to `upload.url` with `upload.method` and `upload.headers`, then pass `upload.key` as `file_key` or `logo_key` on an item. Rate limited. Requires `write:event_configuration`.
+      tags: [Info hub]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [purpose, filename, contentType, sizeBytes]
+              properties:
+                purpose: { type: string, enum: [file, logo] }
+                filename: { type: string, maxLength: 255 }
+                contentType: { type: string, example: application/pdf }
+                sizeBytes: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  payload:
+                    type: object
+                    properties:
+                      upload:
+                        type: object
+                        properties:
+                          url: { type: string }
+                          method: { type: string, example: PUT }
+                          headers: { type: object }
+                          key: { type: string }
+        '400':
+          description: A type or size the purpose does not allow.
+        '403':
+          description: Missing scope, or the token's user cannot update the event's settings.
+  /v1/event/{eventId}/info-hub/sections:
+    post:
+      operationId: create-info-hub-section
+      x-hidden: true
+      summary: Create an info hub section
+      description: |
+        A heading attendees see above its items, such as Hotel and travel. Requires `write:event_configuration`.
+      tags: [Info hub]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: { type: string, maxLength: 120 }
+                sort_order: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: 'Refused: a missing title, a link that is not https, an item without what its kind needs (a document needs a file or link; a map a published floor map, file or link; an offer a code or link), a floor map that is not published on this event, or over the cap (20 sections, 200 items).'
+        '403':
+          description: Missing scope, or the token's user cannot update the event's settings.
+  /v1/event/{eventId}/info-hub/sections/{sectionId}:
+    patch:
+      operationId: update-info-hub-section
+      x-hidden: true
+      summary: Update an info hub section
+      description: |
+        Rename or reorder a section. Requires `write:event_configuration`.
+      tags: [Info hub]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - name: sectionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string, maxLength: 120 }
+                sort_order: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: 'Refused: a missing title, a link that is not https, an item without what its kind needs (a document needs a file or link; a map a published floor map, file or link; an offer a code or link), a floor map that is not published on this event, or over the cap (20 sections, 200 items).'
+        '403':
+          description: Missing scope, or the token's user cannot update the event's settings.
+    delete:
+      operationId: delete-info-hub-section
+      x-hidden: true
+      summary: Delete an info hub section
+      description: |
+        Deletes the section and every item in it. Cannot be undone. Requires `write:event_configuration`.
+      tags: [Info hub]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - name: sectionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: OK
+        '403':
+          description: Missing scope, or the token's user cannot update the event's settings.
+  /v1/event/{eventId}/info-hub/items:
+    post:
+      operationId: create-info-hub-item
+      x-hidden: true
+      summary: Create an info hub item
+      description: |
+        A document, link, map or offer in a section. Fields that do not fit the kind are cleared. Requires `write:event_configuration`.
+      tags: [Info hub]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [section_id, kind, title]
+              properties:
+                section_id: { type: string, format: uuid }
+                kind: { type: string, enum: [document, link, map, offer] }
+                title: { type: string, maxLength: 160 }
+                body: { type: [string, 'null'] }
+                url: { type: [string, 'null'], description: 'https only.' }
+                file_key: { type: string, description: 'The `key` from Presign an info hub upload, after the PUT.' }
+                floor_map_id: { type: [string, 'null'], format: uuid, description: 'A published floor map of this event (map items).' }
+                partner_name: { type: [string, 'null'] }
+                code: { type: [string, 'null'], maxLength: 80 }
+                logo_url: { type: [string, 'null'] }
+                logo_key: { type: string, description: 'A logo uploaded through Presign with `purpose: logo`.' }
+                expires_at: { type: [string, 'null'], format: date-time }
+                sort_order: { type: integer, minimum: 0 }
+                enabled: { type: boolean, default: true }
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: 'Refused: a missing title, a link that is not https, an item without what its kind needs (a document needs a file or link; a map a published floor map, file or link; an offer a code or link), a floor map that is not published on this event, or over the cap (20 sections, 200 items).'
+        '403':
+          description: Missing scope, or the token's user cannot update the event's settings.
+  /v1/event/{eventId}/info-hub/items/{itemId}:
+    patch:
+      operationId: update-info-hub-item
+      x-hidden: true
+      summary: Update an info hub item
+      description: |
+        Change any field, move it to another section (`section_id`), reorder it, or hide it (`enabled: false`). Send `null` to clear a field. Requires `write:event_configuration`.
+      tags: [Info hub]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - name: itemId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                section_id: { type: string, format: uuid }
+                kind: { type: string, enum: [document, link, map, offer] }
+                title: { type: string, maxLength: 160 }
+                body: { type: [string, 'null'] }
+                url: { type: [string, 'null'], description: 'https only.' }
+                file_key: { type: string, description: 'The `key` from Presign an info hub upload, after the PUT.' }
+                floor_map_id: { type: [string, 'null'], format: uuid, description: 'A published floor map of this event (map items).' }
+                partner_name: { type: [string, 'null'] }
+                code: { type: [string, 'null'], maxLength: 80 }
+                logo_url: { type: [string, 'null'] }
+                logo_key: { type: string, description: 'A logo uploaded through Presign with `purpose: logo`.' }
+                expires_at: { type: [string, 'null'], format: date-time }
+                sort_order: { type: integer, minimum: 0 }
+                enabled: { type: boolean, default: true }
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: 'Refused: a missing title, a link that is not https, an item without what its kind needs (a document needs a file or link; a map a published floor map, file or link; an offer a code or link), a floor map that is not published on this event, or over the cap (20 sections, 200 items).'
+        '403':
+          description: Missing scope, or the token's user cannot update the event's settings.
+    delete:
+      operationId: delete-info-hub-item
+      x-hidden: true
+      summary: Delete an info hub item
+      description: |
+        Attendees stop seeing it the next time the app refreshes. Cannot be undone. Requires `write:event_configuration`.
+      tags: [Info hub]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - name: itemId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: OK
+        '403':
+          description: Missing scope, or the token's user cannot update the event's settings.
   /v1/event/{eventId}/budgets:
     get:
       operationId: list-budgets
