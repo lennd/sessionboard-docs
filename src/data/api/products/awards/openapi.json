@@ -913,6 +913,249 @@
         }
       }
     },
+    "/v1/organization/{orgId}/awards/workspace/programs/{programId}/category-dates": {
+      "get": {
+        "operationId": "awards-workspace-get-category-dates",
+        "summary": "Read a program's category dates",
+        "description": "Returns the program's rounds, its categories, the dates each category sets for itself (`windows`), the dates each category actually runs on after inheriting from its round and its parent category (`effective`), and the current status of each category. A category date only narrows its round: an empty date inherits the round's, a subcategory inherits from its parent, and the program's own status still closes everything. A program with no category dates behaves as before. Requires `read:awards`. Refused for a key restricted to particular events. Also at `GET /v1/awards/workspace/programs/{programId}/category-dates`.",
+        "tags": [
+          "Awards workspace"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsWorkspaceCategoryDates"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AwardsWorkspaceUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/AwardsWorkspaceWriteForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/AwardsWorkspaceProgramNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/AwardsWorkspaceTooManyRequests"
+          }
+        }
+      },
+      "put": {
+        "operationId": "awards-workspace-set-category-dates",
+        "summary": "Set a program's category dates",
+        "description": "Sends the program's full set of category dates. It is a full sync: a round and category pair you leave out, or send with every date `null`, goes back to inheriting. Each date is independent, so a category can set only its close. Dates must sit inside the round (and inside the parent category, for a subcategory) and each close must come after its open; otherwise the answer is `422` with `invalid_category_windows` and nothing is saved. Send `extendRounds: true` to widen the rounds to fit instead (the response lists them under `extended_rounds`). Send `dryRun: true` to see the warnings, the categories whose drafts a new close would cut off, and the rounds that would be extended, without saving anything. Send full date-times with a time: a value at exactly midnight UTC reads as the whole calendar day, as round dates do. Requires `write:awards`; the token's user needs the Awards update permission and must manage the program. Refused for a key restricted to particular events. Also at `PUT /v1/awards/workspace/programs/{programId}/category-dates`.",
+        "tags": [
+          "Awards workspace"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "windows"
+                ],
+                "properties": {
+                  "windows": {
+                    "type": "array",
+                    "description": "The full set of category dates.",
+                    "items": {
+                      "$ref": "#/components/schemas/AwardsWorkspaceCategoryWindow"
+                    }
+                  },
+                  "display": {
+                    "type": "string",
+                    "enum": [
+                      "show",
+                      "hide"
+                    ],
+                    "description": "What nominators see for a category outside its dates: `show` lists it with an Opens or Closed badge and it cannot be chosen; `hide` leaves it out."
+                  },
+                  "extendRounds": {
+                    "type": "boolean",
+                    "description": "Widen the rounds to fit dates that fall outside them, instead of refusing."
+                  },
+                  "dryRun": {
+                    "type": "boolean",
+                    "description": "Report what would happen and save nothing."
+                  }
+                }
+              },
+              "example": {
+                "display": "show",
+                "windows": [
+                  {
+                    "round_id": "3f6d6c1e-0b0a-4a52-9d3e-6c1d9a0b7e11",
+                    "category_id": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                    "submission_start_date": "2027-02-01T15:00:00.000Z",
+                    "submission_end_date": "2027-03-15T04:59:00.000Z",
+                    "review_start_date": null,
+                    "review_end_date": null
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved (or, with `dryRun`, not saved). The body is the same as the read, plus `warnings`, `cutoffs` and `extended_rounds`. A dry run returns only `warnings`, `cutoffs` and `extended_rounds`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/AwardsWorkspaceCategoryDates"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "warnings": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/AwardsWorkspaceCategoryWindowIssue"
+                          }
+                        },
+                        "cutoffs": {
+                          "type": "array",
+                          "description": "Categories where a new close date falls before drafts that people are still writing.",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "category_id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "category_name": {
+                                "type": "string"
+                              },
+                              "drafts": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        },
+                        "extended_rounds": {
+                          "type": "array",
+                          "description": "The rounds widened because `extendRounds` was `true`.",
+                          "items": {
+                            "$ref": "#/components/schemas/AwardsWorkspaceRound"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDATION_ERROR`: the body does not match the schema.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsWorkspaceError"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AwardsWorkspaceUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/AwardsWorkspaceWriteForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/AwardsWorkspaceProgramNotFound"
+          },
+          "422": {
+            "description": "`invalid_category_windows`: at least one date breaks a rule, so nothing was saved. `params.errors` lists every problem. `params.warnings` never blocks.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "invalid_category_windows"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "params": {
+                      "type": "object",
+                      "properties": {
+                        "errors": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/AwardsWorkspaceCategoryWindowIssue"
+                          }
+                        },
+                        "warnings": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/AwardsWorkspaceCategoryWindowIssue"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "error": "invalid_category_windows",
+                  "message": "Some category dates are not valid.",
+                  "params": {
+                    "errors": [
+                      {
+                        "round_id": "3f6d6c1e-0b0a-4a52-9d3e-6c1d9a0b7e11",
+                        "category_id": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                        "field": "submission_end_date",
+                        "code": "outside_round",
+                        "message": "The close is after the round ends.",
+                        "round_bounds": {
+                          "start": "2027-02-01T05:00:00.000Z",
+                          "end": "2027-03-01T04:59:00.000Z"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "423": {
+            "$ref": "#/components/responses/AwardsWorkspacePaused"
+          },
+          "429": {
+            "$ref": "#/components/responses/AwardsWorkspaceTooManyRequests"
+          }
+        }
+      }
+    },
     "/v1/organization/{orgId}/awards/workspace/programs/{programId}/open": {
       "post": {
         "operationId": "awards-workspace-open-nominations",
@@ -3655,6 +3898,276 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "AwardsWorkspaceCategoryWindow": {
+        "type": "object",
+        "description": "One category's own dates for one round. A date left `null` inherits.",
+        "required": [
+          "round_id",
+          "category_id"
+        ],
+        "properties": {
+          "round_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "category_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "submission_start_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When nominations open for this category."
+          },
+          "submission_end_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When nominations close for this category."
+          },
+          "review_start_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When Review (or voting) opens for this category."
+          },
+          "review_end_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When Review (or voting) closes for this category."
+          }
+        }
+      },
+      "AwardsWorkspaceCategoryWindowIssue": {
+        "type": "object",
+        "properties": {
+          "round_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "category_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "field": {
+            "type": "string",
+            "enum": [
+              "submission_start_date",
+              "submission_end_date",
+              "review_start_date",
+              "review_end_date"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "description": "`close_before_open`: a close is not after its open. `outside_round`: a date falls outside the round (see `round_bounds`). `outside_parent_category`: a subcategory date falls outside its parent's. `unknown_round_or_category`: the round or category is not part of this program.",
+            "enum": [
+              "close_before_open",
+              "outside_round",
+              "outside_parent_category",
+              "unknown_round_or_category"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "round_bounds": {
+            "type": "object",
+            "description": "The round's dates, on `outside_round`.",
+            "properties": {
+              "start": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "end": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      },
+      "AwardsWorkspaceCategoryDates": {
+        "type": "object",
+        "properties": {
+          "program_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "timezone": {
+            "type": "string",
+            "description": "The program's time zone, used to read whole-day dates."
+          },
+          "display": {
+            "type": "string",
+            "enum": [
+              "show",
+              "hide"
+            ]
+          },
+          "final_deadline": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "rounds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "round_type": {
+                  "type": "string"
+                },
+                "is_public_vote": {
+                  "type": "boolean"
+                },
+                "submission_start_date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "submission_end_date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "review_start_date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "review_end_date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "parent_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "windows": {
+            "type": "array",
+            "description": "The dates each category sets itself. Nothing inherited appears here.",
+            "items": {
+              "$ref": "#/components/schemas/AwardsWorkspaceCategoryWindow"
+            }
+          },
+          "effective": {
+            "type": "array",
+            "description": "The dates each category runs on after inheriting.",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/AwardsWorkspaceCategoryWindow"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "custom": {
+                      "type": "object",
+                      "description": "For each date, `true` when the category sets it itself and `false` when it inherits.",
+                      "additionalProperties": {
+                        "type": "boolean"
+                      }
+                    },
+                    "review_status": {
+                      "type": "string"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "statuses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "category_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "upcoming",
+                    "closed"
+                  ]
+                },
+                "opens_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "closes_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                }
+              }
+            }
           }
         }
       },
