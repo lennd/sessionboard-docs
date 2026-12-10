@@ -2267,6 +2267,880 @@
       "ideas": [],
       "media": [],
       "module": "Platform"
+    },
+    {
+      "id": "insights-email-report-session-snapshot-and-ai-date-awareness",
+      "title": "Email recipient reports show sessions as of the send; AI reports know today's date",
+      "summary": "In **EmailRecipient** reports, **about_sessions** for a contact now lists the sessions they were on when the email was sent, not sessions added later. **Describe it with AI** now knows today's date, so a date without a year, such as \"since November 20\", means this year instead of an earlier one.",
+      "article": "/api/insights/sbql#one-row-per-email-recipient-emailrecipient",
+      "related": [
+        "/api/insights/overview",
+        "/communications/email-campaigns"
+      ],
+      "kind": "fixed",
+      "module": "Reporting",
+      "features": [
+        "ai_reports"
+      ],
+      "availability": "everyone",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "event",
+        "path": "Reporting → Reports → New Report (EmailRecipient); Reporting → Reports → Describe it with AI"
+      },
+      "permissions": [
+        "event.reports.ai_access",
+        "event.reports.read"
+      ],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "An organizer reviewing a decline re-send report will now see only the sessions that were actually included in that email, not sessions the speaker was later linked to. AI-generated queries that filter by a date such as \"everyone who got the email on December 3\" now return the correct rows instead of zero results.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "When a customer reports that their email send report shows unexpected sessions, or that an AI-generated date filter returns no rows.",
+        "who_should_get_it": "Any organizer using the Email Recipients report or the AI (Describe it with AI / SbQL) query builder with date-based filters.",
+        "staff_path": "Reporting → Reports → Gallery → Emails",
+        "gotchas": "The fix applies to the session snapshot on the email recipient row (about_sessions). Sessions linked to a speaker after the send time will no longer appear on that send's report row. The AI date fix applies globally to every caller of buildSystemPrompt, including the MCP server.",
+        "talk_track": "The email send report now reflects the program as it stood when the email went out — post-send session links no longer bleed into historical reports. AI queries that reference a specific date now resolve correctly, so 'everyone who got the email on December 3' returns the right people.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The SbQL reference and the Reports & Dashboards overview should note that the AI query builder is aware of today's date (UTC) and resolves day-only date references to the most recent matching date on or before today.",
+          "why_use_it": null,
+          "at": "2026-12-08T15:13:11.545Z"
+        }
+      },
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#5958"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "product": "platform",
+      "platform": false
+    },
+    {
+      "id": "clone-event-preserves-affiliations-and-role-attributes",
+      "title": "Cloning an event now carries over Speaker Affiliations and Role Attribute answers",
+      "summary": "When you clone an event with its sessions, the clone now includes **Speaker Affiliations** (the event's affiliation list and each speaker's affiliation on each session) and answers to custom **Role Attribute** questions, in the same organization or another one. Built-in company and job title fields are unchanged.",
+      "article": "/faq/clone-an-event#what-gets-copied",
+      "related": [
+        "/sessions/abstracts"
+      ],
+      "kind": "fixed",
+      "module": "Program",
+      "features": [
+        "clone_events",
+        "speaker_affiliations",
+        "role_attributes"
+      ],
+      "availability": "on_request",
+      "enable": {
+        "how": "support",
+        "path": "Ask your Customer Success Manager to enable Clone Events; then Settings → Clone Event"
+      },
+      "where": {
+        "scope": "event",
+        "path": "Settings → Clone Event"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "Organizers who use Speaker Affiliations or Role Attributes no longer need to re-enter that data after cloning an event — the clone arrives with all affiliations and attribute answers already in place.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "When a customer clones events and uses Speaker Affiliations or Role Attributes and reports that data is missing in the clone.",
+        "who_should_get_it": "Customers with Clone Events, Speaker Affiliations, and/or Role Attributes enabled.",
+        "staff_path": "Settings → Clone Event",
+        "gotchas": "Only new clones benefit; existing clones made before this fix will not be retroactively updated. Built-in company and job-title fields were never affected.",
+        "talk_track": "Cloning an event now faithfully copies Speaker Affiliations and Role Attribute answers, so teams don't have to rebuild that data from scratch in the new event.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The guide should note that Speaker Affiliations and Role Attribute answers are included in what gets copied when cloning an event.",
+          "why_use_it": "null",
+          "at": "2026-12-08T15:32:05.130Z"
+        }
+      },
+      "product": "platform",
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#5950"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    },
+    {
+      "id": "show-autopilot-private-until-published-reupload-recovery",
+      "title": "Show autopilot episodes stay private until published, and a re-uploaded file picks up where the original left off",
+      "summary": "Two bugs in the show autopilot are fixed. First, an episode created automatically from an uploaded recording no longer appears on the public show page or its episode URL until it reaches **Published** or **Shared** status — raw, unreviewed recordings are no longer visible to visitors. Second, when the same recording file is uploaded a second time, the episode waiting for that file now moves to the original recording and continues processing normally, with a note explaining the file was already in the library; episodes no longer stall indefinitely at **Transcribing**.",
+      "article": "/sessionboard-marketing/shows/run-a-weekly-show",
+      "related": [
+        "/sessionboard-marketing/shows/show-pages"
+      ],
+      "kind": "fixed",
+      "module": "Marketing",
+      "features": [
+        "marketing"
+      ],
+      "availability": "beta",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "org",
+        "path": "Marketing → Shows → [Show] → Episodes"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "Organizers using the show autopilot to turn Zoom recordings into episodes can now trust that nothing goes live until they approve it, and a duplicate file upload will no longer leave an episode stuck in limbo.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "When a customer reports that autopilot episodes appeared publicly before approval, or that an episode was stuck at Transcribing after a re-upload.",
+        "who_should_get_it": "Any customer using the show autopilot feature (complete_media_upload with a show_id).",
+        "staff_path": "Marketing → Shows → [Show] → Episodes",
+        "gotchas": "The fix applies only to autopilot-created episodes (those with content.autopilot set). Hand-made episodes behave as before and follow the standard public status rules.",
+        "talk_track": "Raw recordings from Zoom or other sources no longer slip onto the public show page before your team has reviewed them, and a duplicate file upload no longer silently stalls the episode.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The guide should document that autopilot episodes remain private until Published or Shared, and explain what happens when a duplicate file is uploaded (the episode moves to the original recording automatically).",
+          "why_use_it": "The show autopilot turns uploaded recordings into polished episodes automatically — transcribing, matching speakers and queuing the episode for review — so your team spends time on editorial decisions rather than manual processing. Episodes stay private until you publish or share them, giving you full control over what your audience sees. When the same recording is uploaded more than once, the autopilot resolves the duplicate and keeps the episode moving without any manual intervention.",
+          "at": "2026-12-08T15:42:15.015Z"
+        }
+      },
+      "product": "marketing",
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#5962"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": "availability:beta",
+      "platform": false
+    },
+    {
+      "id": "abstracts-import-is-abstract-flag",
+      "title": "Importing sessions on the Abstracts page now correctly marks them as abstracts",
+      "summary": "When you import a spreadsheet from **Program → Abstracts**, the imported records are now tagged as abstracts rather than plain sessions, so they appear in the correct list and behave as abstracts throughout the platform.",
+      "article": "/sessions/abstracts",
+      "kind": "fixed",
+      "module": "Program",
+      "features": [
+        "sessions"
+      ],
+      "availability": "everyone",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "event",
+        "path": "Program → Abstracts → Import"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "Organizers who bulk-import abstracts via spreadsheet no longer need to manually re-tag imported records as abstracts after the import completes.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "When a customer reports that imported records from the Abstracts page were showing up in Sessions instead of Abstracts.",
+        "who_should_get_it": "Any customer using the Abstracts import workflow.",
+        "staff_path": "Program → Abstracts → Import",
+        "gotchas": "The fix requires the companion web-api PR to be deployed for the is_abstract flag to be fully honoured server-side; the UI change alone is safe against older servers.",
+        "talk_track": "Importing a spreadsheet on the Abstracts page now correctly marks every imported record as an abstract, so they land in the right list without any manual cleanup.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "medium",
+          "docs_gap": "The guide should note that records imported via the Abstracts import are automatically flagged as abstracts and will appear in the Abstracts list, not the Sessions list.",
+          "why_use_it": null,
+          "at": "2026-12-08T15:49:55.150Z"
+        }
+      },
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-ui-v2#1976"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "related": [],
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "product": "platform",
+      "platform": false
+    },
+    {
+      "id": "show-video-mode-finished",
+      "title": "Upload a pre-edited episode to a show instead of letting Sessionboard render it",
+      "summary": "Shows now support two **Video Mode** options: **Framed** (the default — Sessionboard cuts the raw call and applies the show's branded overlay) and **Finished** (your pre-edited file is used as-is, with no cut and no overlay render). Set the mode on the show itself or override it per upload. Transcription, title and summary generation, clips, post kit, cards, newsletter section and the episode page all still run in **Finished** mode.",
+      "article": "/sessionboard-marketing/shows/run-a-weekly-show",
+      "related": [
+        "/sessionboard-marketing/shows/branded-video-overlays",
+        "/sessionboard-marketing/shows/show-pages",
+        "/sessionboard-marketing/content/make-content-from-a-recording"
+      ],
+      "kind": "new",
+      "module": "Marketing",
+      "features": [
+        "marketing"
+      ],
+      "availability": "beta",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "org",
+        "path": "Marketing → Shows → [Show] → Settings → Video Mode"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "A team that already edits and masters its podcast or video episodes can upload the finished file and have Sessionboard skip the cut-and-brand step, while still getting automated transcription, AI-generated titles and summaries, clips, and the full episode page.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "When a customer says their show episodes are already edited before they upload, or when they complain that the branded overlay shrinks hosts into a small box (ECL-style layouts).",
+        "who_should_get_it": "Any Marketing customer running a show who edits episodes externally before uploading.",
+        "staff_path": "Marketing → Shows → [Show] → Settings → Video Mode",
+        "gotchas": "The default is Framed, so existing shows are unaffected. The mode can also be overridden per individual upload or recording import, which is useful for one-off episodes that differ from the show's default.",
+        "talk_track": "If your team already edits your episodes before uploading, set the show to Finished mode and Sessionboard will skip the cut-and-brand step — you still get transcription, clips, cards and the episode page automatically.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The guide should document the Video Mode setting (Framed vs. Finished), where to find it on the show settings page, how to override it per upload, and what autopilot steps still run in Finished mode.",
+          "why_use_it": "Shows let you run a recurring video or audio series — weekly, monthly, or on any cadence — and automatically turn each recording into a branded episode with clips, a transcript, social cards, a newsletter section and a public page. Teams that produce their own edited episodes can upload the finished file and let Sessionboard handle everything downstream: transcription, clip generation, post kit, and distribution. Teams that record live calls can let Sessionboard cut and brand the raw footage with the show's overlay template. Either way, every episode gets the same content engine behind it.",
+          "at": "2026-12-08T16:40:35.184Z"
+        }
+      },
+      "product": "marketing",
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#5966"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": "availability:beta",
+      "platform": false
+    },
+    {
+      "id": "burned-captions-no-double-subtitles",
+      "title": "Mark a video as having burned-in captions to stop subtitles appearing twice",
+      "summary": "A new **Burned Captions** setting on a video item tells the player that captions are already baked into the picture. When the flag is on, the player's caption track stays available (the CC button and transcript are unchanged) but no track is activated by default, so viewers no longer see every line twice.",
+      "article": "/sessionboard-marketing/content/make-content-from-a-recording",
+      "kind": "new",
+      "module": "Marketing",
+      "features": [
+        "marketing_media"
+      ],
+      "availability": "everyone",
+      "enable": {
+        "how": "setting",
+        "path": "Marketing → Media → [video item] → Video Options → Burned Captions"
+      },
+      "where": {
+        "scope": "org",
+        "path": "Marketing → Media → [video item] → Video Options"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "Useful when publishing a finished episode or produced recording that already has captions burned into the video file — enabling this flag prevents the player from overlaying a second set of subtitles on top of the picture.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "When a customer reports doubled subtitles on a video that already has captions in the picture, or when they are publishing broadcast-quality or post-produced episodes.",
+        "who_should_get_it": "Any customer publishing videos with burned-in captions through the site video player.",
+        "staff_path": "Marketing → Media → [video item] → Video Options → Burned Captions",
+        "gotchas": "The CC button and transcript remain available; the flag only prevents the track from being auto-selected. Customers who want captions completely hidden must still use a separate approach.",
+        "talk_track": "If you publish a finished episode where captions are already part of the video, turn on Burned Captions so the player doesn't add a second layer of subtitles on top.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "medium",
+          "docs_gap": "The guide should document the Burned Captions toggle under Video Options, explain when to use it, and note that the CC button and transcript remain available to viewers.",
+          "why_use_it": "When a recording has captions encoded directly into the picture — common with broadcast-style episodes or post-produced content — the video player's automatic subtitle track creates a distracting double-caption effect. The Burned Captions setting tells the player to leave its caption track unselected by default while keeping the CC button and transcript fully accessible, so the viewing experience stays clean and WCAG 2.2 AA compliance is maintained.",
+          "at": "2026-12-08T17:14:11.558Z"
+        }
+      },
+      "product": "marketing",
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#5968"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "related": [],
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    },
+    {
+      "id": "wrapped-full-audience-search-and-preview",
+      "title": "Wrapped now searches the full audience and lets you preview for anyone",
+      "summary": "The **Who** picker and **Preview as** field in Wrapped now search every person across all editions — not just the first 40 — by name, email or company. You can also preview the Wrapped page for someone **Who** excludes, so you can check what they would see without counting them in the totals.",
+      "article": "/marketing/wrapped",
+      "kind": "improved",
+      "module": "Marketing",
+      "features": [
+        "marketing_clips"
+      ],
+      "availability": "limited_release",
+      "enable": {
+        "how": "csm",
+        "path": "Ask your Customer Success Manager to enable Wrapped; then Marketing → Campaigns → Wrapped"
+      },
+      "where": {
+        "scope": "org",
+        "path": "Marketing → Campaigns → Wrapped"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "Events with large or multi-edition audiences no longer hit a 40-person cap when choosing who receives a Wrapped or when previewing the page as a specific attendee. Organizers can also sanity-check the experience for VIPs or edge-case attendees who are excluded from the **Who** list.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "When a customer with a large event (hundreds or thousands of attendees across multiple editions) is setting up Wrapped and needs to target or preview specific people.",
+        "who_should_get_it": "Customers already using Wrapped with multi-edition campaigns or large attendee lists.",
+        "staff_path": "Marketing → Campaigns → Wrapped → Who / Preview as",
+        "gotchas": "The search covers all editions in the campaign; per-edition counts are returned when editions=true is passed by the UI. Preview for an excluded person does not add them to totals.",
+        "talk_track": "Previously the Who picker and Preview as field only loaded the first 40 people in an edition, so large events couldn't find the right person. Now you can search the entire audience by name, email or company, and you can preview the Wrapped page for anyone — even someone your Who filter leaves out — without affecting the send counts.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The guide should note that Who and Preview as search the full audience across all editions and that previewing an excluded person does not count them in totals.",
+          "why_use_it": "Wrapped gives every attendee, speaker and sponsor a personalised recap of their involvement in your event — sessions they attended, content they engaged with, and highlights from the programme. Use it to close the loop with your audience after the event, drive social sharing, and give sponsors proof of their reach. Each edition is tailored to a different role or registration type, so every person gets a recap that reflects their specific experience.",
+          "at": "2026-12-08T18:47:02.091Z"
+        }
+      },
+      "product": "platform",
+      "related": [
+        "/sessionboard-marketing/campaigns/wrapped"
+      ],
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#5969"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": "availability:limited_release",
+      "platform": false
+    },
+    {
+      "id": "wrapped-who-preview-as-editions",
+      "title": "Wrapped: pick who gets one, preview as anyone, and see edition headcounts",
+      "summary": "The **Who** step now lets you send to **Everyone in the editions below** (uncheck individuals to leave them out) or **Only people I pick**, with a full-audience search and a live count of \"N of M people get a Wrapped\". **Preview as** is now a searchable picker for any person in any edition — people excluded by **Who** are marked **not in Who** — and the email and Wrapped page update together in the preview column. Each edition card shows how many people it has on the event; editions with nobody are turned off with an explanation. Campaign tabs now show status and date at a glance, e.g. **Draft / Started Dec 2, 2026** or **Sent Dec 4, 2026 / Running · N people**.",
+      "article": "/marketing/wrapped",
+      "related": [
+        "/sessionboard-marketing/campaigns/wrapped"
+      ],
+      "kind": "improved",
+      "module": "Marketing",
+      "features": [
+        "marketing_create"
+      ],
+      "availability": "everyone",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "event",
+        "path": "Marketing → Create → Wrapped"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "An organizer who wants to exclude VIP speakers or staff from a mass Wrapped send, or who needs to confirm exactly what a specific attendee will see before hitting Send, can now do both without workarounds.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "When a customer is setting up Wrapped and asks how to exclude certain people (staff, sponsors) or wants to QA the email for a specific attendee before sending.",
+        "who_should_get_it": "Any Platform customer using Marketing → Create → Wrapped.",
+        "staff_path": "Marketing → Create → Wrapped → Who / Preview as",
+        "gotchas": "Requires the new people-search API endpoint (lennd/sessionboard-web-api#5969); confirm that endpoint is deployed before demoing. Editions with zero people on the event are automatically disabled and show a reason — customers may be surprised if an exhibitor or sponsor edition appears greyed out.",
+        "talk_track": "You can now send Wrapped to everyone and just uncheck the handful of people who shouldn't get one, or hand-pick a small list. And before you send, you can preview exactly what any one person will see — email and page together — so there are no surprises.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The guide should document the Who step (everyone vs. pick, exclusion chips, headcount), the searchable Preview as picker (not-in-Who label), edition headcounts, disabled-edition explanations, and the new tab label format.",
+          "why_use_it": "Wrapped sends every attendee, speaker, sponsor and exhibitor a personalised recap of their involvement in your event — their sessions, connections and highlights — in a single branded email and landing page. Use it to close the event on a high note, drive LinkedIn sharing and give each person something worth keeping. The edition controls let you tailor the audience precisely, and the live preview lets you walk through any individual's experience before you send.",
+          "at": "2026-12-08T19:02:57.970Z"
+        }
+      },
+      "product": "platform",
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-ui-v2#1977"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    },
+    {
+      "id": "site-tracking-rb2b-key",
+      "title": "RB2B can now be added as a site tracking tag",
+      "summary": "Site tracking now supports **RB2B** as a tracking provider alongside GA4 and HubSpot. Add an **RB2B Key** in site tracking settings and the snippet is injected automatically on `/p/` portal pages and `/s/` portals. GA4 and HubSpot tags on sites served under an org's own custom domain now fire correctly — previously, cookies were blocked on those pages and no analytics hits were sent.",
+      "article": "/sessionboard-marketing/pages/track-conversions",
+      "related": [
+        "/sessionboard-marketing/pages/search-engines-and-ai",
+        "/settings/domains"
+      ],
+      "kind": "improved",
+      "module": "CMS",
+      "features": [
+        "site_domains"
+      ],
+      "availability": "on_request",
+      "enable": {
+        "how": "setting",
+        "path": "Site → Settings → Tracking"
+      },
+      "where": {
+        "scope": "org",
+        "path": "Site → Settings → Tracking"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "Organizers running a Program Site or portal under their own domain can now track visitor identity with RB2B, and can trust that GA4 and HubSpot tags fire on every page — including slug-based `/p/` pages — not just the home page.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": "The RB2B field is new but self-serve once site tracking is enabled. The cookie/origin fix for custom-domain /p/ pages is automatic — no action needed."
+        },
+        "when_to_bring_up": "When a customer says GA4 or HubSpot isn't tracking on their custom-domain site, or when they ask about de-anonymising site visitors with RB2B.",
+        "who_should_get_it": "Customers with Site Domains enabled who use GA4, HubSpot or RB2B for website analytics.",
+        "staff_path": "Site → Settings → Tracking",
+        "gotchas": "The origin fix for /p/ pages requires a companion Cloudflare Worker deploy (lennd/cloudflare-workers); until that ships, shared-host renders are unchanged. RB2B key detection also reads from admin header code if a key is already embedded there.",
+        "talk_track": "If your GA4 or HubSpot tags weren't firing on portal pages under your custom domain, that's fixed. You can also now add an RB2B key to identify anonymous site visitors — just drop the key into Site tracking settings.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "medium",
+          "docs_gap": "The guide should document the RB2B Key field in site tracking settings and explain that all tracking tags now work on /p/ slug pages when the site is served under the org's own custom domain.",
+          "why_use_it": "Site tracking lets you measure what visitors do on your Sessionboard-hosted pages using the analytics and identity tools your marketing team already uses. Adding your GA4 measurement ID, HubSpot tracking code or RB2B key means every page view, form submission and session click flows into your existing dashboards without any custom code. When your site runs under your own domain, the tags behave exactly as they do on the rest of your website.",
+          "at": "2026-12-08T19:45:03.623Z"
+        }
+      },
+      "product": "marketing",
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#5972"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    },
+    {
+      "id": "slide-video-nav-item",
+      "title": "Slide Videos gets its own section under Marketing > Create",
+      "summary": "**Slide Videos** now appears as a dedicated item under **Marketing > Create** at both the event and organization level, alongside **Wrapped**. Organizers can navigate directly to a list of all slide videos, searchable and filterable by status, recording title, or session title.",
+      "article": "/marketing/slide-videos",
+      "related": [
+        "/marketing/create",
+        "/marketing/media-library"
+      ],
+      "kind": "new",
+      "module": "Marketing",
+      "features": [
+        "marketing_create",
+        "marketing_media"
+      ],
+      "availability": "add_on",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "both",
+        "path": "Marketing → Create → Slide Videos"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "An organizer who has produced slide videos across multiple sessions can now find and manage all of them in one place under Marketing > Create, rather than hunting through individual recordings in the media library.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "When a customer asks how to find or manage slide videos they have already created, or when introducing the Slide Videos feature for the first time.",
+        "who_should_get_it": "Customers with the Media add-on who are producing post-event content.",
+        "staff_path": "Marketing → Create → Slide Videos",
+        "gotchas": "The nav item is gated on the MARKETING_MEDIA feature flag at event level and MEDIA at org level. Customers without those flags will not see the item. The UI half of this change ships in a companion PR (sessionboard-web-ui-v2, same branch). The MCP server has no slide video tools yet — that gap is tracked separately.",
+        "talk_track": "You can now find all your slide videos in one place under Marketing > Create, with search and status filters, at both the event and org level.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The guide should document the new Slide Videos list page under Marketing > Create, including how to navigate to it at event and org level, the available search and filter options (status, recording title, session title), and how the list relates to the media library.",
+          "why_use_it": "Slide Videos automatically turns a session recording into a polished, slide-synced video that is ready to share or embed. Use it when you want to give attendees and prospects a visual replay that follows the speaker's slides rather than a raw recording. The list view lets you track build status, search by session or recording title, and pick up where you left off across every event in your organization.",
+          "at": "2026-12-08T20:39:15.240Z"
+        }
+      },
+      "product": "platform",
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#5973"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    },
+    {
+      "id": "tasks-api-comments-and-subtasks",
+      "title": "Read and post task comments, and create subtasks, via the public API",
+      "summary": "Two new endpoints — `GET /v1/tasks/:taskId/comments` and `POST /v1/tasks/:taskId/comments` — let integrations read and add comments on any task. A `parent_id` field on task create and update, and a `?parent_id=` filter on the task list, let integrations create and query **subtasks**. Both comment endpoints use the existing `read:tasks` and `write:tasks` token scopes.",
+      "article": "/api/guides/tasks#11-subtasks",
+      "related": [
+        "/api/authentication",
+        "/event-team/team-tasks"
+      ],
+      "kind": "new",
+      "module": "Platform",
+      "features": [],
+      "availability": "everyone",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "org",
+        "path": "API → /v1/tasks/:taskId/comments"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "Teams building CRM or project-management integrations can now sync task comments and create subtasks programmatically, keeping external tools in step with the task thread inside Sessionboard without manual copy-paste.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "When a customer asks whether their integration can read or write task comments, or create subtasks via the API.",
+        "who_should_get_it": "Any customer using the public API to manage tasks or build CRM/project-management integrations.",
+        "staff_path": null,
+        "gotchas": "These routes depend on web-api PR #5980 being deployed first; until that is live the new endpoints return 404.",
+        "talk_track": "Integrations can now read and post comments on tasks and create subtasks through the API using the same read:tasks and write:tasks scopes they already have.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The Tasks guide should add a section covering the GET and POST /v1/tasks/:taskId/comments endpoints and document the parent_id field for subtask creation and filtering.",
+          "why_use_it": "The Tasks API lets you read, create, update and complete tasks from any external system using a standard API token. Use it to push tasks from your CRM, pull completion status into a dashboard, create subtasks that break large deliverables into steps, and read or post comments so the conversation stays in one place regardless of where your team works.",
+          "at": "2026-12-08T21:10:06.005Z"
+        }
+      },
+      "product": "platform",
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-public-api#317"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    },
+    {
+      "id": "pathways-events-hub",
+      "title": "Pathways: members see all their upcoming events in one list and open a hosted event app in one tap",
+      "summary": "The **Events** tab in the Pathways member app now shows every event a member has coming up — org events, webinars, programs and outside events — sorted live first, then the member's own, then upcoming. Tapping a hosted Sessionboard event opens that event's app already signed in. Events that live in another platform (Swapcard, Cvent, and others) show a link out instead. Org staff can set where each event or content item opens from the admin.",
+      "article": "/pathways/member-app#the-tabs",
+      "kind": "new",
+      "module": "Pathways",
+      "features": [
+        "pathways_app"
+      ],
+      "availability": "limited_release",
+      "enable": {
+        "how": "csm",
+        "path": "Ask your Customer Success Manager to enable Pathways; then Pathways → App → Events"
+      },
+      "where": {
+        "scope": "org",
+        "path": "Pathways → Member app → Events tab"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer",
+        "participant"
+      ],
+      "product": "platform",
+      "use_case": "Organizations running multiple events or a mix of hosted and third-party events can give members a single place to see everything coming up and jump straight into any event app without signing in again — reducing friction and keeping members engaged across the whole program calendar.",
+      "internal": {
+        "cs_action": {
+          "kind": "review_before_customers_see",
+          "note": "Staff must configure the 'host' setting for each event or content item so the correct open behavior (event_app, link, or none) is shown to members. Events without a host set will show no open action."
+        },
+        "when_to_bring_up": "When a customer runs multiple events or uses a mix of Sessionboard and third-party platforms (Swapcard, Cvent) and wants members to have one place to find everything.",
+        "who_should_get_it": "Pathways customers with two or more events per year, especially those mixing Sessionboard-hosted events with events on other platforms.",
+        "staff_path": "Pathways → App builder → Events; org admin PUT /pathways-app/:orgId/events/:eventId/host to set where each event opens",
+        "gotchas": "The Events module can be off and the tab still shows webinars, programs and outside events. The one-tap sign-in grant (app_grant) falls back to the event's own sign-in if the member has no registration on their email or uses SSO. Staff must set the host for each event; it is not automatic.",
+        "talk_track": "Members open one app and see every event they're part of — live events first, then their own, then what's coming up. Tap a Sessionboard event and they're in, already signed in. For Swapcard or Cvent events, they get a direct link with App Store and Google Play options.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "medium",
+          "docs_gap": "The /pathways/member-app guide should add a section documenting the Events tab: how events are sorted, the three open behaviors (event_app, link, none), the one-tap sign-in flow for hosted events, and how org staff configure the host setting per event.",
+          "why_use_it": "Pathways gives members a personalized app that surfaces the events, content and connections most relevant to them. The Events tab brings every event a member is part of — live, upcoming, hosted or external — into one sorted list so they never have to hunt across platforms. One tap takes them directly into a hosted event app, already authenticated, so the experience from the member's perspective is seamless regardless of where each event actually lives.",
+          "at": "2026-12-08T21:46:00.744Z",
+          "permissions_to_confirm": [
+            "org.pathways_app: manage",
+            "org.pathways_app: read"
+          ]
+        }
+      },
+      "related": [
+        "/pathways/app",
+        "/pathways/overview"
+      ],
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#5975"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": "availability:limited_release",
+      "platform": false
+    },
+    {
+      "id": "pathways-events-hub-host-picker",
+      "title": "Pathways › Events: set where members open each event, webinar or program",
+      "summary": "Under each event, webinar, and program content item in **Pathways › App › Events**, a new **\"Members open it in\"** line lets org staff choose the platform that hosts the content. The **Change** dialog sets **Lives in** (the org's own event app, Swapcard, Cvent, Whova, Brella, Grip, or Other), an **Event link**, and — for Other — a **Name members see**. Optional App Store and Google Play links fold under a disclosure; known hosts pre-fill their store links.",
+      "article": "/pathways/app#events",
+      "kind": "new",
+      "module": "Pathways",
+      "features": [
+        "pathways_app"
+      ],
+      "availability": "limited_release",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "org",
+        "path": "Pathways › App › Events → event or content item → Members open it in: … · Change"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "product": "platform",
+      "use_case": "When an org runs events on multiple platforms — Swapcard for one conference, Cvent for another, and their own app for a third — staff can point each Pathways event card at the right destination so members always tap through to the correct platform without hunting for a link.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "When a customer uses Pathways and runs events on third-party platforms like Swapcard or Cvent and wants members to open the right app from the Pathways hub.",
+        "who_should_get_it": "Pathways customers whose members attend events hosted on more than one platform.",
+        "staff_path": "Pathways › App › Events → event or content item → Members open it in: … · Change",
+        "gotchas": "Requires the paired API (feature/pathways-events-hub) and mobile changes to be shipped first; the admin dialog was not live-screenshotted during review.",
+        "talk_track": "Each event card in the member app now has a host picker — choose Swapcard, Cvent, Whova, Brella, Grip, your own app, or Other, paste the link, and members tap straight through to the right platform.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The /pathways/app guide should add an \"Events\" section explaining how to set the host platform (Lives in, Event link, Name members see) for each event, webinar, and program content item, including the optional App Store / Google Play disclosure.",
+          "why_use_it": "The Pathways member app surfaces every event, webinar, and program your organization runs in one place. Setting the host platform for each item means members tap a single card and land directly in the right event app — whether that is Swapcard, Cvent, Whova, Brella, Grip, or your own branded app. For events on platforms Sessionboard already knows, store links are pre-filled so members can install the app before they arrive.",
+          "at": "2026-12-08T22:05:26.950Z",
+          "permissions_to_confirm": [
+            "org.pathways_app: manage"
+          ]
+        }
+      },
+      "related": [
+        "/pathways/content",
+        "/pathways/member-app"
+      ],
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-ui-v2#1979"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": "availability:limited_release",
+      "platform": false
     }
   ]
 }
