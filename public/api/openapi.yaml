@@ -843,6 +843,79 @@
         }
       }
     },
+    "/v1/event/{eventId}/details": {
+      "patch": {
+        "operationId": "update-event-details",
+        "summary": "Set an event's venue",
+        "description": "Sets the venue line (`location`) that admin and the event app show,\nfor any kind of event, conferences included. `null` or `\"\"` clears\nit. Requires the `write:event_configuration` scope. Recorded in the\nevent's History.\n\nOnly `location` is accepted here; any other key returns `400` naming\nit. Field events and webinars keep their venue details in their\nconfiguration (`kind_settings.venue`).\n",
+        "tags": [
+          "Events"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "location"
+                ],
+                "properties": {
+                  "location": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 255
+                  }
+                }
+              },
+              "example": {
+                "location": "Northwind Convention Center, 100 Harbor Way, Portland, OR 97209"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Venue set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "location": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Another key, a non-string, or more than 255 characters (the error names the field)"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "404": {
+            "description": "Event not found"
+          }
+        }
+      }
+    },
     "/v1/event/{eventId}/sessions/{sessionId}": {
       "get": {
         "operationId": "get-session",
@@ -2161,7 +2234,7 @@
       "put": {
         "operationId": "update-sponsor",
         "summary": "Update a sponsor",
-        "description": "Update an existing sponsor. Requires the `write:sponsors` scope. Optionally send `updated_at` for optimistic concurrency control.",
+        "description": "Update an existing sponsor. Requires the `write:sponsors` scope. Optionally send `updated_at` for optimistic concurrency control.\n\nIf the event's Sponsors module is off, the write still succeeds and the\nresponse carries `warnings: [{ \"code\": \"MODULE_OFF\", \"message\": … }]`:\nadmin and the event app hide sponsors until the module is turned on in\nEvent Settings → Event Details.\n",
         "tags": [
           "Sponsor Writes"
         ],
@@ -2456,7 +2529,7 @@
       "put": {
         "operationId": "update-exhibitor",
         "summary": "Update an exhibitor",
-        "description": "Update an existing exhibitor. Requires the `write:exhibitors` scope. Optionally send `updated_at` for optimistic concurrency control.",
+        "description": "Update an existing exhibitor. Requires the `write:exhibitors` scope. Optionally send `updated_at` for optimistic concurrency control.\n\nIf the event's Exhibitors module is off, the write still succeeds and the\nresponse carries `warnings: [{ \"code\": \"MODULE_OFF\", \"message\": … }]`:\nadmin and the event app hide exhibitors until the module is turned on in\nEvent Settings → Event Details.\n",
         "tags": [
           "Exhibitor Writes"
         ],
@@ -10002,7 +10075,7 @@
       "post": {
         "operationId": "create-exhibitor",
         "summary": "Create an exhibitor",
-        "description": "Create a new exhibitor in an event. Requires the `write:exhibitors` scope. Subject to rate limiting (100 req/15min) and daily write quota (10,000/day per token).",
+        "description": "Create a new exhibitor in an event. Requires the `write:exhibitors` scope. Subject to rate limiting (100 req/15min) and daily write quota (10,000/day per token).\n\nIf the event's Exhibitors module is off, the write still succeeds and the\nresponse carries `warnings: [{ \"code\": \"MODULE_OFF\", \"message\": … }]`:\nadmin and the event app hide exhibitors until the module is turned on in\nEvent Settings → Event Details.\n",
         "tags": [
           "Exhibitor Writes"
         ],
@@ -10228,7 +10301,7 @@
       "post": {
         "operationId": "create-sponsor",
         "summary": "Create a sponsor",
-        "description": "Create a new sponsor in an event. Requires the `write:sponsors` scope. Subject to rate limiting (100 req/15min) and daily write quota (10,000/day per token).",
+        "description": "Create a new sponsor in an event. Requires the `write:sponsors` scope. Subject to rate limiting (100 req/15min) and daily write quota (10,000/day per token).\n\nIf the event's Sponsors module is off, the write still succeeds and the\nresponse carries `warnings: [{ \"code\": \"MODULE_OFF\", \"message\": … }]`:\nadmin and the event app hide sponsors until the module is turned on in\nEvent Settings → Event Details.\n",
         "tags": [
           "Sponsor Writes"
         ],
