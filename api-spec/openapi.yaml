@@ -8228,6 +8228,457 @@ paths:
   # ──────────────────────────────────────────────
   # GDPR
   # ──────────────────────────────────────────────
+  /v1/event/{eventId}/floor-maps:
+    get:
+      operationId: list-floor-maps
+      summary: List floor maps
+      description: |
+        The event's floor maps with their status (`draft` or `published`), hall count, booth
+        count and sold count. The event needs Floor Maps turned on. Requires `read:expo`.
+      tags: [Expo]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              example:
+                data:
+                  - id: 874e9ad7-f7ba-4898-8a78-3b912159f764
+                    name: Exhibit Hall
+                    status: draft
+                    hall_count: 1
+                    booth_count: 101
+                    sold_count: 23
+        '401':
+          $ref: '#/components/responses/RegistrationUnauthorized'
+        '403':
+          $ref: '#/components/responses/ExpoForbidden'
+        '429':
+          $ref: '#/components/responses/RegistrationTooManyRequests'
+    post:
+      operationId: create-floor-map
+      summary: Create floor map
+      description: |
+        Creates a draft floor map with one hall. When the event already has a map with this
+        `name`, returns that map with `200` and `created: false` instead, so a script can call
+        it on every run. Requires `write:expo`.
+      tags: [Expo]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  maxLength: 255
+            example:
+              name: Exhibit Hall
+      responses:
+        '200':
+          description: A map with this name already existed; it is returned unchanged.
+        '201':
+          description: 'Created. The map with its halls (see Get floor map) and `created: true`.'
+        '400':
+          description: '`VALIDATION_ERROR`: `name` is not a string of at most 255 characters.'
+        '401':
+          $ref: '#/components/responses/RegistrationUnauthorized'
+        '403':
+          $ref: '#/components/responses/ExpoForbidden'
+        '429':
+          $ref: '#/components/responses/RegistrationTooManyRequests'
+
+  /v1/event/{eventId}/floor-maps/{mapId}:
+    get:
+      operationId: get-floor-map
+      summary: Get floor map
+      description: |
+        One floor map: its halls (drawing URL, size in pixels, `px_per_ft`, the designer
+        `scene`) and every booth in feet, plus the exhibitor and sponsor accounts on the map.
+        Booth `status` is the booth sales status. Requires `read:expo`.
+      tags: [Expo]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - name: mapId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              example:
+                data:
+                  id: 874e9ad7-f7ba-4898-8a78-3b912159f764
+                  name: Exhibit Hall
+                  status: draft
+                  halls:
+                    - id: 5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e
+                      name: Exhibit Hall
+                      background_url: https://content.example.com/hall.png
+                      natural_width: 1800
+                      natural_height: 1200
+                      px_per_ft: 6
+                      scene_version: 4
+                      booths:
+                        - id: 2f1e0d9c-8b7a-4695-a4b3-c2d1e0f9a8b7
+                          number: '501'
+                          booth_type: island
+                          size: 20x20
+                          width_ft: 20
+                          depth_ft: 20
+                          x_ft: 100
+                          y_ft: 20
+                          rotation: 0
+                          list_price_cents: 6850000
+                          status: sold
+                          hold_until: null
+                          account:
+                            id: e1d2c3b4-a5f6-4789-8a9b-0c1d2e3f4a5b
+                            name: Contoso Diagnostics
+                  accounts:
+                    - id: e1d2c3b4-a5f6-4789-8a9b-0c1d2e3f4a5b
+                      name: Contoso Diagnostics
+                      logo_url: null
+        '401':
+          $ref: '#/components/responses/RegistrationUnauthorized'
+        '403':
+          $ref: '#/components/responses/ExpoForbidden'
+        '404':
+          description: '`NOT_FOUND`: no such floor map on this event.'
+        '429':
+          $ref: '#/components/responses/RegistrationTooManyRequests'
+
+  /v1/event/{eventId}/floor-maps/{mapId}/halls/{hallId}:
+    put:
+      operationId: update-floor-map-hall
+      summary: Update floor map hall
+      description: |
+        Changes a hall's name, drawing (`background_url`, an http(s) URL; use an https URL
+        from the product's upload), size in pixels, `px_per_ft` (the scale booth sizes in feet
+        are drawn at), `placeable` area or `sort_order`. Only the fields sent change. Requires
+        `write:expo`.
+      tags: [Expo]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - name: mapId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: hallId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 255 }
+                background_url: { type: string, nullable: true }
+                natural_width: { type: integer, minimum: 1 }
+                natural_height: { type: integer, minimum: 1 }
+                px_per_ft: { type: number, minimum: 0.1 }
+                sort_order: { type: integer }
+                placeable:
+                  type: object
+                  properties:
+                    x: { type: number }
+                    y: { type: number }
+                    w: { type: number }
+                    h: { type: number }
+            example:
+              background_url: https://content.example.com/hall.png
+              natural_width: 1800
+              natural_height: 1200
+              px_per_ft: 6
+      responses:
+        '200':
+          description: The hall with its booths in feet.
+        '400':
+          description: '`VALIDATION_ERROR`: a field is out of range, or no field was sent.'
+        '401':
+          $ref: '#/components/responses/RegistrationUnauthorized'
+        '403':
+          $ref: '#/components/responses/ExpoForbidden'
+        '404':
+          description: '`NOT_FOUND`: no such floor map or hall on this event.'
+        '429':
+          $ref: '#/components/responses/RegistrationTooManyRequests'
+
+  /v1/event/{eventId}/floor-maps/{mapId}/halls/{hallId}/booths:
+    put:
+      operationId: upsert-floor-map-booths
+      summary: Upsert floor map booths
+      description: |
+        Adds or changes booths on a hall, matched by booth `number` (or `id`). A new booth needs
+        `x_ft`, `y_ft` and a size: `size` (`"10x20"`, width × depth in feet) or `width_ft` and
+        `depth_ft`. Fields left out keep their value. `facilities`, when sent, replaces the
+        hall's facilities (designer shapes, in pixels).
+
+        `status`, `account_id` and `hold_until` go through booth sales, like
+        [Update a booth](/api/reference/expo/update-a-booth): `reserved` and `sold` need an
+        account, and the account must be an exhibitor or sponsor of the event. These fields
+        also need Expo on the event.
+
+        Sending the same booths again changes nothing (`sales_updated: 0`).
+        `remove_missing: true` deletes the hall's booths that are not in the list; it is
+        refused with `409` when one of them is held, reserved or sold. Requires `write:expo`.
+      tags: [Expo]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - name: mapId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: hallId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [booths]
+              properties:
+                booths:
+                  type: array
+                  maxItems: 2000
+                  items:
+                    type: object
+                    required: [number]
+                    properties:
+                      number: { type: string, maxLength: 32 }
+                      size: { type: string, example: 10x20 }
+                      width_ft: { type: number }
+                      depth_ft: { type: number }
+                      x_ft: { type: number }
+                      y_ft: { type: number }
+                      rotation: { type: number, description: Degrees }
+                      booth_type:
+                        type: string
+                        enum: [linear, perimeter, endcap, peninsula, island, split_island, custom]
+                      list_price_cents: { type: integer, minimum: 0 }
+                      status:
+                        type: string
+                        enum: [available, hold, reserved, sold, blocked]
+                      account_id: { type: string, format: uuid, nullable: true }
+                      hold_until: { type: string, format: date-time, nullable: true }
+                facilities:
+                  type: array
+                  maxItems: 500
+                  items: { type: object }
+                remove_missing:
+                  type: boolean
+                  default: false
+            example:
+              booths:
+                - number: '501'
+                  x_ft: 100
+                  y_ft: 20
+                  size: 20x20
+                  booth_type: island
+                  list_price_cents: 6850000
+                - number: '412'
+                  status: sold
+                  account_id: e1d2c3b4-a5f6-4789-8a9b-0c1d2e3f4a5b
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              example:
+                data:
+                  created: 1
+                  updated: 1
+                  removed: 0
+                  sales_updated: 1
+                  hall:
+                    id: 5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e
+                    booths: []
+        '400':
+          description: |
+            `VALIDATION_ERROR`: a booth is malformed (the message names `booths[i]`), a new
+            booth has no position or size, a number appears twice, or an `account_id` is not an
+            exhibitor or sponsor of the event (`details.account_ids`).
+        '401':
+          $ref: '#/components/responses/RegistrationUnauthorized'
+        '403':
+          $ref: '#/components/responses/ExpoForbidden'
+        '404':
+          description: '`NOT_FOUND`: no such floor map or hall on this event.'
+        '409':
+          description: '`CONFLICT`: `remove_missing` would delete held, reserved or sold booths, or the hall changed during the call (retry).'
+        '429':
+          $ref: '#/components/responses/RegistrationTooManyRequests'
+
+  /v1/event/{eventId}/floor-maps/{mapId}/publish:
+    post:
+      operationId: publish-floor-map
+      summary: Publish floor map
+      description: |
+        Publishes the map to exhibitors and attendees (the booth page, the web map and the app).
+        Needs at least one booth. Requires `write:expo`.
+      tags: [Expo]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - name: mapId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: 'The map, `status: published`.'
+        '400':
+          description: '`VALIDATION_ERROR`: the map has no booths.'
+        '401':
+          $ref: '#/components/responses/RegistrationUnauthorized'
+        '403':
+          $ref: '#/components/responses/ExpoForbidden'
+        '404':
+          description: '`NOT_FOUND`: no such floor map on this event.'
+
+  /v1/event/{eventId}/floor-maps/{mapId}/unpublish:
+    post:
+      operationId: unpublish-floor-map
+      summary: Unpublish floor map
+      description: Takes the map back to draft. Requires `write:expo`.
+      tags: [Expo]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - name: mapId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: 'The map, `status: draft`.'
+        '401':
+          $ref: '#/components/responses/RegistrationUnauthorized'
+        '403':
+          $ref: '#/components/responses/ExpoForbidden'
+        '404':
+          description: '`NOT_FOUND`: no such floor map on this event.'
+
+  /v1/event/{eventId}/booth-sales:
+    get:
+      operationId: get-booth-sales
+      summary: Get booth sales
+      description: |
+        Booth sales on the event: booth totals by status, contracted / paid / outstanding
+        revenue, application and sponsorship counts (`summary`), the booths on hold with when
+        each hold lapses, reserved and sold booths with their exhibitor, and the 200 most recent
+        applications. Requires `read:expo`; the event needs Expo.
+      tags: [Expo]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              example:
+                data:
+                  summary:
+                    booths: { total: 101, available: 76, hold: 2, reserved: 0, sold: 23, blocked: 0 }
+                    revenue: { contracted_cents: 0, paid_cents: 0, outstanding_cents: 0 }
+                    applications: { submitted: 0, approved: 0, declined: 0 }
+                  holds:
+                    - id: 2f1e0d9c-8b7a-4695-a4b3-c2d1e0f9a8b7
+                      number: '412'
+                      status: hold
+                      hold_until: '2027-01-15T00:00:00.000Z'
+                      account: { id: e1d2c3b4-a5f6-4789-8a9b-0c1d2e3f4a5b, name: Contoso Diagnostics }
+                  reserved: []
+                  sold: []
+                  applications: []
+        '401':
+          $ref: '#/components/responses/RegistrationUnauthorized'
+        '403':
+          $ref: '#/components/responses/ExpoForbidden'
+        '429':
+          $ref: '#/components/responses/RegistrationTooManyRequests'
+
+  /v1/event/{eventId}/booth-sales/settings:
+    get:
+      operationId: get-booth-sales-settings
+      summary: Get booth sales settings
+      description: |
+        How exhibitors buy booths: `direct_purchase` (buy from the map instead of applying),
+        `site_hold_hours`, `hold_days`, `default_staff_badges`, `staff_badge_cutoff_at` and the
+        invoice terms. Requires `read:expo`.
+      tags: [Expo]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              example:
+                data:
+                  direct_purchase: true
+                  site_hold_hours: 48
+                  hold_days: 7
+                  default_staff_badges: 3
+                  staff_badge_cutoff_at: null
+                  invoice: { enabled: true, terms_days: 30, deposit_percent: 50, pay_to_text: null }
+        '401':
+          $ref: '#/components/responses/RegistrationUnauthorized'
+        '403':
+          $ref: '#/components/responses/ExpoForbidden'
+    put:
+      operationId: update-booth-sales-settings
+      summary: Update booth sales settings
+      description: |
+        Changes only the fields sent. `site_hold_hours` below 21 is raised to 21 so a hold
+        always outlasts a working day. Requires `write:expo`.
+      tags: [Expo]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                direct_purchase: { type: boolean }
+                site_hold_hours: { type: integer, minimum: 1, maximum: 720 }
+                hold_days: { type: integer, minimum: 1, maximum: 365 }
+                default_staff_badges: { type: integer, minimum: 0, maximum: 100 }
+                staff_badge_cutoff_at: { type: string, format: date-time, nullable: true }
+                invoice:
+                  type: object
+                  properties:
+                    enabled: { type: boolean }
+                    terms_days: { type: integer, minimum: 0, maximum: 365 }
+                    deposit_percent: { type: integer, minimum: 0, maximum: 100 }
+                    pay_to_text: { type: string, maxLength: 500, nullable: true }
+            example:
+              direct_purchase: true
+              site_hold_hours: 48
+              invoice: { enabled: true, terms_days: 30, deposit_percent: 50 }
+      responses:
+        '200':
+          description: The settings after the change (same shape as Get booth sales settings).
+        '400':
+          description: '`VALIDATION_ERROR`: a field is out of range; the message names it.'
+        '401':
+          $ref: '#/components/responses/RegistrationUnauthorized'
+        '403':
+          $ref: '#/components/responses/ExpoForbidden'
+
   /v1/gdpr/requests:
     get:
       operationId: list-gdpr-requests
