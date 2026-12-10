@@ -20,7 +20,8 @@ import mintlifyRedirects from './src/data/api/mintlify-redirects.json';
 import { retiredApiDocsTarget } from './src/lib/api-docs/retired-host.mjs';
 import { ACCOUNT_PREFIX, accountResponse, isAccountRequest, isSignedInRequest, isStaffRequest, recheckStaff } from './src/lib/account-session.mjs';
 import { articlesToKnowledgeBase } from './src/lib/legacy-articles.mjs';
-import { markdownResponse, pagePathForMarkdown, prefersMarkdown, markdownTwinPath, withMarkdownAlternate } from './src/lib/markdown-negotiation.mjs';
+import { API_CATALOG_LINK, API_CATALOG_PATH, apiCatalogResponse } from './src/lib/api-catalog.mjs';
+import { mergeHeader, markdownResponse, pagePathForMarkdown, prefersMarkdown, markdownTwinPath, withMarkdownAlternate } from './src/lib/markdown-negotiation.mjs';
 
 // `/en/migrated/knowledge-base/…` is a live path prefix left over from an
 // earlier HubSpot migration; Google still has URLs under it.
@@ -433,6 +434,11 @@ export default {
     const isLegacyHost = LEGACY_HOSTS.has(url.hostname);
     const isProd = url.hostname === PROD_HOST || isLegacyHost;
 
+    // RFC 9727 API catalog (src/lib/api-catalog.mjs), before any gating like robots.txt.
+    if (url.pathname === API_CATALOG_PATH) {
+      return apiCatalogResponse(request);
+    }
+
     // robots.txt is served before any gating so crawlers can always read the policy.
     if (url.pathname === '/robots.txt') {
       return robotsResponse(isProd, `https://${PROD_HOST}`);
@@ -616,6 +622,13 @@ export default {
     ) {
       const twin = await env.ASSETS.fetch(new Request(`${url.origin}${markdownTwinPath(url.pathname)}`, { method: 'HEAD' }));
       if (twin.ok) response = withMarkdownAlternate(response, siteOrigin, url.pathname);
+    }
+
+    // The API docs home points agents at the API catalog (RFC 9727 §3), beside its Markdown twin link.
+    if (url.pathname === '/api' && response.status === 200 && (response.headers.get('Content-Type') ?? '').includes('text/html')) {
+      const headers = new Headers(response.headers);
+      headers.set('Link', mergeHeader(headers.get('Link'), API_CATALOG_LINK));
+      response = new Response(response.body, { status: response.status, statusText: response.statusText, headers });
     }
 
     // Preview hosts (workers.dev) must never be indexed — canonical is help.
