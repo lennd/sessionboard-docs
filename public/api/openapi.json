@@ -226,6 +226,131 @@
             "description": "Unauthorized"
           }
         }
+      },
+      "post": {
+        "operationId": "create-event",
+        "summary": "Create an event",
+        "description": "Creates an event in the organization the key belongs to. Requires the\n`write:event_configuration` scope.\n\n- `standard` is a full conference or trade show (sessions, speakers,\n  sponsors, exhibitors, the app). It is the same create as the\n  Events page in the app: default session roles and the current\n  Sessions features. `dates.from` and `dates.to` are required\n  (`YYYY-MM-DD`, `to` on or after `from`); `kind_settings` does not\n  apply.\n- `gathering` and `webinar` create a draft through the app's\n  \"New event\" path. Publishing is never done through the API.\n\nThe response carries the new event's `id` and `admin_url`.\n",
+        "tags": [
+          "Events"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "event_format"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "event_format": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "gathering",
+                      "webinar"
+                    ]
+                  },
+                  "dates": {
+                    "type": "object",
+                    "description": "Required for `standard`.",
+                    "properties": {
+                      "from": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "to": {
+                        "type": "string",
+                        "format": "date"
+                      }
+                    }
+                  },
+                  "timezone": {
+                    "type": "string",
+                    "description": "IANA time zone, for example `America/New_York`."
+                  },
+                  "kind_settings": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "Settings for `gathering` and `webinar` only."
+                  }
+                }
+              },
+              "example": {
+                "name": "Northwind Health Summit 2027",
+                "event_format": "standard",
+                "dates": {
+                  "from": "2027-05-25",
+                  "to": "2027-05-27"
+                },
+                "timezone": "America/New_York"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Event created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "slug": {
+                      "type": "string"
+                    },
+                    "event_format": {
+                      "type": "string"
+                    },
+                    "is_draft": {
+                      "type": "boolean"
+                    },
+                    "dates": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "to": {
+                          "type": "string",
+                          "format": "date"
+                        }
+                      }
+                    },
+                    "timezone": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "admin_url": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (unknown `event_format`, missing name, or missing or reversed dates for `standard`)"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          }
+        }
       }
     },
     "/v1/event/{eventId}/sessions": {
@@ -711,6 +836,79 @@
           },
           "401": {
             "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Event not found"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/details": {
+      "patch": {
+        "operationId": "update-event-details",
+        "summary": "Set an event's venue",
+        "description": "Sets the venue line (`location`) that admin and the event app show,\nfor any kind of event, conferences included. `null` or `\"\"` clears\nit. Requires the `write:event_configuration` scope. Recorded in the\nevent's History.\n\nOnly `location` is accepted here; any other key returns `400` naming\nit. Field events and webinars keep their venue details in their\nconfiguration (`kind_settings.venue`).\n",
+        "tags": [
+          "Events"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "location"
+                ],
+                "properties": {
+                  "location": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 255
+                  }
+                }
+              },
+              "example": {
+                "location": "Northwind Convention Center, 100 Harbor Way, Portland, OR 97209"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Venue set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "location": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Another key, a non-string, or more than 255 characters (the error names the field)"
+          },
+          "403": {
+            "description": "Insufficient scope"
           },
           "404": {
             "description": "Event not found"
@@ -1823,6 +2021,22 @@
                     "type": "string",
                     "description": "ISO 3166-1 numeric code (as GET returns), alpha-2 or alpha-3 code, or English country name. Stored and returned as the numeric code. An unknown value returns `400` naming the field and nothing is written. A country your organization added to its own country list has an id from 900 to 999, and GET returns that id."
                   },
+                  "photo_url": {
+                    "type": "string",
+                    "format": "uri",
+                    "nullable": true,
+                    "description": "Headshot image URL (http or https), stored as the contact's photo. `null` clears it. Any other value returns `400` naming the field and nothing is written.\n"
+                  },
+                  "linkedin_url": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "LinkedIn profile URL. `null` or `\"\"` clears it."
+                  },
+                  "copy_images": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Upload from URL. When `true`, `photo_url` is downloaded and copied into Sessionboard's own storage, and the copy is what's stored, so the image keeps working if the source site moves or removes it. https only, raster images (JPEG, PNG, WebP or GIF) up to 5 MB. A URL that can't be copied returns `400` naming `photo_url`, and nothing is written. When `false` or omitted, the URL is stored as sent.\n"
+                  },
                   "custom_fields": {
                     "type": "object",
                     "additionalProperties": true,
@@ -2027,7 +2241,7 @@
       "put": {
         "operationId": "update-sponsor",
         "summary": "Update a sponsor",
-        "description": "Update an existing sponsor. Requires the `write:sponsors` scope. Optionally send `updated_at` for optimistic concurrency control.",
+        "description": "Update an existing sponsor. Requires the `write:sponsors` scope. Optionally send `updated_at` for optimistic concurrency control.\n\nIf the event's Sponsors module is off, the write still succeeds and the\nresponse carries `warnings: [{ \"code\": \"MODULE_OFF\", \"message\": … }]`:\nadmin and the event app hide sponsors until the module is turned on in\nEvent Settings → Event Details.\n",
         "tags": [
           "Sponsor Writes"
         ],
@@ -2066,6 +2280,48 @@
                   "name": {
                     "type": "string",
                     "description": "New sponsor name. Must be a non-empty string when present — an explicit empty string returns `400`. Omit the key to leave the name unchanged.\n"
+                  },
+                  "logo_url": {
+                    "type": "string",
+                    "format": "uri",
+                    "nullable": true,
+                    "description": "Logo image URL (http or https), stored as the record's logo file. `null` clears it. Any other value returns `400` naming the field and nothing is written.\n"
+                  },
+                  "website": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Website URL. `null` or `\"\"` clears it."
+                  },
+                  "description": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "About text. `null` or `\"\"` clears it."
+                  },
+                  "tier": {
+                    "nullable": true,
+                    "description": "The level on this event (for example `Gold`). Send a name (string or `{ \"name\": \"Gold\" }`) or an existing level `{ \"id\": \"<uuid>\" }`. A name matches the event's levels case-insensitively and creates the level when none matches. An id that is not one of this event's levels returns `400` with `field: tier`. `null` clears it.\n",
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "copy_images": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Upload from URL. When `true`, `logo_url` is downloaded and copied into Sessionboard's own storage, and the copy is what's stored, so the image keeps working if the source site moves or removes it. https only, raster images (JPEG, PNG, WebP or GIF) up to 5 MB. A URL that can't be copied returns `400` naming `logo_url`, and nothing is written. When `false` or omitted, the URL is stored as sent.\n"
                   },
                   "custom_fields": {
                     "type": "object",
@@ -2280,7 +2536,7 @@
       "put": {
         "operationId": "update-exhibitor",
         "summary": "Update an exhibitor",
-        "description": "Update an existing exhibitor. Requires the `write:exhibitors` scope. Optionally send `updated_at` for optimistic concurrency control.",
+        "description": "Update an existing exhibitor. Requires the `write:exhibitors` scope. Optionally send `updated_at` for optimistic concurrency control.\n\nIf the event's Exhibitors module is off, the write still succeeds and the\nresponse carries `warnings: [{ \"code\": \"MODULE_OFF\", \"message\": … }]`:\nadmin and the event app hide exhibitors until the module is turned on in\nEvent Settings → Event Details.\n",
         "tags": [
           "Exhibitor Writes"
         ],
@@ -2319,6 +2575,48 @@
                   "name": {
                     "type": "string",
                     "description": "New exhibitor name. When present it must be a non-empty string — an explicit empty string returns `400`. Omit the key to leave the name unchanged."
+                  },
+                  "logo_url": {
+                    "type": "string",
+                    "format": "uri",
+                    "nullable": true,
+                    "description": "Logo image URL (http or https), stored as the record's logo file. `null` clears it. Any other value returns `400` naming the field and nothing is written.\n"
+                  },
+                  "website": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Website URL. `null` or `\"\"` clears it."
+                  },
+                  "description": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "About text. `null` or `\"\"` clears it."
+                  },
+                  "tier": {
+                    "nullable": true,
+                    "description": "The level on this event (for example `Gold`). Send a name (string or `{ \"name\": \"Gold\" }`) or an existing level `{ \"id\": \"<uuid>\" }`. A name matches the event's levels case-insensitively and creates the level when none matches. An id that is not one of this event's levels returns `400` with `field: tier`. `null` clears it.\n",
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "copy_images": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Upload from URL. When `true`, `logo_url` is downloaded and copied into Sessionboard's own storage, and the copy is what's stored, so the image keeps working if the source site moves or removes it. https only, raster images (JPEG, PNG, WebP or GIF) up to 5 MB. A URL that can't be copied returns `400` naming `logo_url`, and nothing is written. When `false` or omitted, the URL is stored as sent.\n"
                   },
                   "custom_fields": {
                     "type": "object",
@@ -2590,6 +2888,19 @@
           },
           {
             "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "topic",
+                "audience"
+              ]
+            },
+            "description": "Only tags of this kind. Leave it out for every tag. Any other value returns `400`.\n"
           }
         ],
         "responses": {
@@ -3765,6 +4076,14 @@
                   },
                   "order": {
                     "type": "integer"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "topic",
+                      "audience"
+                    ],
+                    "description": "`topic` (the default) or `audience`. Audience tags say who a session is for\n(for example \"Law enforcement\"); the event app offers them as their own Audience filter\non the agenda, and topic tags as Topic.\n"
                   }
                 }
               }
@@ -3840,6 +4159,14 @@
                   },
                   "order": {
                     "type": "integer"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "topic",
+                      "audience"
+                    ],
+                    "description": "`topic` (the default) or `audience`. Audience tags say who a session is for\n(for example \"Law enforcement\"); the event app offers them as their own Audience filter\non the agenda, and topic tags as Topic.\n"
                   },
                   "updated_at": {
                     "type": "string",
@@ -9625,6 +9952,22 @@
                     "type": "string",
                     "description": "ISO 3166-1 numeric code (as GET returns), alpha-2 or alpha-3 code, or English country name. Stored and returned as the numeric code. An unknown value returns `400` naming the field and nothing is written. A country your organization added to its own country list has an id from 900 to 999, and GET returns that id."
                   },
+                  "photo_url": {
+                    "type": "string",
+                    "format": "uri",
+                    "nullable": true,
+                    "description": "Headshot image URL (http or https), stored as the contact's photo. `null` clears it. Any other value returns `400` naming the field and nothing is written.\n"
+                  },
+                  "linkedin_url": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "LinkedIn profile URL. `null` or `\"\"` clears it."
+                  },
+                  "copy_images": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Upload from URL. When `true`, `photo_url` is downloaded and copied into Sessionboard's own storage, and the copy is what's stored, so the image keeps working if the source site moves or removes it. https only, raster images (JPEG, PNG, WebP or GIF) up to 5 MB. A URL that can't be copied returns `400` naming `photo_url`, and nothing is written. When `false` or omitted, the URL is stored as sent.\n"
+                  },
                   "custom_fields": {
                     "type": "object",
                     "additionalProperties": true,
@@ -9775,7 +10118,7 @@
       "post": {
         "operationId": "create-exhibitor",
         "summary": "Create an exhibitor",
-        "description": "Create a new exhibitor in an event. Requires the `write:exhibitors` scope. Subject to rate limiting (100 req/15min) and daily write quota (10,000/day per token).",
+        "description": "Create a new exhibitor in an event. Requires the `write:exhibitors` scope. Subject to rate limiting (100 req/15min) and daily write quota (10,000/day per token).\n\nIf the event's Exhibitors module is off, the write still succeeds and the\nresponse carries `warnings: [{ \"code\": \"MODULE_OFF\", \"message\": … }]`:\nadmin and the event app hide exhibitors until the module is turned on in\nEvent Settings → Event Details.\n",
         "tags": [
           "Exhibitor Writes"
         ],
@@ -9805,6 +10148,48 @@
                     "type": "string",
                     "format": "uuid",
                     "description": "Existing account ID to link, instead of creating a new account. Required if `name` is not provided. This is also how a group takes its second role: pass the `account_id` of a record that is already a sponsor or an exhibitor and it holds both roles on this event, under the same id. Repeating a link it already holds is a no-op.\n"
+                  },
+                  "logo_url": {
+                    "type": "string",
+                    "format": "uri",
+                    "nullable": true,
+                    "description": "Logo image URL (http or https), stored as the record's logo file. `null` clears it. Any other value returns `400` naming the field and nothing is written.\n"
+                  },
+                  "website": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Website URL. `null` or `\"\"` clears it."
+                  },
+                  "description": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "About text. `null` or `\"\"` clears it."
+                  },
+                  "tier": {
+                    "nullable": true,
+                    "description": "The level on this event (for example `Gold`). Send a name (string or `{ \"name\": \"Gold\" }`) or an existing level `{ \"id\": \"<uuid>\" }`. A name matches the event's levels case-insensitively and creates the level when none matches. An id that is not one of this event's levels returns `400` with `field: tier`. `null` clears it.\n",
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "copy_images": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Upload from URL. When `true`, `logo_url` is downloaded and copied into Sessionboard's own storage, and the copy is what's stored, so the image keeps working if the source site moves or removes it. https only, raster images (JPEG, PNG, WebP or GIF) up to 5 MB. A URL that can't be copied returns `400` naming `logo_url`, and nothing is written. When `false` or omitted, the URL is stored as sent.\n"
                   },
                   "custom_fields": {
                     "type": "object",
@@ -9959,7 +10344,7 @@
       "post": {
         "operationId": "create-sponsor",
         "summary": "Create a sponsor",
-        "description": "Create a new sponsor in an event. Requires the `write:sponsors` scope. Subject to rate limiting (100 req/15min) and daily write quota (10,000/day per token).",
+        "description": "Create a new sponsor in an event. Requires the `write:sponsors` scope. Subject to rate limiting (100 req/15min) and daily write quota (10,000/day per token).\n\nIf the event's Sponsors module is off, the write still succeeds and the\nresponse carries `warnings: [{ \"code\": \"MODULE_OFF\", \"message\": … }]`:\nadmin and the event app hide sponsors until the module is turned on in\nEvent Settings → Event Details.\n",
         "tags": [
           "Sponsor Writes"
         ],
@@ -9989,6 +10374,48 @@
                     "type": "string",
                     "format": "uuid",
                     "description": "Existing account ID to link, instead of creating a new account. Required if `name` is not provided. This is also how a group takes its second role: pass the `account_id` of a record that is already a sponsor or an exhibitor and it holds both roles on this event, under the same id. Repeating a link it already holds is a no-op.\n"
+                  },
+                  "logo_url": {
+                    "type": "string",
+                    "format": "uri",
+                    "nullable": true,
+                    "description": "Logo image URL (http or https), stored as the record's logo file. `null` clears it. Any other value returns `400` naming the field and nothing is written.\n"
+                  },
+                  "website": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Website URL. `null` or `\"\"` clears it."
+                  },
+                  "description": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "About text. `null` or `\"\"` clears it."
+                  },
+                  "tier": {
+                    "nullable": true,
+                    "description": "The level on this event (for example `Gold`). Send a name (string or `{ \"name\": \"Gold\" }`) or an existing level `{ \"id\": \"<uuid>\" }`. A name matches the event's levels case-insensitively and creates the level when none matches. An id that is not one of this event's levels returns `400` with `field: tier`. `null` clears it.\n",
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "copy_images": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Upload from URL. When `true`, `logo_url` is downloaded and copied into Sessionboard's own storage, and the copy is what's stored, so the image keeps working if the source site moves or removes it. https only, raster images (JPEG, PNG, WebP or GIF) up to 5 MB. A URL that can't be copied returns `400` naming `logo_url`, and nothing is written. When `false` or omitted, the URL is stored as sent.\n"
                   },
                   "custom_fields": {
                     "type": "object",
@@ -12244,6 +12671,174 @@
           },
           "404": {
             "description": "Event not found"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/sessions/{sessionId}/participants": {
+      "get": {
+        "operationId": "list-session-participants",
+        "summary": "List a session's people",
+        "description": "Everyone on the session with their role (speakers, moderators,\nchairs and the event's custom roles), in order. Requires the\n`read:sessions` scope.\n",
+        "tags": [
+          "Session Writes"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "$ref": "#/components/parameters/SessionId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The session's people",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SessionPersonAssignment"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The session is not in this event"
+          }
+        }
+      },
+      "post": {
+        "operationId": "add-session-participant",
+        "summary": "Add a person to a session",
+        "description": "Puts an event contact on the session in a role, for example as a\nspeaker. Requires the `write:sessions` scope. Create the contact first\nwith `POST /v1/event/{eventId}/contacts/create`.\n\n`role` is a role slug or a core role (`speaker`, `moderator`,\n`chairperson`) and defaults to `speaker`; `session_role_id` picks an\nexact role instead. A contact already in that role on the session\nreturns `409`.\n",
+        "tags": [
+          "Session Writes"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "$ref": "#/components/parameters/SessionId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "contact_id"
+                ],
+                "properties": {
+                  "contact_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "role": {
+                    "type": "string",
+                    "default": "speaker"
+                  },
+                  "session_role_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "is_public": {
+                    "type": "boolean",
+                    "description": "Shown on the public agenda. Defaults to the role's setting."
+                  },
+                  "is_primary": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "contact_id": "3f0c2b4e-8d1a-4c5b-9e7f-2a6b8c0d1e2f",
+                "role": "speaker"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionPersonAssignment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown role, or `contact_id` is not a contact in this event (the error names the field)"
+          },
+          "404": {
+            "description": "The session is not in this event"
+          },
+          "409": {
+            "description": "The contact already has this role on the session"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/sessions/{sessionId}/participants/by-contact/{contactId}": {
+      "delete": {
+        "operationId": "remove-session-participant",
+        "summary": "Remove a person from a session",
+        "description": "Takes the contact off the session in one role. Pass `role` (slug or\ncore role, default `speaker`) or `session_role_id`. Requires the\n`write:sessions` scope. The contact itself is not deleted.\n",
+        "tags": [
+          "Session Writes"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "$ref": "#/components/parameters/SessionId"
+          },
+          {
+            "name": "contactId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "session_role_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed"
+          },
+          "404": {
+            "description": "The session is not in this event, or the contact does not have this role on it"
           }
         }
       }
@@ -20760,7 +21355,8 @@
             "format": "uuid"
           },
           "friendly_id": {
-            "type": "string"
+            "type": "string",
+            "description": "Display ID such as `SESS-23`. A subsession shows an ID nested under its parent (`SESS-601-1`) unless the event's **Keep original ID with subsessions** setting is on; then it shows its own ID, and a subsession made from an abstract shows the abstract's ID."
           },
           "friendly_id_raw": {
             "type": "integer"
@@ -21685,12 +22281,91 @@
           }
         }
       },
+      "SessionPersonAssignment": {
+        "type": "object",
+        "description": "A person on a session in one role.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "example": "session_participant"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "contact_id": {
+            "type": "string"
+          },
+          "role": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "core_role": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "order": {
+            "type": "integer"
+          },
+          "is_public": {
+            "type": "boolean"
+          },
+          "is_primary": {
+            "type": "boolean"
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "last_name": {
+            "type": "string"
+          },
+          "photo_url": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
       "Sponsor": {
         "type": "object",
         "description": "A sponsor associated with an event.",
         "properties": {
           "id": {
             "type": "string"
+          },
+          "logo_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Logo image URL, when the write endpoints return the record."
+          },
+          "website": {
+            "type": "string",
+            "nullable": true
+          },
+          "tier": {
+            "type": "object",
+            "nullable": true,
+            "description": "The record's level on this event, when the write endpoints return the record.",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
           },
           "friendly_id": {
             "type": "string"
@@ -21907,6 +22582,29 @@
         "properties": {
           "id": {
             "type": "string"
+          },
+          "logo_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Logo image URL, when the write endpoints return the record."
+          },
+          "website": {
+            "type": "string",
+            "nullable": true
+          },
+          "tier": {
+            "type": "object",
+            "nullable": true,
+            "description": "The record's level on this event, when the write endpoints return the record.",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
           },
           "friendly_id": {
             "type": "string"
@@ -22473,6 +23171,14 @@
           "order": {
             "type": "integer",
             "nullable": true
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "topic",
+              "audience"
+            ],
+            "description": "`topic` (the default) or `audience`, which the event app shows as its own Audience filter.\nReturned by the list, get, create, and update endpoints.\n"
           },
           "created_at": {
             "type": "string"
