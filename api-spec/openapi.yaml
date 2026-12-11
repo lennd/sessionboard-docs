@@ -16780,6 +16780,7 @@ paths:
                 amount: { type: integer, minimum: 1, maximum: 10000000, description: 'Percent off (1–100), or cents off for kind amount.' }
                 currency: { type: string, enum: [USD, CAD, EUR, GBP, AUD] }
                 lessonIds: { type: array, maxItems: 200, items: { type: string, format: uuid }, description: 'Only these courses. Empty = every course.' }
+                galleryIds: { type: [array, 'null'], maxItems: 200, items: { type: string, format: uuid }, description: 'Paid on-demand libraries the coupon works on. Leave out (or null) for courses only, [] for every library, or the library ids. With galleryIds and no lessonIds the coupon works on libraries only.' }
                 startsAt: { type: [string, 'null'], format: date-time }
                 endsAt: { type: [string, 'null'], format: date-time }
                 maxUses: { type: [integer, 'null'], minimum: 1, maximum: 1000000 }
@@ -19421,6 +19422,176 @@ paths:
           description: Needs `write:marketing` and the Sites create or update permission.
         '404':
           description: The event has no event page.
+  /v1/organization/{orgId}/marketing/pages/galleries/{galleryId}/price:
+    get:
+      operationId: get-gallery-price
+      x-hidden: true
+      summary: Read a library's price
+      description: >-
+        Paid access for an on-demand library (a content gallery): `price` (the whole-library pass, with
+        `currency`, `amount_cents` and `member_amount_cents`) or null when the library is not sold as a pass,
+        `item_prices` (items sold on their own), `registrants_free`, `sso_free`, and `payments` (`ready` is true
+        when a card gateway is connected, `test_mode` when it is a test gateway). Also at
+        `GET /v1/marketing/pages/galleries/{galleryId}/price`. MCP tool `get_gallery_price`.
+      tags:
+        - Marketing
+      parameters:
+        - $ref: '#/components/parameters/MarketingOrgId'
+        - name: galleryId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          description: Library (content gallery) id.
+      responses:
+        '200':
+          description: The library's prices.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payload: { $ref: '#/components/schemas/GalleryPricing' }
+        '403':
+          description: Needs `read:marketing`.
+        '404':
+          description: No library with that id in your organization.
+    put:
+      operationId: set-gallery-price
+      x-hidden: true
+      summary: Set or clear a library or item price
+      description: >-
+        Charge for the whole library, or with `itemId` for one item in it. A price turns paid access on; buyers
+        sign in on the library's Site and pay by card through your organization's payment gateway.
+        `amountCents: 0` stops charging: a library goes back to members-only access, an item back to the
+        library's rule. Visitors see the change at once, so send `confirmed: true` only after the person said
+        OK. Only organization Admins and people who can view billing details can set prices. Coupons for
+        libraries are Learning coupons with `galleryIds`. Also at
+        `PUT /v1/marketing/pages/galleries/{galleryId}/price`. MCP tool `set_gallery_price`.
+      tags:
+        - Marketing
+      parameters:
+        - $ref: '#/components/parameters/MarketingOrgId'
+        - name: galleryId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          description: Library (content gallery) id.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amountCents, confirmed]
+              properties:
+                itemId:
+                  type: [string, 'null']
+                  format: uuid
+                  description: One item in the library. Leave out for the whole library.
+                amountCents:
+                  type: integer
+                  minimum: 0
+                  maximum: 10000000
+                  description: Price in cents. 0 stops charging.
+                memberAmountCents:
+                  type: [integer, 'null']
+                  minimum: 0
+                  maximum: 10000000
+                  description: What people your records list as members pay. 0 makes it free for them; null removes the member price.
+                currency:
+                  type: string
+                  enum: [USD, CAD, EUR, GBP, AUD]
+                registrantsFree:
+                  type: boolean
+                  description: Library only, on a library that belongs to an event. People registered for the event get in free.
+                ssoFree:
+                  type: boolean
+                  description: Library only. People who sign in through your organization's SSO count as members and get in free. On by default.
+                confirmed:
+                  type: boolean
+                  description: true only after the person said OK.
+      responses:
+        '200':
+          description: Saved. Returns the library's prices.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payload: { $ref: '#/components/schemas/GalleryPricing' }
+        '400':
+          description: >-
+            `confirmed` is not true, the caller cannot manage billing, the member price is higher than the price,
+            or the item is not in the library.
+        '403':
+          description: Needs `write:marketing`.
+        '404':
+          description: No library with that id in your organization.
+  /v1/organization/{orgId}/marketing/pages/gallery-sales:
+    get:
+      operationId: list-gallery-sales
+      x-hidden: true
+      summary: List library sales
+      description: >-
+        Who bought access to a library, or to every library without `galleryId`: one row per order, newest first
+        unless `sort` says otherwise. `totals_paid` covers every paid order (per currency), not just the page.
+        With no `limit` you get the first 200 orders; `total` and `has_more` say whether there are more. Refund an
+        order or remove access with the Learning order tools (`refund_course_order`, `remove_course_access`).
+        Also at `GET /v1/marketing/pages/gallery-sales`. MCP tool `read_gallery_sales`.
+      tags:
+        - Marketing
+      parameters:
+        - $ref: '#/components/parameters/MarketingOrgId'
+        - name: galleryId
+          in: query
+          schema: { type: string, format: uuid }
+          description: One library. Leave out for every library.
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200 }
+          description: Orders per page.
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0 }
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 200 }
+          description: Buyer name, email or coupon code.
+        - name: status
+          in: query
+          schema: { type: string, enum: [all, paid, refunded], default: all }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [date, paid, buyer], default: date }
+        - name: dir
+          in: query
+          schema: { type: string, enum: [asc, desc] }
+      responses:
+        '200':
+          description: One page of orders.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payload:
+                    type: object
+                    properties:
+                      orders:
+                        type: array
+                        items: { $ref: '#/components/schemas/GallerySale' }
+                      totals_paid:
+                        type: object
+                        additionalProperties: { type: integer }
+                        description: Paid amount in cents per currency, over every paid order.
+                      total: { type: integer, description: Orders matching the search and filter. }
+                      limit: { type: integer }
+                      offset: { type: integer }
+                      has_more: { type: boolean }
+        '400':
+          description: A query value is out of range or not one of the allowed values.
+        '403':
+          description: Needs `read:marketing`.
   /v1/organization/{orgId}/marketing/events/{eventId}/webinar/publish:
     post:
       operationId: publish-webinar-to-provider
@@ -29505,6 +29676,64 @@ components:
         days_left:
           type: [integer, 'null']
           description: Whole days left on a self-serve trial, otherwise `null`.
+    GalleryPricing:
+      type: object
+      description: Paid access for an on-demand library.
+      properties:
+        gallery_id: { type: string, format: uuid }
+        access_mode: { type: string, description: '`paid` while the library has a price.' }
+        price:
+          type: [object, 'null']
+          description: The whole-library pass, or null when the library is not sold as a pass.
+          properties:
+            currency: { type: string }
+            amount_cents: { type: integer }
+            member_amount_cents: { type: [integer, 'null'] }
+        registrants_free: { type: boolean }
+        sso_free: { type: boolean }
+        item_prices:
+          type: array
+          description: Items sold on their own.
+          items:
+            type: object
+            properties:
+              item_id: { type: string, format: uuid }
+              title: { type: [string, 'null'] }
+              kind: { type: string }
+              currency: { type: string }
+              amount_cents: { type: integer }
+              member_amount_cents: { type: [integer, 'null'] }
+        payments:
+          type: object
+          properties:
+            ready: { type: boolean, description: A card gateway is connected. }
+            test_mode: { type: boolean, description: The connected gateway is a test gateway. }
+            where: { type: string, description: Where a person connects the gateway in Sessionboard. }
+    GallerySale:
+      type: object
+      description: One order for a library or an item in it.
+      properties:
+        order_id: { type: string, format: uuid }
+        status: { type: string, enum: [paid, refunded] }
+        created_at: { type: string, format: date-time }
+        refunded_at: { type: [string, 'null'], format: date-time }
+        buyer:
+          type: object
+          properties:
+            person_id: { type: string }
+            name: { type: [string, 'null'] }
+            email: { type: [string, 'null'] }
+        target: { type: string, enum: [gallery, item] }
+        item_id: { type: [string, 'null'], format: uuid }
+        currency: { type: string }
+        amount_cents: { type: integer, description: What the buyer paid. }
+        list_amount_cents: { type: integer, description: The price before a member price or coupon. }
+        member: { type: boolean, description: The member price applied. }
+        coupon: { type: [string, 'null'] }
+        access:
+          type: string
+          enum: [active, removed]
+          description: '`active` only on the order that carries the buyer''s access.'
     EventAssetInput:
       type: object
       properties:
