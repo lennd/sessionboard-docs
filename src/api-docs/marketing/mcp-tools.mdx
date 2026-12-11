@@ -204,6 +204,30 @@ Each route is also served as `/v1/organization/{orgId}/...`.
 
 Pages push `sb_form_submit`, `sb_cta_click`, `sb_video_gate_unlocked`, `sb_video_play` and `sb_video_progress` to the `dataLayer`, with no personal data. Sign-ups, recording gates, library gates and registrations are saved with their source: `utm_*`, `gclid`, `li_fat_id`, `fbclid`, `msclkid`, the HubSpot cookie, `landing_page`, `referrer`, `entry_source` and `conversion_page`. Page addresses are stored without their query or hash. Sending sign-ups to the organization's own HubSpot form is an admin setting that no assistant can change.
 
+## Paid libraries
+
+Three tools sell access to an on-demand library through your Learning checkout: a price for the whole library or one item, a member price, free access for people who sign in through your SSO (on by default) or who registered for the library's event, and the orders. Reads need `read:marketing`, the write `write:marketing` and permission to manage billing. Buyers pay by card through your organization's payment gateway; receipts, refunds and coupons are Learning's.
+
+| Tool | Hints | Description |
+|------|-------|-------------|
+| `get_gallery_price` | read | `price` (whole-library pass: `currency`, `amount_cents`, `member_amount_cents`) or null, `item_prices`, `registrants_free`, `sso_free`, and `payments` (`ready`, `test_mode`) |
+| `set_gallery_price` | write · destructive | Charge for the library or, with `item_id`, one item. `amount_cents: 0` stops charging (a library goes back to members-only access). `member_amount_cents` `0` makes it free for members, `null` removes it. Visitors see the lock at once: the assistant says what changes and passes `confirmed: true` only after the person says OK |
+| `read_gallery_sales` | read | Who bought access to one library (`gallery_id`) or every library: buyer, library or item, `amount_cents`, `list_amount_cents`, `member`, `coupon`, `status` (`paid`, `refunded`), `access` (`active` on the order that carries the buyer's access), and `totals_paid` per currency over every paid order. Pages with `limit` (at most 50) and `offset`; `q` searches buyer name, email or coupon; `status`, `sort` (`date`, `paid`, `buyer`) and `dir` |
+
+Coupons: `manage_coupon` with `gallery_ids` (`[]` = every library; with `gallery_ids` and no `course_ids` the code works on libraries only). Refunds and removing access: `refund_course_order`, `remove_course_access`.
+
+Try: *"Charge $49 for the summit library and $29 for members"* or *"Who bought the library, and did anyone use a code?"*
+
+### REST routes
+
+Each route is also served as `/v1/organization/{orgId}/...`.
+
+| Route | Scope | Tool |
+|-------|-------|------|
+| `GET /v1/marketing/pages/galleries/{galleryId}/price` | `read:marketing` | `get_gallery_price` |
+| `PUT /v1/marketing/pages/galleries/{galleryId}/price` | `write:marketing` | `set_gallery_price` (body `itemId`, `amountCents`, `memberAmountCents`, `currency`, `registrantsFree`, `ssoFree`, `confirmed`) |
+| `GET /v1/marketing/pages/gallery-sales` | `read:marketing` | `read_gallery_sales` (query `galleryId`, `limit` 1–200, `offset`, `q`, `status`, `sort`, `dir`; no `limit` returns the first 200) |
+
 ## Publishing a webinar, sign-ups in Slack and the email header color
 
 Put a webinar on its provider (Zoom, Goldcast, Microsoft Teams and others) so registrants get their personal join link, post sign-ups to a Slack channel, and set the color of the header band on your emails. These tools need `read:marketing` / `write:marketing` (the Brand kit color needs `write:brand_kits`) and an organization-wide token.
