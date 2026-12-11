@@ -20,6 +20,8 @@ import mintlifyRedirects from './src/data/api/mintlify-redirects.json';
 import { retiredApiDocsTarget } from './src/lib/api-docs/retired-host.mjs';
 import { ACCOUNT_PREFIX, accountResponse, isAccountRequest, isSignedInRequest, isStaffRequest, recheckStaff } from './src/lib/account-session.mjs';
 import { articlesToKnowledgeBase } from './src/lib/legacy-articles.mjs';
+import { API_CATALOG_LINK, API_CATALOG_PATH, apiCatalogResponse } from './src/lib/api-catalog.mjs';
+import { mergeHeader, markdownResponse, pagePathForMarkdown, prefersMarkdown, markdownTwinPath, withMarkdownAlternate } from './src/lib/markdown-negotiation.mjs';
 
 // `/en/migrated/knowledge-base/…` is a live path prefix left over from an
 // earlier HubSpot migration; Google still has URLs under it.
@@ -432,6 +434,11 @@ export default {
     const isLegacyHost = LEGACY_HOSTS.has(url.hostname);
     const isProd = url.hostname === PROD_HOST || isLegacyHost;
 
+    // RFC 9727 API catalog (src/lib/api-catalog.mjs), before any gating like robots.txt.
+    if (url.pathname === API_CATALOG_PATH) {
+      return apiCatalogResponse(request);
+    }
+
     // robots.txt is served before any gating so crawlers can always read the policy.
     if (url.pathname === '/robots.txt') {
       return robotsResponse(isProd, `https://${PROD_HOST}`);
@@ -527,11 +534,17 @@ export default {
       return Response.redirect(`${targetOrigin}${moved || clean || '/'}${url.search}`, 301);
     }
 
+    // Markdown twins (src/lib/markdown-negotiation.mjs): /a/b.md is the twin of /a/b. The page it
+    // stands for goes through the same restricted-page checks below as the page itself.
+    const mdPage = pagePathForMarkdown(url.pathname);
+    const gatePath = mdPage ?? url.pathname;
+
     // Public by default (2026-11-14). Restricted pages: signed-in only → any account
     // holder; staff tier → staff (below).
-    const signedInOnlyPage = isSignedInOnlyPath(url.pathname, site);
+    const signedInOnlyPage = isSignedInOnlyPath(gatePath, site);
     const signedIn = await isSignedInRequest(request, env);
-    if (signedInOnlyPage && !signedIn) return signInRequired(request, url);
+    // A `.md` twin URL is not a page to sign in to: it answers the plain 404, whatever the Accept header.
+    if (signedInOnlyPage && !signedIn) return mdPage !== null ? notFoundPage(url, env) : signInRequired(request, url);
     // A docs-grant reader (an outsider with only a staff grant) never reads signed-in-only pages.
     if (signedInOnlyPage && !(await isAccountRequest(request, env))) return notFoundPage(url, env);
     // Docs-grant entitlements no longer gate anything: every page they used to cover is public
@@ -554,7 +567,7 @@ export default {
     }
 
     let staff = await isStaffRequest(request, env);
-    const staffOnlyPage = isStaffOnlyPath(url.pathname, site) && !signedInOnlyPage;
+    const staffOnlyPage = isStaffOnlyPath(gatePath, site) && !signedInOnlyPage;
     // No staff cookie is not the same as not staff: ask the API before the 404
     // (src/lib/account-session.mjs recheckStaff says why, and why it is safe).
     // Reads only — nothing else is served from a staff-only path.
@@ -564,6 +577,23 @@ export default {
       staff = Boolean(staffCookie);
     }
     if (staffOnlyPage && !staff) return notFoundPage(url, env);
+
+    const isRead = request.method === 'GET' || request.method === 'HEAD';
+    const siteOrigin = `https://${PROD_HOST}`;
+
+    // `<page>.md`: the twin, or the ordinary 404 when the page has none (restricted and noindex pages have none).
+    if (mdPage !== null) {
+      if (!isRead) return new Response('Method not allowed\n', { status: 405, headers: { Allow: 'GET, HEAD' } });
+      const twin = await env.ASSETS.fetch(new Request(`${url.origin}${markdownTwinPath(mdPage)}`, { method: 'GET' }));
+      if (!twin.ok) return notFoundPage(url, env);
+      return markdownResponse(twin, { head: request.method === 'HEAD' });
+    }
+
+    // `Accept: text/markdown` on a page URL: the twin when there is one, else the HTML page.
+    if (isRead && prefersMarkdown(request.headers.get('Accept')) && !/\.[a-z0-9]+$/i.test(url.pathname)) {
+      const twin = await env.ASSETS.fetch(new Request(`${url.origin}${markdownTwinPath(url.pathname)}`, { method: 'GET' }));
+      if (twin.ok) return markdownResponse(twin, { head: request.method === 'HEAD' });
+    }
 
     const asset = await env.ASSETS.fetch(request);
     const visible = staff ? staffCopy(asset, staffOnlyPage || signedInOnlyPage) : hideStaffOnly(asset, signedIn);
@@ -582,6 +612,23 @@ export default {
       headers.set('Cache-Control', 'private, no-store');
       headers.set('Referrer-Policy', 'no-referrer');
       return new Response(response.body, { status: response.status, headers });
+    }
+
+    // Public HTML pages advertise their Markdown twin (Link header; invisible on the page).
+    if (
+      response.status === 200 &&
+      (response.headers.get('Content-Type') ?? '').includes('text/html') &&
+      !/\.[a-z0-9]+$/i.test(url.pathname)
+    ) {
+      const twin = await env.ASSETS.fetch(new Request(`${url.origin}${markdownTwinPath(url.pathname)}`, { method: 'HEAD' }));
+      if (twin.ok) response = withMarkdownAlternate(response, siteOrigin, url.pathname);
+    }
+
+    // The API docs home points agents at the API catalog (RFC 9727 §3), beside its Markdown twin link.
+    if (url.pathname === '/api' && response.status === 200 && (response.headers.get('Content-Type') ?? '').includes('text/html')) {
+      const headers = new Headers(response.headers);
+      headers.set('Link', mergeHeader(headers.get('Link'), API_CATALOG_LINK));
+      response = new Response(response.body, { status: response.status, statusText: response.statusText, headers });
     }
 
     // Preview hosts (workers.dev) must never be indexed — canonical is help.
