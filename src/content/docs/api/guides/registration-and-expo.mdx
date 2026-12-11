@@ -19,8 +19,8 @@ Every endpoint is per event, under `/v1/event/{eventId}/…`.
 | --- | --- |
 | `read:registrations` | Read forms, ticket types, registrations, orders, payments, membership, attendees, check-ins, the registration summary, capacity pools, fee groups, donation funds, workshop rules and badge print jobs |
 | `write:registrations` | Create and update ticket types, place orders, approve / decline / cancel registrations, check people in |
-| `read:expo` | Read booths and sponsorship packages |
-| `write:expo` | Update booths |
+| `read:expo` | Read booths, floor maps, booth sales and sponsorship packages |
+| `write:expo` | Update booths, draw and change floor maps, change booth sales settings |
 
 These four scopes are in **preview**. A token carries them only when they are set on it explicitly — they are not part of a new token's default scopes. In **Organization Settings → API Tokens → Create Token**, tick `read:registrations` under **Opt-in**; ask Sessionboard support to add `write:registrations`, `read:expo` or `write:expo`. An OAuth client gets them only by naming them in its `scope` request; they are not listed in `scopes_supported`.
 
@@ -134,6 +134,17 @@ To mirror check-ins made in Sessionboard's own door app, poll [List check-ins](/
 
 [List sponsorships](/api/reference/expo/list-sponsorships) returns the active sponsorship packages with how many are sold and left (`include_archived=true` adds archived ones).
 
+### Floor maps and booth sales
+
+The floor-map routes write the same booths the floor-map designer, Booth sales and the exhibitor's booth page show. The event needs Floor Maps turned on; setting a booth's status, exhibitor or hold also needs Expo.
+
+1. [Create a floor map](/api/reference/expo/create-floor-map) by name. A name that already exists returns that map (`created: false`), so a script can run it every time.
+2. [Update a hall](/api/reference/expo/update-floor-map-hall): its name, the hall drawing (`background_url`, an https URL), its size in pixels and `px_per_ft`, the scale booth sizes in feet are drawn at.
+3. [Upsert booths](/api/reference/expo/upsert-floor-map-booths) by booth number. A new booth needs `x_ft`, `y_ft` and a size (`"10x20"`, or `width_ft` and `depth_ft`); fields you leave out keep their value. `status`, `account_id` and `hold_until` go through booth sales, so selling booth 501 is `{ "number": "501", "status": "sold", "account_id": "…" }`. Sending the same booths again changes nothing. `remove_missing: true` deletes the hall's booths that are not in the list, and is refused with `409` for booths that are held, reserved or sold.
+4. [Get a floor map](/api/reference/expo/get-floor-map) returns its halls with every booth in feet, and [publish](/api/reference/expo/publish-floor-map) it when exhibitors and attendees may see it.
+
+[Get booth sales](/api/reference/expo/get-booth-sales) returns the totals by status, contracted, paid and outstanding revenue, the booths on hold (with when each hold lapses), reserved and sold with their exhibitors, and recent applications. [Update booth sales settings](/api/reference/expo/update-booth-sales-settings) turns buying straight from the map on or off and sets hold lengths, staff badges per booth and invoice terms.
+
 ## Errors
 
 Errors use `{ error, message, details }`. The ones to handle:
@@ -156,7 +167,7 @@ Registration and Expo calls count against these buckets (the rest are in [Rate L
 |---|---|---|---|
 | **Entity reads** | 100 | 15 minutes | every Registration and Expo `GET` (`read:registrations`, `read:expo`) |
 | **Registration writes** | 100 | 15 minutes | `POST` / `PUT` ticket types, `POST` / `PATCH` registrations, `POST` check-ins (`write:registrations`) |
-| **Expo writes** | 100 | 15 minutes | `PUT` booths (`write:expo`) |
+| **Expo writes** | 100 | 15 minutes | `PUT` booths, floor-map and booth sales settings writes (`write:expo`) |
 
 ## In Claude, ChatGPT and other assistants (MCP)
 
@@ -177,6 +188,15 @@ Read-only answers about an event's registration: the funnel, conversion per form
 | `read_registration_setup` | `section` | Fee groups and their promo codes, donation funds with raised and pledged totals, workshop picking rules, the badge print queue |
 
 Try: *"How many people registered for Annual Meeting 2026 last week, and how much is still owed on invoices?"* or *"Is ada@example.org a member, and is she registered?"* or *"Which registration form converts best, and how many checkouts were abandoned this week?"*
+
+Two more tools read and write floor maps and booth sales, with the `read:expo` and `write:expo` scopes:
+
+| Tool | Actions | Description |
+|------|---------|-------------|
+| `read_floor_map` | — | The event's floor maps, or one map's halls and booths in feet: number, size, type, list price, status, hold and exhibitor. Up to 300 booths per hall per call: pass `offset` (the `next_offset` from the last call) for the rest, or `numbers` for specific booths. `sales` returns booth sales instead: totals, revenue, holds, reserved and sold booths with exhibitors, recent applications and the sales settings |
+| `manage_floor_map` | `create`, `update_hall`, `upsert_booths`, `sales_settings`, `publish`, `unpublish` | Create a map (or get it by name), set a hall's drawing and scale, add or change booths by number and sell, hold or release them (`remove_missing` deletes unlisted booths, never sold or held ones), set how exhibitors buy booths (buying from the map, hold lengths, staff badges, invoice terms), publish or unpublish |
+
+Try: *"Which 10x10 booths are still open, and who is holding booth 412?"*
 
 ## OAuth clients and webhooks
 
