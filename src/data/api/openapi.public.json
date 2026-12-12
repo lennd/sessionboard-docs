@@ -146,6 +146,10 @@
       "description": "Your team's to-dos in Sessionboard Platform: a title, an assignee, a due\ndate with an optional time, a reminder, and the records each task is\nabout (contacts, sessions, sponsors, exhibitors, groups). Reads need\n`read:tasks`, writes `write:tasks`. An organization on a self-serve\nSessionboard product gets `403 TASKS_PLATFORM_ONLY`. See the\n[Tasks guide](/guides/tasks).\n"
     },
     {
+      "name": "Contracts",
+      "description": "Signed contracts held on a person or account, with the signed PDF kept private.\nTeams that sign in another tool (SignWell, PandaDoc, Dropbox Sign) upload the\nsigned PDF and create the contract here, and Sessionboard shows it to that person\nonly, in their portal. Reads need `read:contracts`, writes `write:contracts`. Both\nscopes are opt-in: a token gets them only when an admin ticks them, and a legacy\ntoken with no scopes gets `403`. The organization needs Contracts turned on.\nSee [Delivering signed contracts](/guides/delivering-signed-contracts).\n"
+    },
+    {
       "name": "Log Export",
       "description": "Pull your organization's API request, security and audit logs into a SIEM\nsuch as Splunk, Microsoft Sentinel or Elastic. Requires a dedicated API token\nwith the `read:audit_logs` scope, which can call nothing else.\nSee the [Exporting logs to a SIEM](/guides/exporting-logs-to-a-siem) guide.\n"
     },
@@ -13732,6 +13736,352 @@
         }
       }
     },
+    "/v1/organization/{orgId}/contracts/uploads": {
+      "post": {
+        "operationId": "create-contract-upload",
+        "summary": "Start a contract PDF upload",
+        "description": "Step one of delivering an already-signed contract. Returns a short-lived\npresigned `PUT` URL into Sessionboard's private documents storage and an\n`upload_id` that binds your organization, the file and its size for one hour.\n`PUT` the PDF bytes to `data.upload.url`, then call\n[Create a contract](/api-reference/contracts/create-a-contract) with the `upload_id`.\n\nPDF only (`.pdf`, `application/pdf`), up to 25 MB. Do not send your API token\nto the storage URL.\n\nNeeds `write:contracts`. This scope is opt-in: an admin has to tick it when the\ntoken is created, and a legacy token with no scopes gets `403`. The organization\nalso needs Contracts turned on (`403 FEATURE_NOT_ENABLED` otherwise).\nSee [Delivering signed contracts](/guides/delivering-signed-contracts).\n",
+        "tags": [
+          "Contracts"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ContractsOrgId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContractUploadRequest"
+              },
+              "examples": {
+                "speakerAgreement": {
+                  "summary": "A signed speaker agreement",
+                  "value": {
+                    "filename": "northwind-speaker-agreement-signed.pdf",
+                    "size_bytes": 482113
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created. Upload URL included.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractUploadResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDATION_ERROR`: missing `filename` or `size_bytes`, not a PDF, or over 25 MB."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing `write:contracts` (including a legacy token with no scopes), the token belongs to another organization, `FEATURE_NOT_ENABLED`, or `ORG_WIDE_TOKEN_REQUIRED` (an API key restricted to particular events: contracts are organization-wide)."
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/contracts": {
+      "post": {
+        "operationId": "create-contract",
+        "summary": "Create a contract",
+        "description": "Records a signed contract on a person (or an account), from a PDF you uploaded\nwith [Start a contract PDF upload](/api-reference/contracts/start-a-contract-pdf-upload).\nSessionboard checks that the object is a real PDF, stores it privately, and creates\nthe contract with `source` `manual_upload` and status `executed`. If you send\n`event_id` (and optionally `session_id`) the contract is also tied to that event\nand session.\n\n**Safe retries.** Send an `external_reference`, for example the SignWell document\nid. If a live contract in your organization already has that reference, the call\nanswers `200` with the existing contract and changes nothing. A new contract\nanswers `201`.\n\nNeeds `write:contracts` (opt-in; legacy tokens with no scopes get `403`) and\nContracts turned on for the organization.\nSee [Delivering signed contracts](/guides/delivering-signed-contracts).\n",
+        "tags": [
+          "Contracts"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ContractsOrgId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContractCreateRequest"
+              },
+              "examples": {
+                "speakerAgreement": {
+                  "summary": "Speaker agreement for one session",
+                  "value": {
+                    "upload_id": "upl_example_7f3a9c",
+                    "subject_type": "contact",
+                    "subject_id": "5b0a4c9e-1d52-4a3c-9a47-0c1f2e7d8b11",
+                    "title": "Speaker agreement, Northwind Health Summit 2027",
+                    "signed_at": "2027-02-03",
+                    "event_id": 4001,
+                    "session_id": "fd4e0275-f018-40bc-909a-f8cdfa0df354",
+                    "external_reference": "signwell_doc_8821"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A live contract with this `external_reference` already exists. Returned unchanged, even when the `upload_id` has expired, so a retry after a lost response is safe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractResponse"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDATION_ERROR`: a missing or malformed field, an `upload_id` that is invalid or expired, an object that is not a PDF, a `subject_id`, `event_id` or `session_id` that does not belong to the organization, or `session_id` without `event_id`."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing `write:contracts` (including a legacy token with no scopes), the token belongs to another organization, `FEATURE_NOT_ENABLED`, or `ORG_WIDE_TOKEN_REQUIRED` (an API key restricted to particular events: contracts are organization-wide)."
+          },
+          "409": {
+            "description": "`CONFLICT`: this `upload_id` was already used for a contract. Each upload makes at most one contract; request a new upload for another."
+          }
+        }
+      },
+      "get": {
+        "operationId": "list-contracts",
+        "summary": "List contracts",
+        "description": "Your organization's contracts, newest change first. Filters combine. The list\ncarries no PDF links; fetch one contract to get a download link.\n\nNeeds `read:contracts` (opt-in; legacy tokens with no scopes get `403`) and\nContracts turned on for the organization.\n",
+        "tags": [
+          "Contracts"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ContractsOrgId"
+          },
+          {
+            "name": "subject_type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "contact",
+                "account"
+              ]
+            },
+            "description": "Only contracts held by this kind of record."
+          },
+          {
+            "name": "subject_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Only this person's or account's contracts."
+          },
+          {
+            "name": "event_id",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Only contracts tied to this event."
+          },
+          {
+            "name": "session_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Only contracts tied to this session."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "One status or a comma-separated list, for example `executed,voided`.",
+            "example": "executed,voided"
+          },
+          {
+            "name": "external_reference",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            },
+            "description": "Only the contract with this reference from your signing tool."
+          },
+          {
+            "name": "updated_since",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "Only contracts changed at or after this time."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            },
+            "description": "`next_cursor` from the previous page, sent back unchanged with the same filters."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "description": "Contracts per page."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of contracts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDATION_ERROR` for a bad filter, or an invalid cursor."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing `read:contracts` (including a legacy token with no scopes), the token belongs to another organization, `FEATURE_NOT_ENABLED`, or `ORG_WIDE_TOKEN_REQUIRED` (an API key restricted to particular events: contracts are organization-wide)."
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/contracts/{contractId}": {
+      "get": {
+        "operationId": "get-contract",
+        "summary": "Get a contract",
+        "description": "One contract. When a signed PDF exists the response includes `pdf_url`, a\npresigned download link that expires after 15 minutes. Fetch the contract again\nfor a fresh link rather than storing the URL.\n\nNeeds `read:contracts` (opt-in; legacy tokens with no scopes get `403`) and\nContracts turned on for the organization.\n",
+        "tags": [
+          "Contracts"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ContractsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/ContractId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractDetailResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing `read:contracts` (including a legacy token with no scopes), the token belongs to another organization, `FEATURE_NOT_ENABLED`, or `ORG_WIDE_TOKEN_REQUIRED` (an API key restricted to particular events: contracts are organization-wide)."
+          },
+          "404": {
+            "description": "Contract not found in this organization."
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/contracts/{contractId}/void": {
+      "post": {
+        "operationId": "void-contract",
+        "summary": "Void a contract",
+        "description": "Voids a contract with the same rules as voiding it in Sessionboard: an e-signature\ncontract is also voided at its provider, and a manual upload becomes `voided`.\nThe signed PDF is never deleted. Sends the `contract.voided` webhook.\n\nNeeds `write:contracts` (opt-in; legacy tokens with no scopes get `403`) and\nContracts turned on for the organization.\n",
+        "tags": [
+          "Contracts"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ContractsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/ContractId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContractVoidRequest"
+              },
+              "examples": {
+                "replaced": {
+                  "value": {
+                    "reason": "Replaced by a corrected agreement"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The voided contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDATION_ERROR`: `reason` is missing, or the contract cannot be voided in its current status."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing `write:contracts` (including a legacy token with no scopes), the token belongs to another organization, `FEATURE_NOT_ENABLED`, or `ORG_WIDE_TOKEN_REQUIRED` (an API key restricted to particular events: contracts are organization-wide)."
+          },
+          "404": {
+            "description": "Contract not found in this organization."
+          }
+        }
+      }
+    },
     "/v1/tasks": {
       "get": {
         "operationId": "list-tasks",
@@ -18357,6 +18707,26 @@
       }
     },
     "parameters": {
+      "ContractsOrgId": {
+        "name": "orgId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": "The organization ID (UUID). Must be the organization the token belongs to."
+      },
+      "ContractId": {
+        "name": "contractId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": "The contract ID."
+      },
       "SharingEventId": {
         "name": "eventId",
         "in": "path",
@@ -20767,6 +21137,331 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "ContractUploadRequest": {
+        "type": "object",
+        "required": [
+          "filename",
+          "size_bytes"
+        ],
+        "properties": {
+          "filename": {
+            "type": "string",
+            "description": "Must end in `.pdf`.",
+            "example": "northwind-speaker-agreement-signed.pdf"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "maximum": 26214400,
+            "description": "Exact size of the file in bytes. At most 25 MB.",
+            "example": 482113
+          }
+        }
+      },
+      "ContractUploadResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "upload_id",
+              "expires_at",
+              "upload"
+            ],
+            "properties": {
+              "upload_id": {
+                "type": "string",
+                "description": "Opaque token. Send it to `POST /contracts` within an hour."
+              },
+              "expires_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "upload": {
+                "type": "object",
+                "required": [
+                  "url",
+                  "method",
+                  "headers"
+                ],
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "Presigned storage URL. `PUT` the PDF bytes here."
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "PUT"
+                    ]
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Send these headers with the `PUT`, for example `Content-Type`."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "ContractCreateRequest": {
+        "type": "object",
+        "required": [
+          "upload_id",
+          "subject_type",
+          "subject_id",
+          "title",
+          "signed_at"
+        ],
+        "properties": {
+          "upload_id": {
+            "type": "string",
+            "description": "From `POST /contracts/uploads`, after the bytes were uploaded."
+          },
+          "subject_type": {
+            "type": "string",
+            "enum": [
+              "contact",
+              "account"
+            ]
+          },
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The contact or account record the contract belongs to. Must be in your organization."
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "signed_at": {
+            "type": "string",
+            "format": "date",
+            "description": "The day it was signed (`YYYY-MM-DD`)."
+          },
+          "signer_name": {
+            "type": "string",
+            "description": "Defaults to the contact's name when `subject_type` is `contact`."
+          },
+          "signer_email": {
+            "type": "string",
+            "format": "email",
+            "description": "Defaults to the contact's email when `subject_type` is `contact`."
+          },
+          "effective_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "expiry_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "event_id": {
+            "type": "integer",
+            "description": "Tie the contract to an event in your organization."
+          },
+          "session_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Tie the contract to a session of `event_id`. Requires `event_id`."
+          },
+          "external_reference": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Your id for this contract, such as the SignWell document id. Makes the call safe to retry."
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      },
+      "ContractVoidRequest": {
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "Contract": {
+        "type": "object",
+        "required": [
+          "id",
+          "subject_type",
+          "subject_id",
+          "title",
+          "status",
+          "source",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subject_type": {
+            "type": "string",
+            "enum": [
+              "contact",
+              "account"
+            ]
+          },
+          "subject_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "For example `executed`, `sent`, `delivered`, `completed`, `declined` or `voided`."
+          },
+          "source": {
+            "type": "string",
+            "description": "Where the contract came from, for example `manual_upload` for an API or admin upload."
+          },
+          "signer_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "signer_email": {
+            "type": "string",
+            "nullable": true
+          },
+          "signed_at": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "effective_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "expiry_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "external_reference": {
+            "type": "string",
+            "nullable": true
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ContractDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Contract"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "pdf_url": {
+                "type": "string",
+                "format": "uri",
+                "nullable": true,
+                "description": "Presigned download link for the signed PDF, valid for 15 minutes. Absent when no signed PDF exists."
+              }
+            }
+          }
+        ]
+      },
+      "ContractResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Contract"
+          }
+        }
+      },
+      "ContractDetailResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ContractDetail"
+          }
+        }
+      },
+      "ContractListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "next_cursor",
+          "has_more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Contract"
+            }
+          },
+          "next_cursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Send as `cursor` for the next page."
+          },
+          "has_more": {
+            "type": "boolean"
           }
         }
       },
