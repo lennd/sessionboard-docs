@@ -53,11 +53,20 @@ Sessionboard operates in two regions. Use the base URL corresponding to where yo
 
 ## Pagination
 
-All search endpoints return paginated results. The response body includes a `pagination` object alongside the `results` array.
+Paginated endpoints return the items plus a `pagination` object. The key that holds the items, and the casing of the pagination keys, depend on the endpoint type:
+
+| Endpoint type | Items key | Pagination keys | Examples |
+| --- | --- | --- | --- |
+| POST search, `GET /v1/events`, saved queries, and insights runs | `results` | `currentPage`, `pageSize`, `totalPages`, `totalResults` | `POST /v1/event/{eventId}/sessions`, `GET /v1/events` |
+| GET lists for sessions, event settings, content, registration, and Awards | `data` | `current_page`, `page_size`, `total_pages`, `total_results` | `GET /v1/event/{eventId}/sessions`, `GET /v1/event/{eventId}/tracks` |
+| GET transcription lists | `data` | `currentPage`, `pageSize`, `totalPages`, `totalResults` | `GET /v1/event/{eventId}/transcriptions` |
+| Tasks | `data` | `total_results`, `limit`, `offset`, `has_more` | `GET /v1/tasks` |
+
+POST search:
 
 ```json
 {
-  "data": [],
+  "results": [],
   "pagination": {
     "currentPage": 1,
     "pageSize": 25,
@@ -67,11 +76,23 @@ All search endpoints return paginated results. The response body includes a `pag
 }
 ```
 
-<Note>
-  Some legacy search endpoints return a `results` key instead of `data`. Check each endpoint's response schema for the exact shape.
-</Note>
+GET session list:
 
-Use the `page` and `pageSize` query parameters (or body parameters on POST search endpoints) to navigate through results. The default page size is 25 and the maximum is 100.
+```json
+{
+  "data": [],
+  "pagination": {
+    "current_page": 1,
+    "page_size": 25,
+    "total_pages": 10,
+    "total_results": 250
+  }
+}
+```
+
+Read the items from `results` when that key is present, and from `data` otherwise. Read `pagination.totalPages` when that key is present, and `pagination.total_pages` otherwise.
+
+Send `page` and `pageSize`. GET lists also accept `page_size`. The default page size is 25 and the maximum is 100.
 
 ## Rate Limiting
 
@@ -93,8 +114,8 @@ Webhook notifications are delivered in real time and are not subject to caching.
 
 <Warning>
   **Do not revalidate the spec files by `ETag`.** This documentation site serves
-  [`/api-reference/openapi.json`](/api/openapi.json)
-  and [`/api-reference/openapi.yaml`](/api/openapi.yaml)
+  [`/api/openapi.json`](/api/openapi.json)
+  and [`/api/openapi.yaml`](/api/openapi.yaml)
   with the **same** `ETag` and the same `Last-Modified`, even though the two
   responses have different media types and different bodies. A conditional
   `GET` for one that carries the other's validator returns `304 Not Modified`,

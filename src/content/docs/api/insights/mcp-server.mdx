@@ -9,7 +9,7 @@ import { Note, Warning, Steps, Step } from '@compat';
   **Early Access** — The MCP server is available to organizations with AI features enabled. Reach out to your Sessionboard account manager if you'd like it turned on.
 </Note>
 
-The Sessionboard MCP (Model Context Protocol) server lets AI assistants like Claude, ChatGPT, Microsoft Copilot, and Google Gemini query and manage your event data directly. Built on the open [Model Context Protocol](https://modelcontextprotocol.io/) standard, it exposes **39 tools** covering search, reads, natural-language queries, cited answers about an event, reports and dashboards, and write operations.
+The Sessionboard MCP (Model Context Protocol) server lets AI assistants like Claude, ChatGPT, Microsoft Copilot, and Google Gemini query and manage your event data directly. Built on the open [Model Context Protocol](https://modelcontextprotocol.io/) standard, it registers about 500 tools across Sessionboard products. The sections below describe the core Program and Insights tools. [`find_tools`](#how-agents-find-tools) and `call_tool` reach the rest.
 
 This page is the technical reference. If you just want to connect an assistant, the Help Center has friendlier step-by-step guides with screenshots — start at the [AI assistants overview](https://learn.sessionboard.com/integrations/connect-ai-assistants):
 
@@ -51,6 +51,8 @@ The server uses the streamable HTTP transport and supports OAuth 2.0 with PKCE a
   Claude, ChatGPT, Copilot, Gemini, and any other remote client connect with **OAuth**. There is no MCP switch on the organization or on an API token, and pasting an API token into the assistant will not authenticate. The hosted server (`https://mcp.sessionboard.com/mcp` and the regional hosts) accepts the OAuth bearer token from that sign-in.
 
   An API token is for scripts calling the public API with `x-access-token`. Those calls to `/v1/insights/...` need the **`read:insights`** scope (a token with an empty scope list is the legacy full-access case and can call them too). Write scopes such as `write:sessions` are separate.
+
+  Building your own client? See [OAuth 2.1 (AI Clients)](/api/oauth) for registration and token exchange. Scripts that can't complete a browser sign-in should call the public API with an API token instead.
 </Warning>
 
 ## Setup
@@ -78,6 +80,46 @@ The server uses the streamable HTTP transport and supports OAuth 2.0 with PKCE a
     Ask your AI assistant questions about your event data in natural language. The assistant uses the MCP tools to query Sessionboard and return results.
   </Step>
 </Steps>
+
+## Calling the server over HTTP
+
+The endpoint speaks MCP streamable HTTP. Send JSON-RPC 2.0 with `Content-Type: application/json` and `Accept: application/json, text/event-stream`, plus `Authorization: Bearer <OAuth access token>`. Responses may be JSON or a `text/event-stream` body.
+
+The `initialize` `protocolVersion` this server negotiates is `2025-11-25`. It also accepts `2025-06-18`, `2025-03-26`, `2024-11-05`, and `2024-10-07`. Send the same revision on later requests in the `MCP-Protocol-Version` header. A newer date-shaped revision is served as `2025-11-25`.
+
+The `initialize` response includes an `Mcp-Session-Id` header. Send that header on later requests.
+
+1. `initialize`
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"my-agent","version":"1.0"}}}
+```
+
+2. `notifications/initialized`
+
+```json
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+```
+
+3. `tools/list`
+
+```json
+{"jsonrpc":"2.0","id":2,"method":"tools/list"}
+```
+
+4. `tools/call` — list an event's sessions
+
+```json
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_sessions","arguments":{"event_id":"1234","page":1,"limit":25}}}
+```
+
+Without a token the server returns `401` and `WWW-Authenticate: Bearer resource_metadata="https://mcp.sessionboard.com/.well-known/oauth-protected-resource/mcp"`, with this body:
+
+```json
+{"error":"unauthorized","error_description":"Bearer token required. See WWW-Authenticate header for OAuth discovery."}
+```
+
+Use the EU or Middle East host from the table above in place of `mcp.sessionboard.com` when that is where the organization is hosted.
 
 ## Skills over MCP
 
@@ -145,7 +187,7 @@ All tools include [MCP annotations](https://modelcontextprotocol.io/docs/concept
 
 ### How agents find tools
 
-Sessionboard has about 500 MCP tools. Every tool can be called by name, and two tools let an assistant reach any of them without loading the whole catalogue: `find_tools` (also callable as `search_tools`) and `call_tool`.
+The server registers about 500 tools. Every tool can be called by name, and two tools let an assistant reach any of them without loading the whole catalog: `find_tools` (also callable as `search_tools`) and `call_tool`.
 
 **`find_tools`** answers in four ways:
 
@@ -178,7 +220,7 @@ Find events, search your data, ask questions in plain English, and explore your 
 
 | Tool | Description |
 | --- | --- |
-| `list_events` | List all events in the organization, however many there are |
+| `list_events` | List events in the organization. The response includes up to 50; a longer list includes `truncated: true` and `total_count` |
 | `find_event` | Search events by name |
 | `get_event_overview` | Event summary — session counts, speakers, tracks, status breakdown |
 | `search` | Full-text search across sessions and speakers with citation URLs |
@@ -196,9 +238,9 @@ Fetch sessions and contacts. All read-only and paginated.
 
 | Tool | Description |
 | --- | --- |
-| `list_sessions` | List sessions for an event (paginated, up to 100 per page) |
+| `list_sessions` | List sessions for an event. `limit` defaults to 25 and the maximum is 100 |
 | `get_session` | Get a single session by ID with full details |
-| `list_contacts` | List contacts for an event (paginated, up to 100 per page) |
+| `list_contacts` | List contacts for an event. `limit` defaults to 25 and the maximum is 100 |
 | `get_contact` | Get a single contact by ID with full details |
 
 ### Read-Only Lists (10 tools)
@@ -429,6 +471,58 @@ Tasks come back with `parent` and `subtask_counts`, so an assistant can tell a s
 - **Follow-ups** — the answer ends with a `conversation_id`. Pass it back to continue the thread.
 - **Refusals come back as tool errors** — Ask turned off for the event, AI features off, the per-user question limit (with the seconds to wait), the event's daily Ask budget used up, or a question Ask would not take.
 
+## Core read tool inputs
+
+These are the arguments the tools accept. `list_sessions` and `list_contacts` call the matching POST search (`page` and `pageSize` on the query string, empty body) and return that response, up to 100 per page.
+
+### `list_events`
+
+No arguments. The result is capped at 50 events. When the list is longer, the response includes `truncated: true`, `total_count`, `showing`, and a `hint`.
+
+### `find_event`
+
+| Input | Required | Description |
+| --- | --- | --- |
+| `search` | Yes | Case-insensitive substring of the event name |
+
+The matches are capped at 50, with the same truncation fields as `list_events`.
+
+### `list_sessions`
+
+| Input | Required | Description |
+| --- | --- | --- |
+| `event_id` | Yes | Event ID |
+| `page` | No | Page number, starting at 1 |
+| `limit` | No | Results per page. Default 25, maximum 100 |
+
+```json
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_sessions","arguments":{"event_id":"1234","page":1,"limit":25}}}
+```
+
+The tool result is the session search body: `{ "results": [], "pagination": { "currentPage": 1, "pageSize": 25, "totalPages": 1, "totalResults": 0 } }`.
+
+### `get_session`
+
+| Input | Required | Description |
+| --- | --- | --- |
+| `event_id` | Yes | Event ID |
+| `session_id` | Yes | Session UUID |
+
+### `list_contacts`
+
+| Input | Required | Description |
+| --- | --- | --- |
+| `event_id` | Yes | Event ID |
+| `page` | No | Page number, starting at 1 |
+| `limit` | No | Results per page. Default 25, maximum 100 |
+
+### `get_contact`
+
+| Input | Required | Description |
+| --- | --- | --- |
+| `event_id` | Yes | Event ID |
+| `contact_id` | Yes | Contact UUID |
+
 ## Parameter Conventions
 
 - **Event scoping** — All event-scoped tools require `event_id` (snake_case string).
@@ -438,11 +532,12 @@ Tasks come back with `parent` and `subtask_counts`, so an assistant can tell a s
 
 ## Result Size Safety
 
-All results are automatically truncated to prevent context window overflow:
+Some results are shortened so they fit in the assistant's context:
 
-- **List results** — Capped at 50 items. When truncated, the response includes `truncated: true`, `total_count`, and a `hint` with guidance on pagination.
-- **Query results** — Capped at 100 rows with truncation metadata.
-- **SbQL queries** — `execute_sbql` and `query_data` default to a 50-row limit. Use the `limit` parameter for more.
+- **`list_sessions` and `list_contacts`** — Page with `page` and `limit`. `limit` defaults to 25 and the maximum is 100. The response is the search body, up to that page size.
+- **Whole lists** — `list_events`, `find_event`, and other tools that return a list in one response are capped at 50 items. When the list is longer, the response includes `truncated: true`, `total_count`, `showing`, and a `hint`.
+- **Query results** — `query_data` requests 50 rows. A query result longer than 100 rows is cut to 100 and includes `truncated: true`.
+- **SbQL** — `execute_sbql` takes `page` and `limit`. `limit` defaults to 50.
 
 ## Resources
 

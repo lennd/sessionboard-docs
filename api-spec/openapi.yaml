@@ -412,10 +412,18 @@ paths:
       operationId: search-sessions
       summary: Search sessions
       description: |
-        Search and filter sessions within an event. Supports pagination,
-        sorting, filtering by status, date ranges, and session categorization
-        (`trackIds`, `tagIds`, `levelIds`, `formatIds`, `languageIds`), and
-        expanding related data.
+        Search and filter sessions within an event. This call only reads.
+        Use it for body filters, sorting, or an `updatedAt` sync. The response
+        is `{ "results", "pagination" }` with camelCase pagination keys
+        (`currentPage`, `pageSize`, `totalPages`, `totalResults`).
+
+        For a simple paginated list with snake_case query filters, use
+        `GET /v1/event/{eventId}/sessions`, which returns `{ "data", "pagination" }`
+        with snake_case pagination keys.
+
+        Supports pagination, sorting, filtering by status, date ranges, and
+        session categorization (`trackIds`, `tagIds`, `levelIds`, `formatIds`,
+        `languageIds`), and expanding related data.
 
         Each categorization filter needs at least one ID. An empty array is
         rejected with a 400 naming the field — to apply no filter at all, omit
@@ -517,10 +525,21 @@ paths:
       operationId: list-sessions
       summary: List sessions (CRUD proxy)
       description: |
-        Paginated list of top-level sessions via the CRUD proxy. Returns nested
-        `language`, `track`, `level`, `format`, and `room` metadata using the same
-        field sets documented on the `Session` schema (`null` when unassigned).
-        Also includes `is_abstract` and `composition_status`.
+        Paginated list of top-level sessions. Use this for a simple list.
+        Filters are snake_case query parameters. The response is
+        `{ "data", "pagination" }` with snake_case pagination keys
+        (`current_page`, `page_size`, `total_pages`, `total_results`).
+        `page_size` and `pageSize` both set the page size; when both are sent,
+        `pageSize` wins, and a value above 100 is capped at 100.
+
+        For body filters, sorting, or an `updatedAt` sync, use
+        `POST /v1/event/{eventId}/sessions`. That search only reads, and it
+        returns `{ "results", "pagination" }` with camelCase pagination keys.
+
+        Returns nested `language`, `track`, `level`, `format`, and `room`
+        metadata using the same field sets documented on the `Session` schema
+        (`null` when unassigned). Also includes `is_abstract` and
+        `composition_status`.
 
         Query params: `is_abstract` (`true`/`false`), `expand=linked_sources`,
         `expand=composition`, plus standard pagination and filters.
@@ -547,6 +566,9 @@ paths:
         - $ref: '#/components/parameters/Page'
         - name: page_size
           in: query
+          description: |
+            Page size, 1–100, default 25. `pageSize` is also accepted.
+            When both are sent, `pageSize` wins. A value above 100 is capped at 100.
           schema:
             type: integer
             minimum: 1
@@ -30780,8 +30802,12 @@ components:
         `page_size`, and used to accept only that — a request sending
         `pageSize` silently got the default 25. Both now work, `pageSize`
         wins when both are sent, and on these endpoints a value outside
-        1–100 is clamped rather than rejected. Everywhere else `pageSize`
-        is the only spelling.
+        1–100 is clamped rather than rejected.
+
+        GET lists for sessions, content, and transcriptions accept both
+        `pageSize` and `page_size` the same way (`pageSize` wins, and a value
+        above 100 is capped at 100). See the September 18 changelog. Other
+        endpoints use `pageSize`.
     Expand:
       name: expand
       in: query
@@ -33975,9 +34001,11 @@ components:
     Pagination:
       type: object
       description: >-
-        Pagination metadata returned with POST search responses. The
-        event-settings GET lists return the same numbers under snake_case keys
-        — see `ListPagination`.
+        Pagination metadata for POST search responses, `GET /v1/events`,
+        saved-query lists, and insights runs: camelCase keys. GET transcription
+        lists return items under `data` with these same keys. GET lists for
+        sessions, event settings, content, registration, and Awards use
+        `ListPagination` (snake_case).
       properties:
         currentPage:
           type: integer
@@ -33999,10 +34027,10 @@ components:
     ListPagination:
       type: object
       description: >-
-        Pagination metadata returned by the event-settings GET lists (tags,
-        tracks, levels, formats, rooms, languages, statuses). Same numbers as
-        `Pagination`, snake_case keys — these endpoints are served by a
-        different layer, and the casing is longstanding.
+        Pagination metadata for GET lists that return `data` with snake_case
+        keys: sessions, event settings (tags, tracks, levels, formats, rooms,
+        languages, statuses), content, registration, and Awards. Same numbers
+        as `Pagination`.
       properties:
         current_page:
           type: integer
