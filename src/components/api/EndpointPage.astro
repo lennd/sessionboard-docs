@@ -13,6 +13,7 @@ import TryIt from './TryIt.astro';
 import { apiProduct } from '../../lib/api-docs/data';
 import { listOperations } from '../../lib/api-docs/urls.mjs';
 import { childProperties, codeSamples, deref, flatten, mediaExamples, parameters, requestBody, responses, sampleRequest, variants } from '../../lib/api-docs/spec.mjs';
+import { shortenMetaDescription } from '../../lib/meta-description.mjs';
 
 interface Props { product?: string; slug: string }
 const { product = 'platform', slug } = Astro.props;
@@ -33,14 +34,16 @@ const securityNames = (o.op.security ?? spec.security ?? []).flatMap((s: Record<
 
 const firstSentence = (text = '') => {
   const plain = text.replace(/[`*_>#\[\]]/g, '').replace(/\(([^)]*)\)/g, '').replace(/\s+/g, ' ').trim();
-  const m = plain.match(/^(.{20,200}?[.!?])(\s|$)/);
-  return (m ? m[1] : plain.slice(0, 160)).trim();
+  const m = plain.match(/^(.{20,600}?[.!?])(\s|$)/);
+  return (m ? m[1] : plain.slice(0, 600)).trim();
 };
 const baseDescription = firstSentence(o.op.description);
 // Several operations open with the same sentence (an org-level alias, PUT vs PATCH); name the route so each page's
 // meta description is its own (HubSpot SEO audit 2026-12-04: 39 duplicate descriptions, all API reference).
 const sharedDescription = !!baseDescription && allOps.filter((x) => x !== o && firstSentence(x.op.description) === baseDescription).length > 0;
-const description = !baseDescription ? `${method} ${o.path} — ${o.tag}` : sharedDescription ? `${method} ${o.path}: ${baseDescription}` : baseDescription;
+const description = shortenMetaDescription(
+  !baseDescription ? `${method} ${o.path} — ${o.tag}` : sharedDescription ? `${method} ${o.path}: ${baseDescription}` : baseDescription,
+);
 
 const responseExamples = resps
   .filter((r) => r.contentType)

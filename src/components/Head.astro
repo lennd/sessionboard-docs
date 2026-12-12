@@ -21,6 +21,8 @@ import { SUITE_COOKIE, anySelfServeBuilt, builtSuites, deployedSuites, suiteForP
 import { isSkillsPath, skillsCss, skillsHeadScript } from '../lib/skills.mjs';
 import { ga4LinkerDomains } from '../lib/ga4.mjs';
 import { faqPageNode } from '../lib/faq-schema.mjs';
+import { shortenMetaDescription } from '../lib/meta-description.mjs';
+import { articleAuthor, datePublishedFor } from '../lib/article-meta.mjs';
 
 const SITE = `https://${site.canonicalHost}`;
 const WWW = 'https://www.sessionboard.com';
@@ -52,18 +54,9 @@ const pageTitle = (t: string) => {
   if (suiteProduct && `${t} | ${suiteProduct}`.length <= TITLE_MAX) return `${t} | ${suiteProduct}`;
   return `${t} | Sessionboard`;
 };
-// A meta description over 160 characters is cut back to its whole sentences when those still say something
-// (>= 70 characters); otherwise it is left as written. og:description, Twitter and JSON-LD keep the full text.
-const shortDescription = (d: string) => {
-  if (d.length <= 160) return d;
-  let out = '';
-  for (const sentence of d.match(/[^.!?]+[.!?]+(\s|$)/g) || []) {
-    if ((out + sentence).trim().length > 155) break;
-    out += sentence;
-  }
-  out = out.trim();
-  return out.length >= 70 ? out : d;
-};
+// Search results cut a meta description at about 155 characters. Frontmatter is already
+// shortened where that was the description itself; this covers generated skill summaries
+// and API descriptions, which stay long in the article body.
 
 // Patch canonical + og:url emitted by Starlight core.
 const patchedHead = head.map((tag) => {
@@ -72,7 +65,7 @@ const patchedHead = head.map((tag) => {
     return t ? { ...tag, content: t } : tag;
   }
   if (tag.tag === 'meta' && tag.attrs?.name === 'description' && typeof tag.attrs.content === 'string') {
-    return { ...tag, attrs: { ...tag.attrs, content: shortDescription(tag.attrs.content) } };
+    return { ...tag, attrs: { ...tag.attrs, content: shortenMetaDescription(tag.attrs.content) } };
   }
   if (tag.tag === 'link' && tag.attrs?.rel === 'canonical' && typeof tag.attrs.href === 'string') {
     return { ...tag, attrs: { ...tag.attrs, href: cleanUrl(tag.attrs.href) } };
@@ -106,6 +99,8 @@ const title = entry.data.title;
 // reader's "this guide is for organizers" note (src/scripts/account.mjs).
 const audience = ((entry.data as { audience?: string[] }).audience ?? ['organizer']) as string[];
 const description = entry.data.description ?? '';
+// First day this article was published (src/data/article-published.json). Never a guessed date.
+const publishedOn = slug ? datePublishedFor(slug) : null;
 // Generated API endpoint pages (src/pages/api/reference/[...slug].astro) and the self-serve
 // products' API pages (src/pages/[product]/api) share the API reference overview's card.
 const isApiEndpoint = /^(api\/reference\/[^/]+\/[^/]+|sessionboard-[a-z]+\/api(\/.*)?)$/.test(slug);
@@ -158,6 +153,9 @@ const jsonLd = {
       inLanguage: 'en',
       isPartOf: { '@id': `${SITE}/#website` },
       publisher: { '@id': `${WWW}/#organization` },
+      // Articles have no byline. The publisher is the author. dateModified is omitted:
+      // a meta-description edit is not a substantive change to the article.
+      ...(slug ? { author: articleAuthor(WWW), ...(publishedOn ? { datePublished: publishedOn } : {}) } : {}),
       primaryImageOfPage: { '@type': 'ImageObject', url: ogImage, width: 1200, height: 630 },
       speakable: { '@type': 'SpeakableSpecification', cssSelector: ['h1', '.sl-markdown-content > p:first-of-type'] },
     },
