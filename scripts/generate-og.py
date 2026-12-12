@@ -212,6 +212,16 @@ def og_key(slug: str) -> str:
     return 'home' if slug in ('', 'index') else slug.replace('/', '--')
 
 
+def docs_slug(mdx: Path) -> str:
+    """Starlight's id: index.mdx is the directory, and the site root is ''."""
+    slug = str(mdx.relative_to(DOCS)).removesuffix('.mdx')
+    if slug == 'index':
+        return ''
+    if slug.endswith('/index'):
+        return slug[: -len('/index')]
+    return slug
+
+
 def main() -> None:
     import json
 
@@ -222,12 +232,12 @@ def main() -> None:
     made = skipped = 0
     live = set()
     for mdx in sorted(DOCS.rglob('*.mdx')):
-        slug = str(mdx.relative_to(DOCS)).removesuffix('.mdx')
-        slug = '' if slug == 'index' else slug
+        slug = docs_slug(mdx)
         fm = frontmatter(mdx)
         title = fm.get('title') or slug
         api_tab = slug == 'api' or slug.startswith('api/')  # the API Docs tab, not in the sidebar
-        section = (crumbs.get(slug) or {}).get('section') or ('API Docs' if api_tab else 'Help Center')
+        skills_tab = slug == 'skills' or slug.startswith('skills/')
+        section = (crumbs.get(slug) or {}).get('section') or ('API Docs' if api_tab else 'Skills' if skills_tab else 'Help Center')
         path_label = f'{CANONICAL_HOST}/{slug}' if slug else CANONICAL_HOST
 
         png = OUT / f'{og_key(slug)}.png'

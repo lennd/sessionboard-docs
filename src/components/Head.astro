@@ -21,6 +21,7 @@ import { SUITE_COOKIE, anySelfServeBuilt, builtSuites, deployedSuites, suiteForP
 import { isSkillsPath, skillsCss, skillsHeadScript } from '../lib/skills.mjs';
 import { ga4LinkerDomains } from '../lib/ga4.mjs';
 import { faqPageNode } from '../lib/faq-schema.mjs';
+import { articleAuthor, datePublishedFor } from '../lib/article-meta.mjs';
 
 const SITE = `https://${site.canonicalHost}`;
 const WWW = 'https://www.sessionboard.com';
@@ -106,6 +107,8 @@ const title = entry.data.title;
 // reader's "this guide is for organizers" note (src/scripts/account.mjs).
 const audience = ((entry.data as { audience?: string[] }).audience ?? ['organizer']) as string[];
 const description = entry.data.description ?? '';
+// First day this article was published (src/data/article-published.json). Never a guessed date.
+const publishedOn = slug ? datePublishedFor(slug) : null;
 // Generated API endpoint pages (src/pages/api/reference/[...slug].astro) and the self-serve
 // products' API pages (src/pages/[product]/api) share the API reference overview's card.
 const isApiEndpoint = /^(api\/reference\/[^/]+\/[^/]+|sessionboard-[a-z]+\/api(\/.*)?)$/.test(slug);
@@ -158,6 +161,8 @@ const jsonLd = {
       inLanguage: 'en',
       isPartOf: { '@id': `${SITE}/#website` },
       publisher: { '@id': `${WWW}/#organization` },
+      // No article has a byline, so the publisher is the author. dateModified is not set.
+      ...(slug ? { author: articleAuthor(WWW), ...(publishedOn ? { datePublished: publishedOn } : {}) } : {}),
       primaryImageOfPage: { '@type': 'ImageObject', url: ogImage, width: 1200, height: 630 },
       speakable: { '@type': 'SpeakableSpecification', cssSelector: ['h1', '.sl-markdown-content > p:first-of-type'] },
     },

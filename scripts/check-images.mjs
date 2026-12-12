@@ -19,6 +19,12 @@ const failures = [];
 function ogKey(slug) {
   return slug === 'index' ? 'home' : slug.replaceAll('/', '--');
 }
+// Starlight serves foo/index.mdx at /foo, and Head.astro keys the share image on that id.
+function pageSlug(rel) {
+  const slug = rel.replace(/\.mdx?$/, '');
+  if (slug.endsWith('/index')) return slug.slice(0, -'/index'.length);
+  return slug;
+}
 function walk(dir) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
@@ -27,7 +33,7 @@ function walk(dir) {
       const rel = relative(DOCS, p);
       const matches = readFileSync(p, 'utf8').match(IMG) ?? [];
       for (const url of matches) if (!FIRST_PARTY.test(url)) failures.push(`${rel}: ${url}`);
-      const slug = rel.replace(/\.mdx?$/, '');
+      const slug = pageSlug(rel);
       if (!existsSync(join(OG, `${ogKey(slug)}.png`))) {
         failures.push(`${rel}: missing share image public/og/${ogKey(slug)}.png — run scripts/generate-og.py`);
       }
