@@ -12847,6 +12847,517 @@
         }
       }
     },
+    "/v1/event/{eventId}/assignments": {
+      "get": {
+        "operationId": "list-assignments",
+        "summary": "List assignments",
+        "description": "Every person-on-a-session row in the event, grouped by session in\ndisplay order: the data behind **Sessions > Assignments** in\nSessionboard. Filter by session, person, role, session status,\nindividual status, disclosure status or text. Rows come back with\ntheir `order` (the 1-based place in the session's display order),\nrole, and, when those features are on for the event, the person's\nstatus and disclosure status (otherwise `null`). Requires the\n`read:sessions` scope.\n\n`source=agenda` returns scheduled sessions only, in schedule order.\nDrafts and deleted sessions or contacts never appear.\n",
+        "tags": [
+          "Session Writes"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "name": "session_id",
+            "in": "query",
+            "required": false,
+            "description": "Only this session.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "contact_id",
+            "in": "query",
+            "required": false,
+            "description": "Only this person.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "role_id",
+            "in": "query",
+            "required": false,
+            "description": "Only this session role.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "session_status",
+            "in": "query",
+            "required": false,
+            "description": "Session status, for example `accepted`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "participant_status",
+            "in": "query",
+            "required": false,
+            "description": "`pending`, `accepted`, `declined` or `custom:<uuid>`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "disclosure",
+            "in": "query",
+            "required": false,
+            "description": "Disclosure status.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "not_required",
+                "not_requested",
+                "requested",
+                "current",
+                "expiring",
+                "expired"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Person or session text.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "description": "`agenda` limits rows to scheduled sessions; `sessions` (default) covers all.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sessions",
+                "agenda"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page of sessions, starting at 1.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "description": "Sessions per page. Default 25, maximum 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Assignments grouped by session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AssignmentList"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A filter value is not valid"
+          },
+          "403": {
+            "description": "Missing read:sessions scope"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/assignments/role": {
+      "post": {
+        "operationId": "change-assignment-role",
+        "summary": "Change the role of assignments",
+        "description": "Moves assignments to another session role. Pass `assignment_ids`, or\na `filter` to change every matching row (the same keys as the list\nendpoint). Give the target as `session_role_id` or a role slug in\n`role`. A row whose person already holds the target role on that\nsession is skipped and listed in `skipped`. The person's status moves\nwith the row. Requires the `write:sessions` scope.\n\n`undo` holds what is needed to put the roles back.\n",
+        "tags": [
+          "Session Writes"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "session_role_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "role": {
+                    "type": "string",
+                    "description": "Role slug; use instead of `session_role_id`."
+                  },
+                  "assignment_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "filter": {
+                    "type": "object",
+                    "description": "Applies to every row that matches, instead of listing ids.\nSame keys as the query parameters of the list endpoint.\n",
+                    "properties": {
+                      "session_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "contact_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "role_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "session_status": {
+                        "type": "string",
+                        "description": "Session status, for example `accepted`."
+                      },
+                      "participant_status": {
+                        "type": "string",
+                        "description": "`pending`, `accepted`, `declined` or `custom:<uuid>`."
+                      },
+                      "disclosure": {
+                        "type": "string",
+                        "enum": [
+                          "not_required",
+                          "not_requested",
+                          "requested",
+                          "current",
+                          "expiring",
+                          "expired"
+                        ]
+                      },
+                      "q": {
+                        "type": "string",
+                        "description": "Person or session text."
+                      },
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "sessions",
+                          "agenda"
+                        ],
+                        "description": "`agenda` limits rows to scheduled sessions."
+                      }
+                    }
+                  }
+                }
+              },
+              "example": {
+                "session_role_id": "3f0c2b4e-8d1a-4c5b-9e7f-2a6b8c0d1e2f",
+                "assignment_ids": [
+                  "0b6f3a52-6d0e-4d84-9d55-3b8f1e2a7c41"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Roles changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "updated": {
+                          "type": "integer"
+                        },
+                        "skipped": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "example": "already_in_role"
+                              }
+                            }
+                          }
+                        },
+                        "undo": {
+                          "type": "object",
+                          "description": "Opaque record of the previous roles."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Neither or both of `assignment_ids` and `filter`, or an unknown role"
+          },
+          "403": {
+            "description": "Missing write:sessions scope"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/assignments/move": {
+      "post": {
+        "operationId": "move-assignment",
+        "summary": "Move an assignment in its session's order",
+        "description": "Reorders one person within a session. Give `direction` (`up` or\n`down`), or `before_participant_id` or `after_participant_id` to place\nthe person next to another. When the event orders people by role, a\nmove stays inside the person's role, and a target in another role\nanswers `400`. Requires the `write:sessions` scope.\n",
+        "tags": [
+          "Session Writes"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "participant_id"
+                ],
+                "properties": {
+                  "participant_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "direction": {
+                    "type": "string",
+                    "enum": [
+                      "up",
+                      "down"
+                    ]
+                  },
+                  "before_participant_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "after_participant_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              },
+              "example": {
+                "participant_id": "0b6f3a52-6d0e-4d84-9d55-3b8f1e2a7c41",
+                "direction": "up"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Moved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "session_id": {
+                          "type": "string"
+                        },
+                        "ordered_participant_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "undo": {
+                          "type": "object"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The target is in another role, or the request has no valid target"
+          },
+          "403": {
+            "description": "Missing write:sessions scope"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/assignments/order-by-role": {
+      "post": {
+        "operationId": "order-assignments-by-role",
+        "summary": "Order assignments by role",
+        "description": "Sorts each session's people by the event's role order (Settings >\nRoles), keeping the existing order inside a role. Pass `session_ids`,\nor a `filter` to cover every matching session. Requires the\n`write:sessions` scope.\n",
+        "tags": [
+          "Session Writes"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "session_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "filter": {
+                    "type": "object",
+                    "description": "Applies to every row that matches, instead of listing ids.\nSame keys as the query parameters of the list endpoint.\n",
+                    "properties": {
+                      "session_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "contact_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "role_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "session_status": {
+                        "type": "string",
+                        "description": "Session status, for example `accepted`."
+                      },
+                      "participant_status": {
+                        "type": "string",
+                        "description": "`pending`, `accepted`, `declined` or `custom:<uuid>`."
+                      },
+                      "disclosure": {
+                        "type": "string",
+                        "enum": [
+                          "not_required",
+                          "not_requested",
+                          "requested",
+                          "current",
+                          "expiring",
+                          "expired"
+                        ]
+                      },
+                      "q": {
+                        "type": "string",
+                        "description": "Person or session text."
+                      },
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "sessions",
+                          "agenda"
+                        ],
+                        "description": "`agenda` limits rows to scheduled sessions."
+                      }
+                    }
+                  }
+                }
+              },
+              "example": {
+                "session_ids": [
+                  "22222222-3333-4444-8555-666666666666"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sessions reordered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "sessions_changed": {
+                          "type": "integer"
+                        },
+                        "undo": {
+                          "type": "object"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Neither or both of `session_ids` and `filter`"
+          },
+          "403": {
+            "description": "Missing write:sessions scope"
+          }
+        }
+      }
+    },
     "/v1/event/{eventId}/sessions/{sessionId}/files": {
       "get": {
         "operationId": "list-session-files",
@@ -22983,6 +23494,199 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "AssignmentList": {
+        "type": "object",
+        "description": "Assignments grouped by session.",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "session": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "display_id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "format": {
+                      "type": "string"
+                    },
+                    "starts_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "ends_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "room": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "parent_session_id": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                },
+                "rows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "order": {
+                        "type": "integer",
+                        "description": "1-based place in the session's display order."
+                      },
+                      "contact": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "first_name": {
+                            "type": "string"
+                          },
+                          "last_name": {
+                            "type": "string"
+                          },
+                          "organization": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "role": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "sort_order": {
+                            "type": "integer"
+                          }
+                        }
+                      },
+                      "participant_status": {
+                        "type": "object",
+                        "nullable": true,
+                        "description": "`null` when the event does not use individual statuses.",
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          },
+                          "custom_status_id": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "disclosure": {
+                        "type": "object",
+                        "nullable": true,
+                        "description": "`null` when the event does not use disclosures.",
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          },
+                          "required": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer"
+          },
+          "page_size": {
+            "type": "integer"
+          },
+          "total_sessions": {
+            "type": "integer"
+          },
+          "total_assignments": {
+            "type": "integer"
+          },
+          "features": {
+            "type": "object",
+            "properties": {
+              "participant_statuses": {
+                "type": "boolean"
+              },
+              "disclosures": {
+                "type": "boolean"
+              },
+              "display_order": {
+                "type": "string",
+                "enum": [
+                  "by_role",
+                  "as_submitted"
+                ]
+              },
+              "cross_role_ordering": {
+                "type": "boolean"
+              }
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "sort_order": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "participant_statuses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       },
