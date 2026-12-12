@@ -1,0 +1,213 @@
+---
+title: "Delivering signed contracts"
+description: "Put a contract you signed in SignWell, PandaDoc or Dropbox Sign in a speaker's portal, privately, and keep your CRM in step with webhooks."
+---
+
+import { Note, Warning, Steps, Step } from '@compat';
+
+Use this guide when your team signs speaker agreements in another tool, such as SignWell, PandaDoc or Dropbox Sign, and you want the signed PDF to live on the person in Sessionboard. The speaker sees it under **My Contracts** in their portal, and only they do. Your CRM hears about every change through webhooks.
+
+<Note>
+  The organization needs **Contracts** turned on. Without it every call below answers `403` with `FEATURE_NOT_ENABLED`. Ask your Sessionboard contact to turn it on.
+</Note>
+
+<Warning>
+  Do not use [session files](/api/guides/uploading-session-files) for contracts. Session files are visible to every participant on the session, and their URLs are not access-controlled. The Contracts API stores the PDF privately.
+</Warning>
+
+## Before you begin
+
+- An API token with **`write:contracts`** to deliver contracts, and **`read:contracts`** to list or read them. These two scopes are opt-in: a token gets them only when an admin ticks them when creating the token. A legacy token with no scopes gets `403`, even though legacy tokens can read most other data. See [Authentication](/api/authentication).
+- Your organization ID, `{orgId}`. The token must belong to that organization.
+- The `subject_id` of the person the contract belongs to: their contact record ID. Find it with [Search organization contacts](/api/reference/contacts/search-organization-contacts).
+- Optional: the event ID and session ID the contract is about.
+
+Send your token on every API request:
+
+```http
+X-Access-Token: {your-token}
+```
+
+Examples use the Northwind Health Summit 2027 sample event.
+
+## Deliver a signed contract
+
+<Steps>
+  <Step title="Start the upload">
+    Tell Sessionboard the file you are about to send. PDF only, up to 25 MB.
+
+    ```bash
+    curl -X POST "https://public-api.sessionboard.com/v1/organization/$ORG_ID/contracts/uploads" \
+      -H "X-Access-Token: $TOKEN" \
+      -H "Content-Type: application/json" \
+      -d '{ "filename": "northwind-speaker-agreement-signed.pdf", "size_bytes": 482113 }'
+    ```
+
+    The response holds an `upload_id` and a presigned `upload.url`:
+
+    ```json
+    {
+      "data": {
+        "upload_id": "upl_example_7f3a9c",
+        "expires_at": "2027-02-03T17:00:00Z",
+        "upload": {
+          "url": "https://...",
+          "method": "PUT",
+          "headers": { "Content-Type": "application/pdf" }
+        }
+      }
+    }
+    ```
+
+    The `upload_id` is good for one hour.
+  </Step>
+
+  <Step title="PUT the PDF bytes">
+    Send the file to `upload.url` with the headers from the response. Do not send your API token to the storage URL.
+
+    ```bash
+    curl -X PUT "$UPLOAD_URL" \
+      -H "Content-Type: application/pdf" \
+      --data-binary @northwind-speaker-agreement-signed.pdf
+    ```
+  </Step>
+
+  <Step title="Create the contract on the person">
+    Create the contract with the `upload_id`. Sessionboard checks that the file is a real PDF, stores it privately, and records the contract as `executed`.
+
+    ```bash
+    curl -X POST "https://public-api.sessionboard.com/v1/organization/$ORG_ID/contracts" \
+      -H "X-Access-Token: $TOKEN" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "upload_id": "upl_example_7f3a9c",
+        "subject_type": "contact",
+        "subject_id": "5b0a4c9e-1d52-4a3c-9a47-0c1f2e7d8b11",
+        "title": "Speaker agreement, Northwind Health Summit 2027",
+        "signed_at": "2027-02-03",
+        "event_id": 4001,
+        "session_id": "fd4e0275-f018-40bc-909a-f8cdfa0df354",
+        "external_reference": "signwell_doc_8821"
+      }'
+    ```
+
+    | Field | Notes |
+    | --- | --- |
+    | `subject_type`, `subject_id` | `contact` for a person, `account` for a company. The record must be in your organization. |
+    | `title`, `signed_at` | Required. `signed_at` is `YYYY-MM-DD`. |
+    | `signer_name`, `signer_email` | Optional. For a contact they default to the contact's own details. |
+    | `effective_date`, `expiry_date`, `notes` | Optional. |
+    | `event_id`, `session_id` | Optional. Tie the contract to an event, and to one of its sessions. `session_id` needs `event_id`. |
+    | `external_reference` | Optional, up to 255 characters. Your id for the contract, for example the SignWell document ID. |
+
+    A new contract answers `201` with the [Contract](/api/reference/contracts/create-a-contract) object.
+  </Step>
+</Steps>
+
+### Retry safely with `external_reference`
+
+Send the id from your signing tool as `external_reference`. If a live contract in your organization already has that reference, the call answers `200` with the existing contract and does nothing else. A retry after a timeout, or a signing tool that fires its "completed" callback twice, never creates a second contract. Use a stable value per signed document.
+
+To check whether a document was already delivered, list by reference:
+
+```http
+GET /v1/organization/{orgId}/contracts?external_reference=signwell_doc_8821
+```
+
+## What the speaker sees
+
+The contract appears in the speaker's portal under **My Contracts**, with a link to the signed PDF. A few things to know:
+
+- A person sees **only their own** contracts. Other speakers on the same session cannot see it.
+- The PDF is private. Download links expire, so a copied link stops working.
+
+## Read contracts back
+
+List contracts with filters, newest change first:
+
+```http
+GET /v1/organization/{orgId}/contracts?subject_id={contactId}&status=executed,voided
+```
+
+Filters are `subject_type`, `subject_id`, `event_id`, `session_id`, `status` (a comma-separated list), `external_reference` and `updated_since`. Page with `limit` and `cursor`: send `next_cursor` back as `cursor` with the same filters while `has_more` is `true`. The list carries no PDF links.
+
+Fetch one contract to get `pdf_url`, a presigned download link that expires after 15 minutes. Request it again when you need it; do not store the URL.
+
+```http
+GET /v1/organization/{orgId}/contracts/{contractId}
+```
+
+## Void a contract
+
+If you sent the wrong file or the agreement was replaced, void it with a reason:
+
+```bash
+curl -X POST "https://public-api.sessionboard.com/v1/organization/$ORG_ID/contracts/$CONTRACT_ID/void" \
+  -H "X-Access-Token: $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{ "reason": "Replaced by a corrected agreement" }'
+```
+
+The contract becomes `voided`. The PDF is never deleted.
+
+## Keep your CRM in step with webhooks
+
+Add a [webhook endpoint](/api/webhooks) at **Organization Settings › Webhooks** and subscribe it to the **Contracts** events: `contract.sent`, `contract.viewed`, `contract.completed`, `contract.declined` and `contract.voided`. A contract you deliver through the API is already signed, so it sends `contract.completed`.
+
+Each delivery is thin on purpose. It names the contract and what changed, and carries no PDF link or signer email:
+
+```json
+{
+  "data": {
+    "id": "0d6f5c1e-2f4a-4b8e-9d3a-6a1e7c9b2f44",
+    "subjectType": "contact",
+    "subjectId": "5b0a4c9e-1d52-4a3c-9a47-0c1f2e7d8b11",
+    "status": "executed",
+    "source": "manual_upload",
+    "externalReference": "signwell_doc_8821",
+    "eventIds": [4001]
+  },
+  "metadata": {
+    "action": "contract.completed",
+    "event_id": 4001,
+    "org_id": "757e8d5b-ce66-45f5-ab36-273414f8ab2f",
+    "resource_url": "https://public-api.sessionboard.com/v1/organization/757e8d5b-ce66-45f5-ab36-273414f8ab2f/contracts/0d6f5c1e-2f4a-4b8e-9d3a-6a1e7c9b2f44",
+    "version": 1,
+    "datetime": "2027-02-03T16:12:00Z"
+  }
+}
+```
+
+To update your CRM:
+
+1. Verify the signature ([how](/api/webhooks#verify-the-signature)).
+2. Ignore a `webhook-id` you have already processed.
+3. Fetch the full contract from `metadata.resource_url` with a token that has `read:contracts`.
+4. Match it to your CRM record by `externalReference`, or by `subjectId`.
+
+`metadata.event_id` is set when the contract is tied to exactly one event, and `null` otherwise. Use `data.eventIds` for the full list.
+
+## Common errors
+
+| Situation | What you'll see |
+| --- | --- |
+| Missing `write:contracts` or `read:contracts`, including a legacy token with no scopes | `403` |
+| Contracts not turned on for the organization | `403` `FEATURE_NOT_ENABLED` |
+| Token belongs to another organization | `403` |
+| File is not a PDF, or over 25 MB | `400` `VALIDATION_ERROR` |
+| `upload_id` expired or reused for another file | `400` `VALIDATION_ERROR`; start a new upload |
+| `subject_id`, `event_id` or `session_id` not in your organization | `400` `VALIDATION_ERROR` |
+| Unknown `contractId` | `404` |
+
+## Scopes quick reference
+
+| Action | Scope |
+| --- | --- |
+| List or get contracts | `read:contracts` |
+| Start an upload, create, void | `write:contracts` |
+
+## Related reference
+
+- [Contracts API reference](/api/reference/contracts/create-a-contract)
+- [Webhooks](/api/webhooks)
+- [Authentication & scopes](/api/authentication)

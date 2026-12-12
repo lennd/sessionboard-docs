@@ -19,6 +19,18 @@ The Sessionboard public API lets you read and write event data programmatically.
 
 ## December 2026
 
+### December 11 — Contracts API and contract webhooks
+
+**Added.**
+- Contracts API keys must be organization-wide: a key restricted to particular events gets `403 ORG_WIDE_TOKEN_REQUIRED`, since a person's contracts span events.
+- Each `upload_id` makes at most one contract: reusing it returns `409 CONFLICT`. A create retried with a known `external_reference` returns the stored contract even after the `upload_id` expires.
+- MCP: `request_contract_upload` and `add_signed_contract` put an already-signed PDF on a person or group.
+- Contracts API: put a contract you signed in another tool (SignWell, PandaDoc, Dropbox Sign) on a person, privately. `POST /v1/organization/{orgId}/contracts/uploads` starts a PDF upload, `POST /v1/organization/{orgId}/contracts` creates the contract (send `external_reference` to retry safely), `GET /v1/organization/{orgId}/contracts` lists and filters, `GET /v1/organization/{orgId}/contracts/{contractId}` returns one with a short-lived `pdf_url`, and `POST /v1/organization/{orgId}/contracts/{contractId}/void` voids it. The speaker sees only their own contracts in their portal. See [Delivering signed contracts](/api/guides/delivering-signed-contracts).
+- Scopes `read:contracts` and `write:contracts`. Both are opt-in: a token gets them only when an admin ticks them, and a legacy token with no scopes gets `403`. The organization also needs Contracts turned on.
+- [Webhooks](/api/webhooks): a Contracts group with `contract.sent`, `contract.viewed`, `contract.completed`, `contract.declined` and `contract.voided`. Each carries `id`, `subjectType`, `subjectId`, `status`, `source`, `externalReference` and `eventIds`; fetch the contract from `metadata.resource_url`.
+
+**Documented.** `assigned_participant_id` on a session file records who it belongs to but does not limit who can see it. Every participant on the session sees session files, and file URLs are not access-controlled. Use the Contracts API for confidential documents. See [Uploading session files](/api/guides/uploading-session-files).
+
 ### December 11 — Sessions: Application Review records no longer appear as sessions
 
 **Fixed.**
