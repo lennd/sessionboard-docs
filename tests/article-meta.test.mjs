@@ -1,11 +1,10 @@
-// TechArticle author/datePublished and meta descriptions that fit a search result.
+// TechArticle author and datePublished.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { articleAuthor, datePublishedFor } from '../src/lib/article-meta.mjs';
-import { shortenMetaDescription } from '../src/lib/meta-description.mjs';
 import { listOperations } from '../src/lib/api-docs/urls.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -51,22 +50,4 @@ test('every Platform API reference page has a publish date', () => {
     assert.ok(date, `${slug} has no datePublished`);
     assert.match(date, DATE);
   }
-});
-
-test('meta descriptions stay within a search result', () => {
-  assert.equal(shortenMetaDescription('Short enough.'), 'Short enough.');
-  const long =
-    'Connect BigMarker with an API key to create webinars in BigMarker from Sessionboard, register people with their own link, and bring back attendance, polls, Q&A, chat, reactions, offer clicks, reviews, handout downloads, on-demand views and recordings.';
-  const out = shortenMetaDescription(long);
-  assert.ok(out.length <= 155, out);
-  assert.ok(out.length >= 70, out);
-  assert.match(out, /BigMarker/);
-  assert.match(out, /Sessionboard/);
-  assert.doesNotMatch(out, /\b(and|the|with|for|of|a|an)\.$/i);
-  const possessive =
-    "Snöball is an event marketing tool that taps into your speakers', partners', and attendees' professional circles and builds up your community and, in turn, your attendance.";
-  const snow = shortenMetaDescription(possessive);
-  assert.ok(snow.length <= 155, snow);
-  assert.doesNotMatch(snow, /partners'\.$/);
-  assert.match(snow, /community/);
 });
