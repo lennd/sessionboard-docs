@@ -28,7 +28,16 @@ curl -H "x-access-token: YOUR_TOKEN" https://public-api.sessionboard.com/v1/even
 
 ### Pagination
 
-Search endpoints accept `page` and `pageSize` parameters and return a `pagination` object in the response. The default page size is 25 and the maximum is 100.
+The key that holds the items, and the casing of the pagination keys, depend on the endpoint type. The same table is on the [introduction](/api#pagination).
+
+| Endpoint type | Items key | Pagination keys | Examples |
+| --- | --- | --- | --- |
+| POST search, `GET /v1/events`, saved queries, and insights runs | `results` | `currentPage`, `pageSize`, `totalPages`, `totalResults` | `POST /v1/event/{eventId}/sessions`, `GET /v1/events` |
+| GET lists for sessions, event settings, content, and Awards | `data` | `current_page`, `page_size`, `total_pages`, `total_results` | `GET /v1/event/{eventId}/sessions`, `GET /v1/event/{eventId}/tracks` |
+| GET transcription lists | `data` | `currentPage`, `pageSize`, `totalPages`, `totalResults` | `GET /v1/event/{eventId}/transcriptions` |
+| Tasks | `data` | `total_results`, `limit`, `offset`, `has_more` | `GET /v1/tasks` |
+
+Send `page` and `pageSize`. GET lists also accept `page_size`. The default page size is 25 and the maximum is 100. Read the items from `results` when that key is present, and from `data` otherwise. Read `pagination.totalPages` when that key is present, and `pagination.total_pages` otherwise.
 
 Session responses include `is_abstract` and `composition_status` for composition-aware integrations. Subsessions inherit these fields from their parent. See [Sessions & composition](/api/reference/sessions-composition) for filters, expand options, and contact session summaries.
 
@@ -58,6 +67,12 @@ This trips up reconciliation because the session object from `POST /v1/event/{ev
 
 Roles are per session, so the same contact can be a speaker on one session and a moderator on another. A contact can therefore appear in the unfiltered speaker list and still be absent from a filtered one, when its attachment to the matching session is a non-speaker role. That is expected, not a filtering bug.
 </Note>
+
+### Listing sessions
+
+`GET /v1/event/{eventId}/sessions` is the simple paginated list. It takes snake_case query filters and returns `{ "data", "pagination" }` with snake_case pagination keys. `page_size` and `pageSize` both set the page size.
+
+`POST /v1/event/{eventId}/sessions` is a search. Use it for body filters, sorting, or an `updatedAt` sync. It only reads, and it returns `{ "results", "pagination" }` with camelCase keys.
 
 ### Create vs Search Endpoints
 
@@ -205,6 +220,34 @@ Start with the [Media & Transcriptions guide](/api/guides/uploading-media-and-tr
 | `429` | Too Many Requests. You are being rate limited. Retry after a short delay with exponential backoff. |
 | `500` | Internal Server Error. An unexpected error occurred. Contact support if the issue persists. |
 | `503` | Service Unavailable. The API is briefly unable to serve the request, for example during a database failover. Wait for the number of seconds in the `Retry-After` header, then retry. |
+
+### Error response bodies
+
+Branch on the HTTP status first. The body shape differs between endpoints.
+
+A request with no API token and no Bearer token returns `401`:
+
+```json
+{
+  "status": 401,
+  "success": false,
+  "message": "Missing API token or Bearer token",
+  "name": "UnauthorizedOperationError"
+}
+```
+
+An invalid token uses the same shape, with `"message": "Invalid API token"`.
+
+A validation failure on the session list returns `400` as `{ "error", "message" }`:
+
+```json
+{
+  "error": "VALIDATION_ERROR",
+  "message": "track_id must be a UUID (received \"nope\")"
+}
+```
+
+A rate limit returns `429` with a `Retry-After` header and `{ "status": 429, "success": false, "message": "Error while trying to reach the endpoint: Too many requests", "name": "TooManyRequestsError" }`. See [Rate Limiting](/api/rate-limiting).
 
 ### Error codes on `400`
 

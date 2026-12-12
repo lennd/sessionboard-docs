@@ -28,12 +28,51 @@ All OAuth endpoints are on `public-api.sessionboard.com` (US) or `public-api-eu.
 
 | Endpoint | Method | Description |
 |---|---|---|
+| `/oauth/register` | POST | Dynamic client registration ([RFC 7591](https://datatracker.ietf.org/doc/html/rfc7591)). Returns `client_id` |
 | `/oauth/authorize` | GET | Validate authorization request parameters |
 | `/oauth/authorize/consent` | POST | User approves — generates authorization code |
 | `/oauth/eligible-orgs` | GET | List orgs where the user has the Connect AI assistants permission |
 | `/oauth/token` | POST | Exchange code for tokens, refresh tokens |
 | `/oauth/revoke` | POST | Revoke access or refresh tokens |
 | `/oauth/.well-known/oauth-authorization-server` | GET | RFC 8414 server metadata |
+
+## Register a client
+
+Custom clients and agents create a client id with dynamic client registration. Most MCP clients do this on their own.
+
+```bash
+curl -X POST https://public-api.sessionboard.com/oauth/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "client_name": "My agent",
+    "redirect_uris": ["https://your-app.com/callback"],
+    "token_endpoint_auth_method": "none"
+  }'
+```
+
+`redirect_uris` is required. Each URI is `https://`, or `http://` on a loopback host (`localhost`, `127.0.0.1`, `::1`). `token_endpoint_auth_method` is `none` (the default), `client_secret_basic`, or `client_secret_post`. A confidential client receives `client_secret` once in this response. `grant_types` defaults to `authorization_code` and `refresh_token`. Omit `scope` to receive every scope the server advertises.
+
+The response is `201` and includes `client_id`, `client_name`, `redirect_uris`, `grant_types`, `response_types` (`code`), `token_endpoint_auth_method`, and `scope`.
+
+Scripts that cannot complete a browser sign-in should call the public API with an [API token](/api/authentication) instead of OAuth.
+
+## Discovery
+
+The MCP server's protected-resource metadata names the authorization server:
+
+```text
+https://mcp.sessionboard.com/.well-known/oauth-protected-resource/mcp
+```
+
+Use the same path on `mcp-eu.sessionboard.com` and `mcp-me.sessionboard.com` for those regions.
+
+The authorization server metadata lists every OAuth endpoint, including `registration_endpoint`:
+
+```text
+https://public-api.sessionboard.com/oauth/.well-known/oauth-authorization-server
+```
+
+The EU host is `https://public-api-eu.sessionboard.com/oauth/.well-known/oauth-authorization-server`.
 
 ## Authorization Request
 
@@ -52,7 +91,7 @@ GET /oauth/authorize?
 
 | Parameter | Required | Description |
 |---|---|---|
-| `client_id` | Yes | Your registered OAuth client ID |
+| `client_id` | Yes | The client id from [dynamic registration](#register-a-client), or from the client your MCP app registered |
 | `redirect_uri` | Yes | Must match a registered redirect URI |
 | `response_type` | Yes | Must be `code` |
 | `scope` | No | Space-separated scopes (defaults to client's registered scopes) |
@@ -175,7 +214,7 @@ OAuth tokens inherit the authorizing user's permissions:
 - **User deactivated in or removed from the organization** → token stops working immediately (`401`, "User is no longer an active member of this organization"), and refreshing it fails with `invalid_grant`. The user must reconnect after being reactivated.
 - **AI features disabled for org** → all OAuth tokens for that org are blocked
 
-API tokens (`x-access-token`) belong to the organization, not to a user, so they are not affected when the person who created them leaves.
+API tokens stop working (`401`) when the person who created them is removed from the organization or set to Inactive. See [Authentication](/api/authentication).
 
 The **Connect AI assistants** permission (in your organization's role settings) controls who can authorize OAuth connections. It is enabled by default for Admin roles.
 

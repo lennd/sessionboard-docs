@@ -369,7 +369,7 @@
       "post": {
         "operationId": "search-sessions",
         "summary": "Search sessions",
-        "description": "Search and filter sessions within an event. Supports pagination,\nsorting, filtering by status, date ranges, and session categorization\n(`trackIds`, `tagIds`, `levelIds`, `formatIds`, `languageIds`), and\nexpanding related data.\n\nEach categorization filter needs at least one ID. An empty array is\nrejected with a 400 naming the field — to apply no filter at all, omit\nthe property rather than sending `[]`.\n\n`sort` uses nested keys — each sortable field is an object with a\n`sort` direction, for example `{\"sort\": {\"startsAt\": {\"sort\": \"asc\"}}}`.\nThere is no flat `{\"order\": \"...\", \"sort\": \"...\"}` form. Sessions with\na null `starts_at` always sort last when sorting by `startsAt`,\nregardless of direction.\n\nEvery session includes `is_abstract` and `composition_status`. Pass\n`filters.isAbstract` to return only abstract submissions or only\nprogram sessions. By default, sessions linked as composition sources\nare excluded; pass `expand=linked_sources` to include them. Pass\n`expand=composition` for full target/source details.\n\nEach session in the response includes a `subsessions` array. By\ndefault each subsession is returned in a minimal shape (`Subsession`).\nPass `expand=subsession_details` in the request body to receive full\nparent-shape parity (`SubsessionDetailed`) on every subsession —\nincluding `status`, `custom_status`, `custom_fields`, `chairpersons`,\n`moderators`, `sponsors`, `exhibitors`, `tags`, `language`, `track`,\n`level`, `room`, etc.\n\nEach subsession inherits the parent session's `is_abstract`,\n`composition_status`, and optional `composition` graph (when\n`expand=composition` is set).\n\nNested `language`, `track`, `level`, `format`, and `room` objects on\neach session include the field sets documented on the `Session` schema.\nUnassigned metadata is returned as `{}`.\n\nPaginated search responses return matching sessions under `results`\n(not `data`), alongside a `pagination` object.\n",
+        "description": "Search and filter sessions within an event. This call only reads.\nUse it for body filters, sorting, or an `updatedAt` sync. The response\nis `{ \"results\", \"pagination\" }` with camelCase pagination keys\n(`currentPage`, `pageSize`, `totalPages`, `totalResults`).\n\nFor a simple paginated list with snake_case query filters, use\n`GET /v1/event/{eventId}/sessions`, which returns `{ \"data\", \"pagination\" }`\nwith snake_case pagination keys.\n\nSupports pagination, sorting, filtering by status, date ranges, and\nsession categorization (`trackIds`, `tagIds`, `levelIds`, `formatIds`,\n`languageIds`), and expanding related data.\n\nEach categorization filter needs at least one ID. An empty array is\nrejected with a 400 naming the field — to apply no filter at all, omit\nthe property rather than sending `[]`.\n\n`sort` uses nested keys — each sortable field is an object with a\n`sort` direction, for example `{\"sort\": {\"startsAt\": {\"sort\": \"asc\"}}}`.\nThere is no flat `{\"order\": \"...\", \"sort\": \"...\"}` form. Sessions with\na null `starts_at` always sort last when sorting by `startsAt`,\nregardless of direction.\n\nEvery session includes `is_abstract` and `composition_status`. Pass\n`filters.isAbstract` to return only abstract submissions or only\nprogram sessions. By default, sessions linked as composition sources\nare excluded; pass `expand=linked_sources` to include them. Pass\n`expand=composition` for full target/source details.\n\nEach session in the response includes a `subsessions` array. By\ndefault each subsession is returned in a minimal shape (`Subsession`).\nPass `expand=subsession_details` in the request body to receive full\nparent-shape parity (`SubsessionDetailed`) on every subsession —\nincluding `status`, `custom_status`, `custom_fields`, `chairpersons`,\n`moderators`, `sponsors`, `exhibitors`, `tags`, `language`, `track`,\n`level`, `room`, etc.\n\nEach subsession inherits the parent session's `is_abstract`,\n`composition_status`, and optional `composition` graph (when\n`expand=composition` is set).\n\nNested `language`, `track`, `level`, `format`, and `room` objects on\neach session include the field sets documented on the `Session` schema.\nUnassigned metadata is returned as `{}`.\n\nPaginated search responses return matching sessions under `results`\n(not `data`), alongside a `pagination` object.\n",
         "tags": [
           "Sessions"
         ],
@@ -468,7 +468,7 @@
       "get": {
         "operationId": "list-sessions",
         "summary": "List sessions (CRUD proxy)",
-        "description": "Paginated list of top-level sessions via the CRUD proxy. Returns nested\n`language`, `track`, `level`, `format`, and `room` metadata using the same\nfield sets documented on the `Session` schema (`null` when unassigned).\nAlso includes `is_abstract` and `composition_status`.\n\nQuery params: `is_abstract` (`true`/`false`), `expand=linked_sources`,\n`expand=composition`, plus standard pagination and filters.\n\nSession categorization filters use snake_case query params on this\nendpoint: `track_id`/`track_ids`, `tag_id`/`tag_ids`,\n`level_id`/`level_ids`, `format_id`/`format_ids`,\n`language_id`/`language_ids`. Plural params take comma-separated UUIDs\n(OR within a filter; separate filters combine with AND).\n\nEvery value passed to these filters must be a UUID. A non-UUID value\nreturns `400` with error code `VALIDATION_ERROR` and a message naming\nthe offending parameter, for example\n`track_id must be a UUID (received \"nope\")`.\n",
+        "description": "Paginated list of top-level sessions. Use this for a simple list.\nFilters are snake_case query parameters. The response is\n`{ \"data\", \"pagination\" }` with snake_case pagination keys\n(`current_page`, `page_size`, `total_pages`, `total_results`).\n`page_size` and `pageSize` both set the page size; when both are sent,\n`pageSize` wins, and a value above 100 is capped at 100.\n\nFor body filters, sorting, or an `updatedAt` sync, use\n`POST /v1/event/{eventId}/sessions`. That search only reads, and it\nreturns `{ \"results\", \"pagination\" }` with camelCase pagination keys.\n\nReturns nested `language`, `track`, `level`, `format`, and `room`\nmetadata using the same field sets documented on the `Session` schema\n(`null` when unassigned). Also includes `is_abstract` and\n`composition_status`.\n\nQuery params: `is_abstract` (`true`/`false`), `expand=linked_sources`,\n`expand=composition`, plus standard pagination and filters.\n\nSession categorization filters use snake_case query params on this\nendpoint: `track_id`/`track_ids`, `tag_id`/`tag_ids`,\n`level_id`/`level_ids`, `format_id`/`format_ids`,\n`language_id`/`language_ids`. Plural params take comma-separated UUIDs\n(OR within a filter; separate filters combine with AND).\n\nEvery value passed to these filters must be a UUID. A non-UUID value\nreturns `400` with error code `VALIDATION_ERROR` and a message naming\nthe offending parameter, for example\n`track_id must be a UUID (received \"nope\")`.\n",
         "tags": [
           "Sessions"
         ],
@@ -488,6 +488,7 @@
           {
             "name": "page_size",
             "in": "query",
+            "description": "Page size, 1–100, default 25. `pageSize` is also accepted.\nWhen both are sent, `pageSize` wins. A value above 100 is capped at 100.\n",
             "schema": {
               "type": "integer",
               "minimum": 1,
@@ -22616,7 +22617,7 @@
           "maximum": 100,
           "default": 25
         },
-        "description": "Number of results per page.\n\nThe event-settings list endpoints (tags, tracks, levels, formats,\nrooms, languages, statuses) also accept the older spelling\n`page_size`, and used to accept only that — a request sending\n`pageSize` silently got the default 25. Both now work, `pageSize`\nwins when both are sent, and on these endpoints a value outside\n1–100 is clamped rather than rejected. Everywhere else `pageSize`\nis the only spelling.\n"
+        "description": "Number of results per page.\n\nThe event-settings list endpoints (tags, tracks, levels, formats,\nrooms, languages, statuses) also accept the older spelling\n`page_size`, and used to accept only that — a request sending\n`pageSize` silently got the default 25. Both now work, `pageSize`\nwins when both are sent, and on these endpoints a value outside\n1–100 is clamped rather than rejected.\n\nGET lists for sessions, content, and transcriptions accept both\n`pageSize` and `page_size` the same way (`pageSize` wins, and a value\nabove 100 is capped at 100). See the September 18 changelog. Other\nendpoints use `pageSize`.\n"
       },
       "Expand": {
         "name": "expand",
@@ -25929,7 +25930,7 @@
       },
       "Pagination": {
         "type": "object",
-        "description": "Pagination metadata returned with POST search responses. The event-settings GET lists return the same numbers under snake_case keys — see `ListPagination`.",
+        "description": "Pagination metadata for POST search responses, `GET /v1/events`, saved-query lists, and insights runs: camelCase keys. GET transcription lists return items under `data` with these same keys. GET lists for sessions, event settings, content, and Awards use `ListPagination` (snake_case).",
         "properties": {
           "currentPage": {
             "type": "integer",
@@ -25959,7 +25960,7 @@
       },
       "ListPagination": {
         "type": "object",
-        "description": "Pagination metadata returned by the event-settings GET lists (tags, tracks, levels, formats, rooms, languages, statuses). Same numbers as `Pagination`, snake_case keys — these endpoints are served by a different layer, and the casing is longstanding.",
+        "description": "Pagination metadata for GET lists that return `data` with snake_case keys: sessions, event settings (tags, tracks, levels, formats, rooms, languages, statuses), content, and Awards. Same numbers as `Pagination`.",
         "properties": {
           "current_page": {
             "type": "integer",
