@@ -41,17 +41,27 @@ if (!existsSync(DIST)) {
 
 const restricted = [];
 const publicTitles = new Set();
+const publicSlugs = [];
 for (const file of walk(DOCS, (n) => /\.mdx?$/.test(n))) {
   const slug = relative(DOCS, file).replace(/\.mdx?$/, '').replace(/\/index$/, '');
   const title = titleOf(readFileSync(file, 'utf8'));
   if (isStaffOnlySlug(slug, site)) restricted.push({ slug, title });
-  else if (title) publicTitles.add(title);
+  else {
+    publicSlugs.push(slug);
+    if (title) publicTitles.add(title);
+  }
 }
+// A public page inside a restricted prefix (site.json `publicPages`, e.g. attend/delete-my-data):
+// its own path is not a hit on the restricted parent (`/attend`).
+const escapeRe = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const nestedPublic = publicSlugs.filter((p) => restricted.some(({ slug }) => p.startsWith(`${slug}/`)));
+const nestedPublicRe = nestedPublic.length ? new RegExp(`/(?:${nestedPublic.map(escapeRe).join('|')})(?![\\w-])`, 'g') : null;
 
 const exportsToCheck = walk(DIST, (n) => /\.(txt|md)$/.test(n)).filter((f) => !/^[0-9a-f]{32}\.txt$/.test(f.split('/').pop()));
 const failures = [];
 for (const file of exportsToCheck) {
-  const text = readFileSync(file, 'utf8');
+  const raw = readFileSync(file, 'utf8');
+  const text = nestedPublicRe ? raw.replace(nestedPublicRe, '') : raw;
   const lines = new Set(text.split('\n'));
   for (const { slug, title } of restricted) {
     // A markdown link target `](/slug)` from a public page is not the page itself (public pages

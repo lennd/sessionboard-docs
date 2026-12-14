@@ -53,6 +53,7 @@ function staffOnlySuitePrefixes() {
 const normalizeRule = (config = {}) => ({
   prefixes: (config.prefixes ?? []).map(trimSlashes).filter(Boolean),
   pages: (config.pages ?? []).map(trimSlashes).filter(Boolean),
+  publicPages: (config.publicPages ?? []).map(trimSlashes).filter(Boolean),
 });
 
 /**
@@ -75,6 +76,9 @@ function tierRule(site, tier) {
   return {
     prefixes: [...parts.flatMap((r) => r.prefixes), ...(tier === 'signedIn' ? [] : suites)],
     pages: new Set(parts.flatMap((r) => r.pages)),
+    // Single pages inside a restricted prefix that stay public (site.json `staffOnly.publicPages` /
+    // `signedInOnly.publicPages`), e.g. attend/delete-my-data, the Play Store data-deletion URL (Josh, 2026-12-13).
+    publicPages: new Set([normalizeRule(site?.staffOnly), normalizeRule(site?.signedInOnly)].flatMap((r) => r.publicPages)),
   };
 }
 
@@ -85,7 +89,7 @@ export function staffOnlyRule(site) {
 
 function slugMatches(slug, rule) {
   const clean = trimSlashes(slug).replace(/\.html$/, '');
-  if (!clean) return false;
+  if (!clean || rule.publicPages?.has(clean)) return false;
   return rule.pages.has(clean) || rule.prefixes.some((p) => clean === p || clean.startsWith(`${p}/`));
 }
 
