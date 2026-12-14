@@ -60,7 +60,7 @@ export function builtSuites(config, env = {}) {
   const preview = String(env.SB_PREVIEW_SUITES ?? '').trim().toLowerCase();
   const all = ['1', 'all', 'true', 'yes'].includes(preview);
   const named = new Set(preview.split(',').map((s) => s.trim()).filter(Boolean));
-  return new Set([PLATFORM, ...selfServeKeys(config).filter((k) => config.suites[k].released || all || named.has(k))]);
+  return new Set([PLATFORM, ...selfServeKeys(config).filter((k) => !config.suites[k].held && (config.suites[k].released || all || named.has(k)))]);
 }
 
 /**
@@ -70,7 +70,9 @@ export function builtSuites(config, env = {}) {
  */
 export function deployedSuites(config, env = {}) {
   const publicOnly = ['1', 'true', 'yes'].includes(String(env.SB_PUBLIC_SUITES_ONLY ?? '').trim().toLowerCase());
-  return publicOnly ? builtSuites(config, env) : new Set(Object.keys(config.suites));
+  // `held: true` (2026-12-13, self-serve offline): the suite's Help Center copy is in
+  // held/self-serve/, so it is not deployed: no switcher entry, landing, search scope or static files.
+  return publicOnly ? builtSuites(config, env) : new Set(Object.keys(config.suites).filter((k) => !config.suites[k].held));
 }
 
 /** Unreleased self-serve suites: deployed, readable only by staff. */

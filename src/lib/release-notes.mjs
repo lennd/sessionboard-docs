@@ -333,10 +333,13 @@ const SUITES_CONFIG = JSON.parse(readFileSync(join(ROOT, 'src', 'data', 'suites.
 /** The documentation suite an article path belongs to (src/lib/suites.mjs). */
 const articleSuite = (path) => suiteForPath(String(path).replace(/#.*$/, ''), SUITES_CONFIG);
 
+// SB_RELEASE_NOTES_EXTRA_DOCS: a second docs root whose pages also count. Only the tests set it
+// (to held/self-serve/, whose self-serve suites are offline since 2026-12-13); production never does.
 function articleExists(path) {
   const clean = String(path).replace(/#.*$/, '').replace(/^\//, '');
   if (!clean) return false;
-  return existsSync(join(DOCS_DIR, `${clean}.mdx`)) || existsSync(join(DOCS_DIR, clean, 'index.mdx'));
+  const dirs = [DOCS_DIR, ...(process.env.SB_RELEASE_NOTES_EXTRA_DOCS ? [process.env.SB_RELEASE_NOTES_EXTRA_DOCS] : [])];
+  return dirs.some((dir) => existsSync(join(dir, `${clean}.mdx`)) || existsSync(join(dir, clean, 'index.mdx')));
 }
 
 /**

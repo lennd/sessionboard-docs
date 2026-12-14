@@ -28,7 +28,10 @@ const root = new URL('..', import.meta.url).pathname;
 const live = JSON.parse(readFileSync(join(root, 'src/data/suites.json'), 'utf8'));
 // The mechanics below are tested on the live suites with every self-serve suite unreleased,
 // so a release (2026-11-14: every suite is public) does not change what they prove.
-const config = { ...live, suites: Object.fromEntries(Object.entries(live.suites).map(([k, v]) => [k, k === 'platform' ? v : { ...v, released: false }])) };
+// Since 2026-12-13 every self-serve suite is `held` (copy in held/self-serve/, not deployed), so the
+// machinery is tested on the suite list with `held` lifted: the day a suite comes back it behaves as below.
+const unheld = ({ held, ...v }) => v;
+const config = { ...live, suites: Object.fromEntries(Object.entries(live.suites).map(([k, v]) => [k, k === 'platform' ? v : { ...unheld(v), released: false }])) };
 const ALL = builtSuites(config, { SB_PREVIEW_SUITES: '1' });
 const NONE = builtSuites(config, {});
 
@@ -36,6 +39,13 @@ test('every self-serve suite is staff-only, Platform is public (Josh, 2026-12-08
   for (const [key, s] of Object.entries(live.suites)) {
     assert.equal(s.released ?? true, key === 'platform', `${key} released is ${key === 'platform'}`);
   }
+});
+
+test('held suites (self-serve offline, 2026-12-13) are not deployed or built, even with a preview flag', () => {
+  for (const key of Object.keys(live.suites).filter((k) => k !== PLATFORM)) assert.equal(live.suites[key].held, true, `${key} is held`);
+  assert.deepEqual([...deployedSuites(live, {})], [PLATFORM]);
+  assert.deepEqual([...builtSuites(live, { SB_PREVIEW_SUITES: '1' })], [PLATFORM]);
+  assert.equal(anySelfServeBuilt(deployedSuites(live, {})), false);
 });
 
 test('production builds only Platform until a suite is released', () => {
@@ -211,8 +221,14 @@ function walk(dir) {
     return statSync(full).isDirectory() ? walk(full) : /\.mdx?$/.test(name) ? [full] : [];
   });
 }
-const pages = walk(docsDir).map((file) => ({
-  id: relative(docsDir, file).replace(/\.mdx?$/, '').replace(/\/index$/, ''),
+// The suites' pages live in held/self-serve/ while self-serve is offline; the checks below cover them
+// as if they were in src/content/docs/, so restoring a suite finds it intact.
+const heldDir = join(root, 'held/self-serve');
+const pages = [
+  ...walk(docsDir).map((file) => ({ dir: docsDir, file })),
+  ...walk(heldDir).map((file) => ({ dir: heldDir, file })),
+].map(({ dir, file }) => ({
+  id: relative(dir, file).replace(/\.mdx?$/, '').replace(/\/index$/, ''),
   source: readFileSync(file, 'utf8'),
 }));
 
@@ -223,7 +239,7 @@ test('no page links across a suite boundary', () => {
 test('each suite sidebar lists every page of its suite and nothing else', () => {
   for (const [key, suite] of Object.entries(config.suites)) {
     if (key === PLATFORM) continue;
-    const listed = sidebarSlugs(JSON.parse(readFileSync(join(root, `src/data/suites/${suite.sidebar}.sidebar.json`), 'utf8')));
+    const listed = sidebarSlugs(JSON.parse(readFileSync(join(root, `held/self-serve/sidebars/${suite.sidebar}.sidebar.json`), 'utf8')));
     // A `draft: true` page is left out of production builds, so it has no sidebar entry yet.
     const onDisk = pages
       .filter((p) => suiteForId(p.id, config) === key && !/^draft:\s*true\s*$/m.test(p.source.split(/^---\s*$/m)[1] ?? ''))

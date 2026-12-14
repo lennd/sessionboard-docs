@@ -15,6 +15,8 @@ import { pendingFor } from '../src/lib/release-digest.mjs';
  */
 
 const ROOT = new URL('..', import.meta.url).pathname;
+// The self-serve suites are offline (held/self-serve/); these fixtures still link their guides.
+process.env.SB_RELEASE_NOTES_EXTRA_DOCS = join(ROOT, 'held/self-serve');
 const contract = { features: [], featureNames: {}, featureScopes: {}, permissions: [], featureAvailability: {} };
 const LIVE = { us: '2026-11-01', eu: '2026-11-01', me: null };
 
@@ -96,7 +98,7 @@ const run = (script, args, dir) =>
     cwd: ROOT,
     encoding: 'utf8',
     // Never a real webhook or mail key: these are dry runs.
-    env: { PATH: process.env.PATH, SB_RELEASE_NOTES_DIR: dir },
+    env: { PATH: process.env.PATH, SB_RELEASE_NOTES_DIR: dir, SB_RELEASE_NOTES_EXTRA_DOCS: process.env.SB_RELEASE_NOTES_EXTRA_DOCS },
   });
 
 test('release-slack.mjs skips self-serve-only entries', () => {

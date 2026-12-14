@@ -251,11 +251,7 @@ for (const [slug, target] of Object.entries(redirects)) {
 // so they get their own map, checked before serving assets. Add a row here any
 // time an article is retired in favour of another.
 const INTERNAL_REDIRECTS = {
-  // CRM People | Groups (2026-11-09): the three Contacts articles became People,
-  // People › Tags and Import. Keep old bookmarks and citations working.
-  '/sessionboard-crm/contacts/find-and-manage': '/sessionboard-crm/people',
-  '/sessionboard-crm/contacts/types-and-tags': '/sessionboard-crm/people/tags',
-  '/sessionboard-crm/contacts/add-and-import': '/sessionboard-crm/import',
+  // The five self-serve suites (/sessionboard-<suite>/…) are offline: see HELD_SUITE_REDIRECTS below.
   // Classic (v1) review plan guides retired, 2026-11-03: the docs cover the
   // current round-based review plan only. Reviewers land on the current guide.
   '/evaluations/evaluators-how-to-evaluate-sessions': '/evaluations/how-to-evaluate-sessions',
@@ -351,6 +347,29 @@ const INTERNAL_REDIRECTS = {
   '/faq/help-us-help-you-the-sessionboard-support-checklist': '/faq/who-can-i-contact-for-additional-assistance',
   '/faq/evaluators': '/faq/will-evaluators-have-the-same-access-to-my-event-that-i-do-as-an-admin',
 };
+
+// Self-serve products are offline (2026-12-13, Josh). Their Help Center copy lives in
+// held/self-serve/ and is not built. Every old /sessionboard-<suite>/… URL answers a 302
+// (temporary: the suites come back) to the closest Platform page. The suites' API sections
+// (/sessionboard-<suite>/api…) are not part of this and keep their own staff-only gate.
+// To bring a suite back, move its folder from held/self-serve/ to src/content/docs/ and
+// delete its row here.
+const HELD_SUITE_REDIRECTS = {
+  'sessionboard-awards': '/awards/getting-started',
+  'sessionboard-crm': '/speaker-crm/overview',
+  'sessionboard-learning': '/learning/overview',
+  'sessionboard-marketing': '/marketing/what-is-sessionboard-marketing',
+  'sessionboard-sessions': '/sessions/agenda',
+};
+const HELD_SUITE_PATH = /^\/(sessionboard-(?:awards|crm|learning|marketing|sessions))(\/[^]*)?$/;
+
+/** Platform target for a path under a held self-serve suite, or null. */
+function heldSuiteTarget(pathname) {
+  const m = pathname.match(HELD_SUITE_PATH);
+  if (!m) return null;
+  if (/^\/api(?:\/|$|\.)/.test(m[2] ?? '')) return null;
+  return HELD_SUITE_REDIRECTS[m[1]] ?? null;
+}
 
 /** Replacement path for a retired canonical-host slug, or undefined. */
 function movedTo(pathname) {
@@ -512,6 +531,10 @@ export default {
     if (BLOG_PREFIX.test(url.pathname)) {
       return Response.redirect(`https://${MARKETING_HOST}${url.pathname}${url.search}`, 301);
     }
+
+    // Held self-serve suites: temporary redirect to the Platform equivalent.
+    const heldTarget = heldSuiteTarget(url.pathname);
+    if (heldTarget) return Response.redirect(`${targetOrigin}${heldTarget}`, 302);
 
     // Merged/renamed modern slugs — one hop to the page that replaced them.
     const internalTarget = movedTo(url.pathname);
