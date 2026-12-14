@@ -27,6 +27,9 @@ const lastmodFor = createLastmodLookup();
 
 const UNLISTED = new Set([
   `https://${site.canonicalHost}/help/release-notes/email`,
+  // Sign-in landing pages are noindex, follow; keep them out of the sitemap too.
+  `https://${site.canonicalHost}/welcome`,
+  `https://${site.canonicalHost}/api/welcome`,
   // The Academy until it opens (site.json `academy.open`, src/lib/academy.mjs).
   ...(academyOpen(site) ? [] : [`https://${site.canonicalHost}/${ACADEMY_SLUG}`]),
 ]);
