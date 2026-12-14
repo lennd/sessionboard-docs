@@ -105,3 +105,13 @@ test('no public page mentions a restricted subject, and the public spec has no r
   const spec = JSON.parse(readFileSync(new URL('../public/api/openapi.json', import.meta.url), 'utf8'));
   assert.equal(Object.keys(spec.paths).some((p) => /registration|ticket-types|check-ins|badge-print|booths/.test(p)), false);
 });
+
+test('attend/delete-my-data is public (Play Store data-deletion URL, Josh 2026-12-13); the rest of /attend stays staff-only', () => {
+  for (const p of ['/attend/delete-my-data', '/attend/delete-my-data/', '/attend/delete-my-data.html', '/og/attend--delete-my-data.png']) {
+    assert.equal(isStaffOnlyPath(p, site), false, p);
+    assert.equal(isStaffTierPath(p, site), false, p);
+    assert.equal(isSignedInOnlyPath(p, site), false, p);
+  }
+  assert.equal(isStaffOnlySlug('attend/delete-my-data', site), false);
+  for (const p of ['/attend', '/attend/leads', '/attend/delete-my-data-old']) assert.equal(isStaffOnlyPath(p, site), true, p);
+});
