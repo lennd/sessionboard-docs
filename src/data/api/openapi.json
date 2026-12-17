@@ -146,6 +146,10 @@
       "description": "Your team's to-dos in Sessionboard Platform: a title, an assignee, a due\ndate with an optional time, a reminder, and the records each task is\nabout (contacts, sessions, sponsors, exhibitors, groups). Reads need\n`read:tasks`, writes `write:tasks`. An organization on a self-serve\nSessionboard product gets `403 TASKS_PLATFORM_ONLY`. See the\n[Tasks guide](/guides/tasks).\n"
     },
     {
+      "name": "Portal Tasks",
+      "description": "Tasks people complete on your organization's Sites (portals), such as\n\"Upload your headshot\" or \"Sign the winner release\". An assignment gives\na task to every contact a rule matches, including award winners (the\n`award_winner` contact field), on the Sites you choose, and tracks each\nperson's status. Reads need `read:tasks`, writes `write:tasks`, with a\nkey that belongs to a user and has no event restriction. Not the same as\nyour team's Tasks. An organization without org portal\ntasks turned on gets `403`.\n"
+    },
+    {
       "name": "Contracts",
       "description": "Signed contracts held on a person or account, with the signed PDF kept private.\nTeams that sign in another tool (SignWell, PandaDoc, Dropbox Sign) upload the\nsigned PDF and create the contract here, and Sessionboard shows it to that person\nonly, in their portal. Reads need `read:contracts`, writes `write:contracts`. Both\nscopes are opt-in: a token gets them only when an admin ticks them, and a legacy\ntoken with no scopes gets `403`. The organization needs Contracts turned on.\nSee [Delivering signed contracts](/guides/delivering-signed-contracts).\n"
     },
@@ -18530,6 +18534,901 @@
         }
       }
     },
+    "/v1/portal-tasks": {
+      "get": {
+        "operationId": "list-portal-tasks",
+        "summary": "List portal tasks",
+        "description": "Your organization's portal task library: the tasks people complete on\nyour organization's Sites, such as \"Upload your headshot\" or \"Sign the\nwinner release\". Each task carries how many assignments use it. Needs\n`read:tasks`.\n",
+        "tags": [
+          "Portal Tasks"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PortalTask"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/PortalTasksForbidden"
+          }
+        }
+      },
+      "post": {
+        "operationId": "create-portal-task",
+        "summary": "Create a portal task",
+        "description": "Adds a task to the library. It reaches nobody until you assign it\n(`POST /v1/portal-tasks/assignments`). `completion_method` says how it\nis completed: `click` (the person marks it done, the default),\n`manual` (an admin marks it done) or `form` (submitting `form_id`).\nNeeds `write:tasks`.\n",
+        "tags": [
+          "Portal Tasks"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "description": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "due_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "completion_method": {
+                    "type": "string",
+                    "enum": [
+                      "click",
+                      "manual",
+                      "form"
+                    ],
+                    "default": "click"
+                  },
+                  "form_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "description": "Required when `completion_method` is `form`."
+                  },
+                  "url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri",
+                    "description": "A link the task opens."
+                  },
+                  "required": {
+                    "type": "boolean"
+                  },
+                  "finance_only": {
+                    "type": "boolean",
+                    "description": "Only finance contacts see it."
+                  }
+                }
+              },
+              "example": {
+                "name": "Sign the winner release",
+                "completion_method": "click",
+                "due_at": "2027-03-01T17:00:00Z"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PortalTask"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PortalTasksBadRequest"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/PortalTasksForbidden"
+          }
+        }
+      }
+    },
+    "/v1/portal-tasks/contact-fields": {
+      "get": {
+        "operationId": "list-portal-task-contact-fields",
+        "summary": "List contact fields for assignment rules",
+        "description": "The contact fields an assignment's `contact_rule.filters` can match,\nwith their options. The first field is always `award_winner`, whose\nvalues are `any` (any award winner), `program:<id>` (any winner of\nthat program) and `winner_type:<id>` (one winner type of one program,\nsuch as Gold). Its options carry `program_name` and `winner_type_name`\nso you can pick the right one. Needs `read:tasks`.\n",
+        "tags": [
+          "Portal Tasks"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PortalTaskContactField"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": "award_winner",
+                      "name": "Award winner",
+                      "type": "select",
+                      "exact_match": true,
+                      "options": [
+                        {
+                          "value": "any",
+                          "label": "Any award winner",
+                          "kind": "any"
+                        },
+                        {
+                          "value": "program:7f2c…",
+                          "label": "Northwind Health Awards 2027",
+                          "kind": "program",
+                          "program_name": "Northwind Health Awards 2027"
+                        },
+                        {
+                          "value": "winner_type:a91e…",
+                          "label": "Northwind Health Awards 2027 · Gold",
+                          "kind": "winner_type",
+                          "program_name": "Northwind Health Awards 2027",
+                          "winner_type_name": "Gold"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/PortalTasksForbidden"
+          }
+        }
+      }
+    },
+    "/v1/portal-tasks/sites": {
+      "get": {
+        "operationId": "list-portal-task-sites",
+        "summary": "List Sites for assignments",
+        "description": "Your organization's Sites, the portals an assignment's tasks show on\n(`site_ids`). Needs `read:tasks`.\n",
+        "tags": [
+          "Portal Tasks"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "show_tasks_page": {
+                            "type": "boolean",
+                            "description": "The Site shows its My tasks page."
+                          },
+                          "enable_assigned_tasks": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/PortalTasksForbidden"
+          }
+        }
+      }
+    },
+    "/v1/portal-tasks/assignments": {
+      "get": {
+        "operationId": "list-portal-task-assignments",
+        "summary": "List portal task assignments",
+        "description": "Who gets which task: each assignment's contact rule, recurrence and\nSites. Needs `read:tasks`.\n",
+        "tags": [
+          "Portal Tasks"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PortalTaskAssignment"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/PortalTasksForbidden"
+          }
+        }
+      },
+      "post": {
+        "operationId": "create-portal-task-assignment",
+        "summary": "Assign a portal task",
+        "description": "Gives a task to every contact `contact_rule` matches, now and as\ncontacts start matching later, on the Sites in `site_ids`. Preview it\nfirst (`POST /v1/portal-tasks/assignments/preview`) to see how many\npeople it reaches.\n\nTo assign a task to every Gold winner of a program: read\n`GET /v1/portal-tasks/contact-fields`, take the `award_winner` option\n`winner_type:<id>` for that program's Gold, and send\n`contact_rule: { filters: { award_winner: [\"winner_type:<id>\"] } }`.\n\nA Site id that is not one of your organization's Sites is a `400` and\nnothing is written. Needs `write:tasks`.\n",
+        "tags": [
+          "Portal Tasks"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "task_id",
+                      "contact_rule"
+                    ],
+                    "properties": {
+                      "task_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  },
+                  {
+                    "$ref": "#/components/schemas/PortalTaskAssignmentFields"
+                  }
+                ]
+              },
+              "example": {
+                "task_id": "3b0d6f8e-2c1a-4d7e-9f10-5a6b7c8d9e0f",
+                "contact_rule": {
+                  "filters": {
+                    "award_winner": [
+                      "winner_type:a91e7c2d-4b3f-4e8a-9c1d-2f3e4a5b6c7d"
+                    ]
+                  }
+                },
+                "site_ids": [
+                  "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b"
+                ],
+                "notify_on_assign": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PortalTaskAssignment"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PortalTasksBadRequest"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/PortalTasksForbidden"
+          },
+          "404": {
+            "description": "No such task in your organization."
+          }
+        }
+      }
+    },
+    "/v1/portal-tasks/assignments/preview": {
+      "post": {
+        "operationId": "preview-portal-task-assignment",
+        "summary": "Preview an assignment",
+        "description": "Counts who a contact rule reaches, without writing anything. Pass\n`assignment_id` to compare a changed rule with an existing assignment\n(`no_longer_matching` is then the people it would lose). A `POST` only\nto carry the rule: it needs `read:tasks`.\n",
+        "tags": [
+          "Portal Tasks"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "contact_rule"
+                ],
+                "properties": {
+                  "contact_rule": {
+                    "$ref": "#/components/schemas/PortalTaskContactRule"
+                  },
+                  "recurrence": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "yearly"
+                    ]
+                  },
+                  "assignment_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  }
+                }
+              },
+              "example": {
+                "contact_rule": {
+                  "filters": {
+                    "award_winner": [
+                      "winner_type:a91e7c2d-4b3f-4e8a-9c1d-2f3e4a5b6c7d"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "matches_today": {
+                          "type": "integer",
+                          "description": "Contacts the rule matches now."
+                        },
+                        "with_portal_sign_in": {
+                          "type": "integer",
+                          "description": "Of those, people who can sign in to a Site and see the task."
+                        },
+                        "already_done": {
+                          "type": "integer"
+                        },
+                        "newly_assigned": {
+                          "type": "integer"
+                        },
+                        "no_longer_matching": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "matches_today": 12,
+                    "with_portal_sign_in": 11,
+                    "already_done": 0,
+                    "newly_assigned": 11,
+                    "no_longer_matching": 0
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PortalTasksBadRequest"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/PortalTasksForbidden"
+          }
+        }
+      }
+    },
+    "/v1/portal-tasks/assignments/{assignmentId}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PortalTaskAssignmentId"
+        }
+      ],
+      "patch": {
+        "operationId": "update-portal-task-assignment",
+        "summary": "Update an assignment",
+        "description": "Changes the fields you send (at least one); the task stays the same.\n`site_ids` replaces the Sites. Needs `write:tasks`.\n",
+        "tags": [
+          "Portal Tasks"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortalTaskAssignmentFields"
+              },
+              "example": {
+                "on_unmatch": "flag"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PortalTaskAssignment"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PortalTasksBadRequest"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/PortalTasksForbidden"
+          },
+          "404": {
+            "description": "No such assignment in your organization."
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete-portal-task-assignment",
+        "summary": "Delete an assignment",
+        "description": "Stops assigning the task by this rule and takes it off people's My\ntasks pages. Needs `write:tasks`.\n",
+        "tags": [
+          "Portal Tasks"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "deleted": {
+                          "type": "boolean",
+                          "const": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/PortalTasksForbidden"
+          },
+          "404": {
+            "description": "No such assignment in your organization."
+          }
+        }
+      }
+    },
+    "/v1/portal-tasks/assignments/{assignmentId}/review": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PortalTaskAssignmentId"
+        }
+      ],
+      "get": {
+        "operationId": "review-portal-task-assignment",
+        "summary": "List flagged people",
+        "description": "People who started or finished the task but whose contact no longer\nmatches the rule, kept because the assignment's `on_unmatch` is\n`flag`. Needs `read:tasks`.\n",
+        "tags": [
+          "Portal Tasks"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "assignment_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "on_unmatch": {
+                          "type": "string",
+                          "enum": [
+                            "remove",
+                            "flag"
+                          ]
+                        },
+                        "period_year": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "description": "For a yearly assignment, the year these completions belong to."
+                        },
+                        "people": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "completion_id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "user_id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "email": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "status": {
+                                "type": "string"
+                              },
+                              "completed_at": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/PortalTasksForbidden"
+          },
+          "404": {
+            "description": "No such assignment in your organization."
+          }
+        }
+      }
+    },
+    "/v1/portal-tasks/assignments/{assignmentId}/people": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PortalTaskAssignmentId"
+        }
+      ],
+      "get": {
+        "operationId": "list-portal-task-people",
+        "summary": "List people and their status",
+        "description": "Everyone the assignment reaches, with their status, completion date,\nSite, award wins and contact tags. Filters combine. Needs `read:tasks`.\n",
+        "tags": [
+          "Portal Tasks"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PortalTaskPeopleSearch"
+          },
+          {
+            "$ref": "#/components/parameters/PortalTaskPeopleStatus"
+          },
+          {
+            "$ref": "#/components/parameters/PortalTaskPeopleWinner"
+          },
+          {
+            "$ref": "#/components/parameters/PortalTaskPeopleTagField"
+          },
+          {
+            "$ref": "#/components/parameters/PortalTaskPeopleTagValue"
+          },
+          {
+            "$ref": "#/components/parameters/PortalTaskPeopleSort"
+          },
+          {
+            "$ref": "#/components/parameters/PortalTaskPeopleOrder"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PortalTaskPeople"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PortalTasksBadRequest"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/PortalTasksForbidden"
+          },
+          "404": {
+            "description": "No such assignment in your organization."
+          }
+        }
+      }
+    },
+    "/v1/portal-tasks/assignments/{assignmentId}/people/export": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PortalTaskAssignmentId"
+        }
+      ],
+      "get": {
+        "operationId": "export-portal-task-people",
+        "summary": "Export people as CSV",
+        "description": "The same people as `GET …/people`, with the same filters and sort, as\na CSV file with every row (no paging). Needs `read:tasks`.\n",
+        "tags": [
+          "Portal Tasks"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PortalTaskPeopleSearch"
+          },
+          {
+            "$ref": "#/components/parameters/PortalTaskPeopleStatus"
+          },
+          {
+            "$ref": "#/components/parameters/PortalTaskPeopleWinner"
+          },
+          {
+            "$ref": "#/components/parameters/PortalTaskPeopleTagField"
+          },
+          {
+            "$ref": "#/components/parameters/PortalTaskPeopleTagValue"
+          },
+          {
+            "$ref": "#/components/parameters/PortalTaskPeopleSort"
+          },
+          {
+            "$ref": "#/components/parameters/PortalTaskPeopleOrder"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/PortalTasksForbidden"
+          },
+          "404": {
+            "description": "No such assignment in your organization."
+          }
+        }
+      }
+    },
+    "/v1/portal-tasks/assignments/{assignmentId}/people/{userId}/complete": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PortalTaskAssignmentId"
+        },
+        {
+          "$ref": "#/components/parameters/PortalTaskUserId"
+        }
+      ],
+      "post": {
+        "operationId": "complete-portal-task-for-person",
+        "summary": "Mark done for a person",
+        "description": "Marks the task done on the person's behalf (for example, when they\nemailed the form instead). The completion records the API key's user.\nNeeds `write:tasks`.\n",
+        "tags": [
+          "Portal Tasks"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalTaskPersonStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/PortalTasksForbidden"
+          },
+          "404": {
+            "description": "No such assignment, or the person is not one it reaches."
+          }
+        }
+      }
+    },
+    "/v1/portal-tasks/assignments/{assignmentId}/people/{userId}/reopen": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PortalTaskAssignmentId"
+        },
+        {
+          "$ref": "#/components/parameters/PortalTaskUserId"
+        }
+      ],
+      "post": {
+        "operationId": "reopen-portal-task-for-person",
+        "summary": "Reopen for a person",
+        "description": "Marks the task not done again for one person, so it is back on their\nMy tasks page. Needs `write:tasks`.\n",
+        "tags": [
+          "Portal Tasks"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalTaskPersonStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/PortalTasksForbidden"
+          },
+          "404": {
+            "description": "No such assignment, or the person is not one it reaches."
+          }
+        }
+      }
+    },
     "/v1/products": {
       "get": {
         "operationId": "get-products",
@@ -22412,6 +23311,91 @@
         },
         "description": "The webinar's event id."
       },
+      "PortalTaskAssignmentId": {
+        "name": "assignmentId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": "The assignment's `id`."
+      },
+      "PortalTaskUserId": {
+        "name": "userId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        },
+        "description": "The person's `user_id`, from `GET …/people`."
+      },
+      "PortalTaskPeopleSearch": {
+        "name": "search",
+        "in": "query",
+        "schema": {
+          "type": "string"
+        },
+        "description": "Name or email contains."
+      },
+      "PortalTaskPeopleStatus": {
+        "name": "status",
+        "in": "query",
+        "schema": {
+          "type": "string"
+        },
+        "description": "Comma-separated statuses to keep, from `not_started`, `in_progress`, `done`, `flagged` and `no_sign_in`.",
+        "example": "not_started,in_progress"
+      },
+      "PortalTaskPeopleWinner": {
+        "name": "winner",
+        "in": "query",
+        "schema": {
+          "type": "string"
+        },
+        "description": "Only award winners matching this `award_winner` value (`any`, `program:<id>` or `winner_type:<id>`)."
+      },
+      "PortalTaskPeopleTagField": {
+        "name": "tag_field_id",
+        "in": "query",
+        "schema": {
+          "type": "string"
+        },
+        "description": "A contact field from the response's `tag_fields`; use with `tag_value`."
+      },
+      "PortalTaskPeopleTagValue": {
+        "name": "tag_value",
+        "in": "query",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "PortalTaskPeopleSort": {
+        "name": "sort",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "name",
+            "email",
+            "status",
+            "completed_at"
+          ],
+          "default": "name"
+        }
+      },
+      "PortalTaskPeopleOrder": {
+        "name": "order",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ],
+          "default": "asc"
+        }
+      },
       "TaskId": {
         "name": "taskId",
         "in": "path",
@@ -23854,6 +24838,397 @@
                 "label": {
                   "type": "string"
                 }
+              }
+            }
+          }
+        }
+      },
+      "PortalTask": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "completion_method": {
+            "type": "string",
+            "enum": [
+              "click",
+              "manual",
+              "form"
+            ]
+          },
+          "form_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "order": {
+            "type": "integer"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "finance_only": {
+            "type": "boolean"
+          },
+          "assignments_count": {
+            "type": "integer"
+          }
+        }
+      },
+      "PortalTaskContactField": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The key to use in `contact_rule.filters`. `award_winner` for the Award winner field."
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "exact_match": {
+            "type": "boolean"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "any",
+                    "program",
+                    "winner_type"
+                  ],
+                  "description": "Award winner options only."
+                },
+                "program_name": {
+                  "type": "string"
+                },
+                "winner_type_name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "PortalTaskContactRule": {
+        "type": "object",
+        "properties": {
+          "filters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Contact field id → values to match. A contact must match every field named."
+          },
+          "segment_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "A saved segment the contact must also be in."
+          }
+        }
+      },
+      "PortalTaskAssignmentFields": {
+        "type": "object",
+        "properties": {
+          "contact_rule": {
+            "$ref": "#/components/schemas/PortalTaskContactRule"
+          },
+          "recurrence": {
+            "type": "string",
+            "enum": [
+              "none",
+              "yearly"
+            ],
+            "description": "`yearly` assigns the task again each year."
+          },
+          "on_unmatch": {
+            "type": "string",
+            "enum": [
+              "remove",
+              "flag"
+            ],
+            "description": "When someone stops matching, `remove` (the default) takes the task away; `flag` keeps one they started and lists them in `GET …/review`."
+          },
+          "writeback_field_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "A contact field to write completion back to."
+          },
+          "notify_on_assign": {
+            "type": "boolean",
+            "description": "Email people when the task is assigned to them."
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "site_ids": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Your organization's Sites the task shows on (`GET /v1/portal-tasks/sites`)."
+          }
+        }
+      },
+      "PortalTaskAssignment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "task_name": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "audience_mode": {
+            "type": "string",
+            "description": "`contact_filter` for assignments made through the API."
+          },
+          "program_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "program_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "contact_rule": {
+            "$ref": "#/components/schemas/PortalTaskContactRule"
+          },
+          "recurrence": {
+            "type": "string",
+            "enum": [
+              "none",
+              "yearly"
+            ]
+          },
+          "on_unmatch": {
+            "type": "string",
+            "enum": [
+              "remove",
+              "flag"
+            ]
+          },
+          "writeback_field_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notify_on_assign": {
+            "type": "boolean"
+          },
+          "site_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PortalTaskPeople": {
+        "type": "object",
+        "properties": {
+          "assignment_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "task_name": {
+            "type": "string"
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "People per status, for the whole assignment."
+          },
+          "total": {
+            "type": "integer",
+            "description": "People matching the filters."
+          },
+          "page": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "integer"
+                },
+                "contact_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "not_started",
+                    "in_progress",
+                    "done",
+                    "flagged",
+                    "no_sign_in"
+                  ]
+                },
+                "completed_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "completed_by_user_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "Set when an admin marked it done on the person's behalf."
+                },
+                "due_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "site_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "site_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "wins": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "description": "The person's award wins."
+                },
+                "tags": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "description": "Contact field values, keyed by field id."
+                }
+              }
+            }
+          },
+          "tag_fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "description": "Contact fields you can filter people by (`tag_field_id`)."
+          }
+        }
+      },
+      "PortalTaskPersonStatus": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string"
+              },
+              "completed_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
               }
             }
           }
@@ -32808,6 +34183,26 @@
       },
       "SharingNotAWebinar": {
         "description": "The event is not a webinar."
+      },
+      "PortalTasksForbidden": {
+        "description": "- `SCOPE_REQUIRED`: the key lacks `read:tasks` (reads) or `write:tasks` (writes).\n- `ORG_WIDE_TOKEN_REQUIRED`: the key is restricted to particular events; portal tasks need a key without an event restriction.\n- `FORBIDDEN`: the key's user is not an admin of the organization, or org portal tasks are not turned on for it.\n",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/TaskApiError"
+            }
+          }
+        }
+      },
+      "PortalTasksBadRequest": {
+        "description": "The body or a query parameter is invalid (`VALIDATION_ERROR`), the key\nbelongs to no user (`USER_REQUIRED`), or a `site_ids` entry is not one\nof your organization's Sites. Nothing is written.\n",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/TaskApiError"
+            }
+          }
+        }
       },
       "TasksForbidden": {
         "description": "- `TASKS_PLATFORM_ONLY`: the organization uses a self-serve Sessionboard product; Team tasks are part of Sessionboard Platform.\n- `SCOPE_REQUIRED`: the key lacks `read:tasks` (reads) or `write:tasks` (writes). Legacy keys with no scopes can read but not write.\n- `ORG_WIDE_TOKEN_REQUIRED`: the key is restricted to particular events; Tasks need a key without an event restriction.\n- `FORBIDDEN`: the key's user can read this task but not change it (only the assignee, the creator, a follower or an admin can; only the creator or an admin can delete), or cannot use Tasks (reviewers and portal users).\n",
