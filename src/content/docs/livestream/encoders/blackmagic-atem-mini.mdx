@@ -1,0 +1,78 @@
+---
+title: "Send a livestream from Blackmagic ATEM Mini"
+description: "Field-by-field settings to send Blackmagic ATEM Mini to a Sessionboard livestream over RTMPS or SRT."
+sidebar:
+  label: "Blackmagic ATEM Mini"
+  order: 11
+reviewed: "2026-12-17"
+---
+
+import { Note, Tip, Warning, Steps, Step } from '@compat';
+
+The ATEM Mini Pro, Pro ISO, Extreme and Extreme ISO stream over Ethernet. A custom server is added through Blackmagic's streaming XML file. The original ATEM Mini has no streaming output; send its USB or HDMI output to an encoder instead. Before you start, get the ingest address and stream key from the event team, as described in [How Livestream works, for your AV partner](/livestream/av-partner-guide).
+
+| | Blackmagic ATEM Mini |
+|---|---|
+| RTMPS (port 443) | Test it on your test stream |
+| SRT (port 9000) | Test it on your test stream |
+| Where to set quality | The streaming XML profile |
+| Plan or admin needed | Latest ATEM Switchers software |
+
+## Connect over RTMPS
+
+<Steps>
+  <Step title="Update the software">
+    Install the latest **ATEM Switchers** software and update the switcher with **ATEM Setup**.
+  </Step>
+  <Step title="Add Sessionboard as a platform">
+    Add a `<service>` for Sessionboard to `Streaming.xml` (back the file up first). Use `customizable-url="true"` so the server address can be pasted in, and set a 1080p30 profile at 6 Mbps.
+  </Step>
+  <Step title="Pick it in ATEM Software Control">
+    Restart ATEM Software Control. In **Output › Live Stream**, choose the Sessionboard platform, paste the server address and key, and click **On Air**.
+  </Step>
+</Steps>
+
+| Field | Value |
+|---|---|
+| Platform | Sessionboard (from your XML) |
+| Server | `rtmps://a1b2c3d4e5f6.global-contribute.live-video.net:443/app/` |
+| Key | `sk_us-west-2_••••••••` |
+
+## Connect over SRT
+
+SRT holds up better on a busy venue network. Use caller mode; Sessionboard listens.
+
+<Steps>
+  <Step title="Use an SRT server in the XML">
+    Add a server with an `srt://a1b2c3d4e5f6.srt.live-video.net:9000` URL, and put the stream key and passphrase where your firmware's `<srt-extensions>` and the **Passphrase** field expect them.
+  </Step>
+</Steps>
+
+| Field | Value |
+|---|---|
+| Server | `srt://a1b2c3d4e5f6.srt.live-video.net:9000` |
+| Stream ID | `sk_us-west-2_••••••••` |
+| Passphrase | the passphrase from Sessionboard |
+
+## Encoder settings
+
+Use the [recommended settings](/livestream/av-partner-guide#recommended-encoder-settings) wherever Blackmagic ATEM Mini lets you set them.
+
+| Where | What to set |
+|---|---|
+| Streaming.xml profile | In `<config resolution="1080p" fps="30" codec="H264">`, set `<bitrate>6000000</bitrate>`. Audio is fixed at 128 kbps AAC. |
+
+## Test before show day
+
+Start the stream, then check the channel's health in Sessionboard: it should show the stream as received, at the resolution and bitrate you set, with a 2 second keyframe interval. Run the full [test-stream checklist](/livestream/av-partner-guide#test-stream-checklist).
+
+<Tip>
+If Blackmagic ATEM Mini will not connect to the `rtmps://` address, check that `:443` is in it, then try SRT. Sessionboard accepts encrypted ingest only (RTMPS or SRT), never plain `rtmp://`.
+</Tip>
+
+## Things to know
+
+- Blackmagic's documentation covers RTMP and SRT; test RTMPS and SRT on your firmware before show day.
+- The stream follows the switcher's video standard. Set the switcher to 1080p30 (or 1080p29.97).
+
+Checked against the vendor's documentation, December 2026: [Blackmagic streaming XML file format (PDF)](https://documents.blackmagicdesign.com/DeveloperManuals/StreamingXMLFileFormat.pdf). Menu names can change between versions.

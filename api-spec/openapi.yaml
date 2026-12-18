@@ -21140,6 +21140,124 @@ paths:
   # ──────────────────────────────────────────────
   # Learning (read:learning / write:learning, preview)
   # ──────────────────────────────────────────────
+  /v1/organization/{orgId}/awards/programs/{programId}/rounds/{roundId}/submissions/{submissionId}/packet:
+    parameters:
+      - $ref: '#/components/parameters/AwardsOrgId'
+      - $ref: '#/components/parameters/AwardsProgramId'
+      - name: roundId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: >-
+          The review round. The packet shows the submission as this round's reviewers see it (blind
+          review and fields hidden from reviewers are applied).
+      - $ref: '#/components/parameters/AwardsSubmissionId'
+    get:
+      operationId: get-awards-reviewer-packet
+      summary: Get a reviewer packet
+      description: >-
+        The reviewer packet for a submitted entry: one PDF with a cover page, the answers, then every
+        uploaded file in form order. PDFs are merged, images become pages, and Word, PowerPoint and
+        Excel files are converted. Files that can't go into a PDF (video, audio, archives) are listed
+        with links on the last page. Returns `data: null` until a packet has been requested with POST.
+        When `status` is `ready`, `download_url` is a signed link that expires; read this route again
+        for a fresh link. `outdated: true` means the submission or form changed since it was built.
+        POST again to rebuild it. Requires the `read:awards` scope.
+      tags:
+        - Awards
+      parameters:
+        - name: language
+          in: query
+          required: false
+          schema:
+            type: string
+            example: en
+          description: Language of the packet's labels (cover page, headings). Defaults to the token user's language.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    nullable: true
+                    allOf:
+                      - $ref: '#/components/schemas/AwardsReviewerPacket'
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Token lacks `read:awards`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsError'
+        '404':
+          description: >-
+            Not found: also returned for a draft submission, a round of another program, and any id
+            belonging to another organization
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsError'
+    post:
+      operationId: request-awards-reviewer-packet
+      summary: Build a reviewer packet
+      description: >-
+        Asks for the reviewer packet (see Get a reviewer packet). Returns the current packet when it is
+        up to date. Otherwise it starts a build in the background and answers `202` with
+        `status: pending`. Poll GET until `status` is `ready` or `failed`. Asking again while a packet
+        builds starts nothing new. Changes no submission data. Requires the `read:awards` scope.
+      tags:
+        - Awards
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                language:
+                  type: string
+                  description: Language of the packet's labels. Defaults to the token user's language.
+                regenerate:
+                  type: boolean
+                  description: Rebuild even if the current packet is up to date.
+      responses:
+        '202':
+          description: The packet (current, or queued to build)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/AwardsReviewerPacket'
+        '400':
+          description: Invalid body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsError'
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Token lacks `read:awards`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsError'
+        '404':
+          description: >-
+            Not found: also returned for a draft submission, a round of another program, and any id
+            belonging to another organization
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsError'
   /v1/organization/{orgId}/learning/media:
     get:
       operationId: list-learning-media
@@ -31473,7 +31591,7 @@ components:
         Expand records with additional data.
 
         Possible values:
-        - `translated_fields` — includes the `translated_fields` array on records when the event has language variants configured.
+        - `translated_fields` — includes the `translated_fields` array on records when the event has language variants configured. For sessions it also carries the translated labels of catalog options: Track, Format, Level, Language and Location. A Location label is returned only when the session's location is a room with a translated label for that language.
         - `subsession_details` — applies to session responses. Each subsession inside `parent.subsessions[]` is returned with full parent-session field parity (`status`, `custom_status`, `custom_fields`, `chairpersons`, `moderators`, `sponsors`, `exhibitors`, `tags`, `language`, `track`, `level`, `room`, `is_public`, `external_url`, `client_session_id`, `ceu_credits`, `capacity`, `source`) instead of the default minimal shape. Subsessions inherit `is_abstract`, `composition_status`, and optional `composition` from the parent. Not required when calling `GET /v1/event/{eventId}/sessions/{sessionId}` with a subsession UUID — that endpoint always returns the full shape at the top level.
         - `linked_sources` — include sessions that are linked as composition sources (excluded from list/search results by default).
         - `composition` — attach a full `composition` object with target and source details on each returned session. Recommended for single-session GET; use cautiously on broad searches.
@@ -34052,6 +34170,73 @@ components:
           description: >-
             Let this submitter edit regardless of the program's editing policy. `null` clears the
             override.
+    AwardsReviewerPacket:
+      type: object
+      description: One PDF of a submission as a review round's reviewers see it.
+      properties:
+        id:
+          type: string
+          format: uuid
+        submission_id:
+          type: string
+          format: uuid
+        round_id:
+          type: string
+          format: uuid
+        language:
+          type: string
+          example: en
+        status:
+          type: string
+          enum: [pending, generating, ready, failed]
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Percent built.
+        page_count:
+          type: integer
+          nullable: true
+        outdated:
+          type: boolean
+          description: The submission, round or form changed since this packet was built. POST to rebuild.
+        generated_at:
+          type: string
+          format: date-time
+          nullable: true
+        download_url:
+          type: string
+          nullable: true
+          description: Signed link to the PDF when `status` is `ready`. It expires; read the packet again for a new one.
+        error:
+          type: string
+          nullable: true
+        files:
+          type: array
+          description: Each uploaded file and how it went into the packet.
+          items:
+            type: object
+            properties:
+              field_name:
+                type: string
+                nullable: true
+                description: The form question the file was uploaded to.
+              filename:
+                type: string
+              kind:
+                type: string
+                enum: [pdf, image, office, link]
+              included:
+                type: boolean
+                description: '`false` means the file is linked on the last page instead.'
+              reason:
+                type: string
+                nullable: true
+                enum: [type, encrypted, unreadable, conversion, too_large, missing, null]
+                description: Why a file was not included.
+              pages:
+                type: integer
+                nullable: true
     AwardsReview:
       type: object
       properties:
