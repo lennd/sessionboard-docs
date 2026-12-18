@@ -32,6 +32,24 @@
 export const academyOpen = (site) => site?.academy?.open === true;
 export const ACADEMY_SLUG = 'academy';
 
+/**
+ * The Academy's own address (site.json `academy.url`), when it lives on its own Learning
+ * Site domain. Then the tab, the article cards and /academy all go there, and the
+ * Help Center's /academy page is no longer listed anywhere.
+ */
+export const academyUrl = (site) => (academyOpen(site) && site?.academy?.url ? String(site.academy.url).replace(/\/+$/, '') : null);
+
+/** Is the Help Center's own /academy page listed (search, sitemap, llms.txt)? Only when open and not moved to its own domain. */
+export const academyPageListed = (site) => academyOpen(site) && !academyUrl(site);
+
+/** Where /academy goes when the Academy has its own domain: the Site's home, else null. */
+export function academyRedirect(pathname, site) {
+  const target = academyUrl(site);
+  if (!target) return null;
+  const p = String(pathname || '').replace(/(?:\/index)?\.html$/, '').replace(/\/+$/, '');
+  return p === `/${ACADEMY_SLUG}` ? target : null;
+}
+
 export const PRODUCTS = ['platform', 'marketing', 'learning', 'awards'];
 export const PRODUCT_LABELS = { platform: 'Platform', marketing: 'Marketing', learning: 'Learning', awards: 'Awards' };
 export const ROLE_LABELS = { admin: 'Admin', reviewer: 'Reviewer', 'speaker-manager': 'Speaker manager' };
