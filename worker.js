@@ -18,6 +18,7 @@ import { apiProductForPath } from './src/lib/api-docs/products.mjs';
 import apiProducts from './src/data/api/products.json';
 import mintlifyRedirects from './src/data/api/mintlify-redirects.json';
 import { retiredApiDocsTarget } from './src/lib/api-docs/retired-host.mjs';
+import { academyRedirect } from './src/lib/academy.mjs';
 import { ACCOUNT_PREFIX, accountResponse, isAccountRequest, isSignedInRequest, isStaffRequest, recheckStaff } from './src/lib/account-session.mjs';
 import { articlesToKnowledgeBase } from './src/lib/legacy-articles.mjs';
 import { API_CATALOG_LINK, API_CATALOG_PATH, apiCatalogResponse } from './src/lib/api-catalog.mjs';
@@ -452,6 +453,10 @@ export default {
     }
     const isLegacyHost = LEGACY_HOSTS.has(url.hostname);
     const isProd = url.hostname === PROD_HOST || isLegacyHost;
+
+    // The Academy on its own domain (site.json `academy.url`): /academy goes to the Learning Site.
+    const academyTarget = academyRedirect(url.pathname, site);
+    if (academyTarget) return Response.redirect(academyTarget, 302);
 
     // RFC 9727 API catalog (src/lib/api-catalog.mjs), before any gating like robots.txt.
     if (url.pathname === API_CATALOG_PATH) {

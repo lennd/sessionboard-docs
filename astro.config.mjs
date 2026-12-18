@@ -12,7 +12,7 @@ import suitesConfig from './src/data/suites.json' with { type: 'json' };
 import { suiteStaticFiles } from './src/lib/suites-build.mjs';
 import { restrictedCards } from './src/lib/restricted-cards.mjs';
 import { cleanHtmlHrefsIntegration } from './src/lib/clean-html-hrefs.mjs';
-import { ACADEMY_SLUG, academyOpen } from './src/lib/academy.mjs';
+import { ACADEMY_SLUG, academyPageListed } from './src/lib/academy.mjs';
 import { createLastmodLookup } from './src/lib/sitemap-lastmod.mjs';
 
 // The staff-only enablement section (src/pages/<internalPrefix>/) is unlisted.
@@ -31,7 +31,7 @@ const UNLISTED = new Set([
   `https://${site.canonicalHost}/welcome`,
   `https://${site.canonicalHost}/api/welcome`,
   // The Academy until it opens (site.json `academy.open`, src/lib/academy.mjs).
-  ...(academyOpen(site) ? [] : [`https://${site.canonicalHost}/${ACADEMY_SLUG}`]),
+  ...(academyPageListed(site) ? [] : [`https://${site.canonicalHost}/${ACADEMY_SLUG}`]),
 ]);
 
 /**
@@ -128,7 +128,7 @@ export default defineConfig({
             { label: 'Sessionboard website', url: 'https://www.sessionboard.com/llms.txt', description: 'Products, integrations and platform overviews for Sessionboard' },
             { label: 'Integrations overview', url: 'https://www.sessionboard.com/works-with/', description: 'How Sessionboard works beside Cvent, Bizzabo, Swoogo, Stova, iMIS, Fonteva, Nimble AMS and more' },
           ],
-          exclude: [...staffOnlyGlobs(site), ...(academyOpen(site) ? [] : [ACADEMY_SLUG])],
+          exclude: [...staffOnlyGlobs(site), ...(academyPageListed(site) ? [] : [ACADEMY_SLUG])],
         }),
         // /_account/sign-in (the 404 page's sign-in link) is a Worker route, not a page.
         // API endpoint pages and the spec files are generated (src/pages/api, public/api), which
