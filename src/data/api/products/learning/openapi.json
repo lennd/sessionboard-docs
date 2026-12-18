@@ -912,6 +912,701 @@
         }
       }
     },
+    "/v1/organization/{orgId}/learning/workspace/reporting/accreditors/{kind}": {
+      "get": {
+        "operationId": "learning-get-accreditor-reporting",
+        "summary": "Read ACCME PARS or CPE Monitor reporting",
+        "description": "The reporting queue for one accreditor, export only. `kind` is `pars` (ACCME PARS) or `cpe_monitor` (NABP CPE Monitor). Returns what the screen shows: how it works (`explain`, `why_not_live`, `where`), the setup (provider id and a number per course), the courses that award this credit, a `summary` and every live claim as a row that is `ready`, `missing` (with `problems` saying what) or `reported`. For `cpe_monitor` each row also carries the learner's `pharmacy_role`, the course's `uan` for that role, `activity_type`, `format` (`live`, `home_study` or `blended`, from the UAN's letter) and the 60-day deadline: `due_at`, `days_left` and `deadline` (`ok`, `due_soon` at 14 days or fewer, `overdue`; `null` once reported). Nothing is sent to ACCME or NABP at any point: you download the file and upload it yourself. Reads only. Requires `read:learning`; refused for a key restricted to particular events. Also at `GET /v1/learning/workspace/reporting/accreditors/{kind}`.",
+        "tags": [
+          "Learning workspace"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LearningOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/LearningAccreditorKind"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "payload": {
+                      "$ref": "#/components/schemas/LearningAccreditorReport"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/LearningBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/LearningUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/LearningWorkspaceForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/LearningOrgNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/LearningTooManyRequests"
+          }
+        }
+      },
+      "put": {
+        "operationId": "learning-set-accreditor-reporting",
+        "summary": "Set up ACCME PARS or CPE Monitor reporting",
+        "description": "Saves the provider id and the numbers each course reports under. Course numbers merge: a course you leave out is unchanged, and `null` or an empty string clears one. Each value is checked against the accreditor's format (for CPE Monitor a pharmacist UAN ends `-P`, a technician UAN ends `-T`). `courses` also sets, for CPE Monitor only, a course's `technician_uan` and its ACPE `activity_type` (`knowledge`, `application` or `certificate`); `courses[id].uan` is the same setting as `courseNumbers[id]`. At most 500 courses per call, all from your organization. No credentials are taken, because nothing is sent. Answers `{ setup }`, the same shape as `setup` when reading. Requires `write:learning`; refused for a key restricted to particular events. Also at `PUT /v1/learning/workspace/reporting/accreditors/{kind}`.",
+        "tags": [
+          "Learning workspace"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LearningOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/LearningAccreditorKind"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "providerId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 20,
+                    "description": "Your ACCME provider id (`pars`) or ACPE provider number (`cpe_monitor`). Empty or `null` clears it."
+                  },
+                  "courseNumbers": {
+                    "type": "object",
+                    "description": "Course id to PARS activity id or pharmacist UAN. `null` or an empty string clears one.",
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "courses": {
+                    "type": "object",
+                    "description": "Course id to that course's numbers. A key you leave out is unchanged.",
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "uan": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "The course's activity id or pharmacist UAN."
+                        },
+                        "technician_uan": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "CPE Monitor only. The technician UAN; must end `-T`."
+                        },
+                        "activity_type": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "knowledge",
+                            "application",
+                            "certificate",
+                            null
+                          ],
+                          "description": "CPE Monitor only. The ACPE activity type."
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "example": {
+                "providerId": "0000",
+                "courses": {
+                  "3f1d1c52-8a0e-4c58-9a25-0d7f0f6a1b11": {
+                    "uan": "0000-0000-27-001-H01-P",
+                    "technician_uan": "0000-0000-27-001-H01-T",
+                    "activity_type": "knowledge"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "payload": {
+                      "type": "object",
+                      "properties": {
+                        "setup": {
+                          "$ref": "#/components/schemas/LearningAccreditorSetup"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/LearningBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/LearningUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/LearningWorkspaceForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/LearningOrgNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/LearningTooManyRequests"
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/learning/workspace/reporting/accreditors/{kind}/file": {
+      "get": {
+        "operationId": "learning-download-accreditor-file",
+        "summary": "Download the ACCME PARS or CPE Monitor upload file",
+        "description": "The CSV you upload to ACCME PARS or CPE Monitor yourself: `ready` rows only, every field checked. For `cpe_monitor` it has the columns ACPE Provider Number, ACPE UAN, NABP e-Profile ID, Birth Month, Birth Day, Participant Type, Activity Type, Date of Participation, Contact Hours and CEUs; the participant type and activity type come from the learner's role and the course's setting. The `X-Report-Rows` response header says how many rows the file holds. Downloading does not mark anything reported, and nothing is sent to ACCME or NABP. Requires `read:learning`; refused for a key restricted to particular events. Also at `GET /v1/learning/workspace/reporting/accreditors/{kind}/file`.",
+        "tags": [
+          "Learning workspace"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LearningOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/LearningAccreditorKind"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The CSV file, as an attachment.",
+            "headers": {
+              "X-Report-Rows": {
+                "description": "How many rows the file holds.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/LearningBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/LearningUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/LearningWorkspaceForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/LearningOrgNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/LearningTooManyRequests"
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/learning/workspace/reporting/accreditors/{kind}/reported": {
+      "post": {
+        "operationId": "learning-mark-accreditor-reported",
+        "summary": "Mark claims reported to ACCME PARS or CPE Monitor",
+        "description": "Records that you uploaded these claims to the accreditor, after you uploaded the file there. Nothing is sent to ACCME or NABP by this call. Only `ready` rows (the ones in the file) can be marked; a claim already reported is left as it is and counted in `already`. If any claim is not in the file the whole call is refused with `400`. Set the provider first with Set up reporting. Requires `write:learning`; refused for a key restricted to particular events. Also at `POST /v1/learning/workspace/reporting/accreditors/{kind}/reported`.",
+        "tags": [
+          "Learning workspace"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LearningOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/LearningAccreditorKind"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "claimIds"
+                ],
+                "properties": {
+                  "claimIds": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 5000,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "description": "The `claim_id` of each row you uploaded."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Marked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "payload": {
+                      "type": "object",
+                      "properties": {
+                        "marked": {
+                          "type": "integer",
+                          "description": "Claims newly marked reported."
+                        },
+                        "already": {
+                          "type": "integer",
+                          "description": "Claims that were already reported."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/LearningBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/LearningUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/LearningWorkspaceForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/LearningOrgNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/LearningTooManyRequests"
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/learning/workspace/outside-credit": {
+      "get": {
+        "operationId": "learning-list-outside-credit",
+        "summary": "List credit learners earned elsewhere",
+        "description": "What learners sent through Credit earned elsewhere, for you to approve or reject: the learner, the credit, the completion date, any note and a short-lived link to the certificate file. Newest first (waiting ones oldest first when filtered to `pending`), at most 200, with a count per status. `enabled` says whether the organization has turned Credit earned elsewhere on. Reads only. Requires `read:learning`; refused for a key restricted to particular events. Also at `GET /v1/learning/workspace/outside-credit`.",
+        "tags": [
+          "Learning workspace"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LearningOrgId"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "approved",
+                "rejected"
+              ]
+            },
+            "description": "Only submissions in this state."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "payload": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "counts": {
+                          "type": "object",
+                          "properties": {
+                            "pending": {
+                              "type": "integer"
+                            },
+                            "approved": {
+                              "type": "integer"
+                            },
+                            "rejected": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "submissions": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/LearningOutsideCredit"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/LearningBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/LearningUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/LearningWorkspaceForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/LearningOrgNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/LearningTooManyRequests"
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/learning/workspace/outside-credit/{id}/decide": {
+      "post": {
+        "operationId": "learning-decide-outside-credit",
+        "summary": "Approve or reject credit earned elsewhere",
+        "description": "Decides one waiting submission. Approving writes a self-reported claim (no course) onto the learner's transcript in the same step, so it counts toward totals and the credit meter. `credit_type_id` and `amount` default to what the learner sent; a submission with no credit type needs one to be approved. Only a `pending` submission can be decided (`400` otherwise). From an AI assistant the call answers `202` with `status: needs_approval` and a link, and nothing changes until a person approves it in Sessionboard. Requires `write:learning`; refused for a key restricted to particular events. Also at `POST /v1/learning/workspace/outside-credit/{id}/decide`.",
+        "tags": [
+          "Learning workspace"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LearningOrgId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The submission's `id`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "decision"
+                ],
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "reject"
+                    ]
+                  },
+                  "credit_type_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "description": "Approve as this credit type. Must be one of the organization's active types."
+                  },
+                  "amount": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0.01,
+                    "maximum": 1000,
+                    "description": "The credit to grant. Defaults to what the learner sent."
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 2000,
+                    "description": "Shown to the learner with the decision."
+                  }
+                }
+              },
+              "example": {
+                "decision": "approve",
+                "amount": 1.5,
+                "note": "Certificate checked."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Decided. `claim` is `null` when rejected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "payload": {
+                      "type": "object",
+                      "properties": {
+                        "submission": {
+                          "$ref": "#/components/schemas/LearningOutsideCredit"
+                        },
+                        "claim": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "amount": {
+                              "type": "number"
+                            },
+                            "credit_type_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "completed_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "$ref": "#/components/responses/LearningNeedsApproval"
+          },
+          "400": {
+            "$ref": "#/components/responses/LearningBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/LearningUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/LearningWorkspaceForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/LearningOrgNotFound"
+          },
+          "423": {
+            "$ref": "#/components/responses/LearningAssistantsPaused"
+          },
+          "429": {
+            "$ref": "#/components/responses/LearningTooManyRequests"
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/learning/workspace/credit-cycles": {
+      "get": {
+        "operationId": "learning-get-credit-cycles",
+        "summary": "Get the credit cycles",
+        "description": "The credit cycles the organization has set (Settings, Certificates), which each learner's credit meter reads, and `max`, how many are allowed (10). Reads only. Requires `read:learning`; refused for a key restricted to particular events. Also at `GET /v1/learning/workspace/credit-cycles`.",
+        "tags": [
+          "Learning workspace"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LearningOrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearningCreditCyclesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/LearningUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/LearningWorkspaceForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/LearningOrgNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/LearningTooManyRequests"
+          }
+        }
+      },
+      "put": {
+        "operationId": "learning-set-credit-cycles",
+        "summary": "Set the credit cycles",
+        "description": "Replaces the whole list of credit cycles; send every cycle you want to keep. `[]` clears them. At most 10. A cycle without an `id` gets one. Credit types and subtypes must be the organization's own. From an AI assistant the call answers `202` with `status: needs_approval` and a link, and nothing changes until a person approves it in Sessionboard. Requires `write:learning`; refused for a key restricted to particular events. Also at `PUT /v1/learning/workspace/credit-cycles`.",
+        "tags": [
+          "Learning workspace"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LearningOrgId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "cycles"
+                ],
+                "properties": {
+                  "cycles": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                      "$ref": "#/components/schemas/LearningCreditCycle"
+                    }
+                  }
+                }
+              },
+              "example": {
+                "cycles": [
+                  {
+                    "name": "Renewal 2027",
+                    "credit_type_ids": [
+                      "0b9c8f6e-5d3a-4b7e-9a42-1c2d3e4f5a6b"
+                    ],
+                    "required_hours": 30,
+                    "period": {
+                      "kind": "rolling",
+                      "months": 24
+                    },
+                    "minimums": [
+                      {
+                        "label": "Ethics",
+                        "credit_subtype_id": "7a6b5c4d-3e2f-4a1b-8c9d-0e1f2a3b4c5d",
+                        "hours": 2
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved. The cleaned list, with ids.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearningCreditCyclesResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "$ref": "#/components/responses/LearningNeedsApproval"
+          },
+          "400": {
+            "$ref": "#/components/responses/LearningBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/LearningUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/LearningWorkspaceForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/LearningOrgNotFound"
+          },
+          "423": {
+            "$ref": "#/components/responses/LearningAssistantsPaused"
+          },
+          "429": {
+            "$ref": "#/components/responses/LearningTooManyRequests"
+          }
+        }
+      }
+    },
     "/v1/organization/{orgId}/learning/workspace/results": {
       "get": {
         "operationId": "learning-get-workspace-results",
@@ -5213,6 +5908,111 @@
         }
       }
     },
+    "/v1/organization/{orgId}/learning/people/import": {
+      "post": {
+        "operationId": "import-learning-people",
+        "summary": "Import learners without assigning",
+        "description": "Adds people as learners without giving them anything to take. Each email becomes a named person in the organization (a name is filled in only where none was set, and `member` marks them as members); nothing is assigned and nobody is emailed. It is the same import Assign runs, minus the assignment. Up to 500 people per call. Requires `write:learning`. Also at `POST /v1/learning/people/import`.",
+        "tags": [
+          "Learning"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LearningOrgId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "people"
+                ],
+                "properties": {
+                  "people": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "email"
+                      ],
+                      "properties": {
+                        "email": {
+                          "type": "string",
+                          "format": "email",
+                          "maxLength": 320
+                        },
+                        "firstName": {
+                          "type": "string",
+                          "maxLength": 255
+                        },
+                        "lastName": {
+                          "type": "string",
+                          "maxLength": 255
+                        },
+                        "member": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "example": {
+                "people": [
+                  {
+                    "email": "avery@example.com",
+                    "firstName": "Avery",
+                    "lastName": "Chen",
+                    "member": true
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Imported. `payload.people` counts who was created and who already existed and was updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "payload": {
+                      "type": "object",
+                      "properties": {
+                        "people": {
+                          "type": "object",
+                          "properties": {
+                            "created": {
+                              "type": "integer"
+                            },
+                            "updated": {
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/LearningForbidden"
+          }
+        }
+      }
+    },
     "/v1/organization/{orgId}/sites": {
       "get": {
         "operationId": "list-sites",
@@ -6895,6 +7695,19 @@
       }
     },
     "parameters": {
+      "LearningAccreditorKind": {
+        "name": "kind",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "pars",
+            "cpe_monitor"
+          ]
+        },
+        "description": "`pars` for ACCME PARS, `cpe_monitor` for NABP CPE Monitor."
+      },
       "LearningOrgId": {
         "name": "orgId",
         "in": "path",
@@ -9374,6 +10187,602 @@
                 "people": {
                   "type": "integer"
                 }
+              }
+            }
+          }
+        }
+      },
+      "LearningAccreditorSetup": {
+        "type": "object",
+        "description": "The reporting setup for one accreditor.",
+        "properties": {
+          "provider_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider_label": {
+            "type": "string"
+          },
+          "provider_hint": {
+            "type": "string"
+          },
+          "course_numbers": {
+            "type": "object",
+            "description": "Course id to PARS activity id or pharmacist UAN.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "number_label": {
+            "type": "string"
+          },
+          "number_hint": {
+            "type": "string"
+          },
+          "technician_numbers": {
+            "type": "object",
+            "description": "CPE Monitor only. Course id to technician UAN (ends `-T`).",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "technician_hint": {
+            "type": "string"
+          },
+          "activity_types": {
+            "type": "object",
+            "description": "CPE Monitor only. Course id to `knowledge`, `application` or `certificate`.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "activity_type_options": {
+            "type": "array",
+            "description": "CPE Monitor only.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "configured": {
+            "type": "boolean",
+            "description": "Whether a provider id is set."
+          }
+        }
+      },
+      "LearningAccreditorReport": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "pars",
+              "cpe_monitor"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "export_only"
+            ]
+          },
+          "explain": {
+            "type": "string"
+          },
+          "live_submission": {
+            "type": "boolean",
+            "description": "Always `false`. Nothing is sent to the accreditor."
+          },
+          "why_not_live": {
+            "type": "string"
+          },
+          "where": {
+            "type": "string",
+            "description": "Where you upload the file."
+          },
+          "setup": {
+            "$ref": "#/components/schemas/LearningAccreditorSetup"
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer"
+              },
+              "ready": {
+                "type": "integer"
+              },
+              "missing": {
+                "type": "integer"
+              },
+              "reported": {
+                "type": "integer"
+              },
+              "overdue": {
+                "type": "integer",
+                "description": "Rows past the 60-day deadline."
+              },
+              "due_soon": {
+                "type": "integer",
+                "description": "Rows with 14 days or fewer left."
+              }
+            }
+          },
+          "courses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The activity id or pharmacist UAN."
+                },
+                "technician_number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "CPE Monitor only."
+                },
+                "activity_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "CPE Monitor only."
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "claim_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "person_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "nabp_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "birth_month": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "birth_day": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "lesson_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "course_title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "credit_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "completed_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ready",
+                    "missing",
+                    "reported"
+                  ]
+                },
+                "reported_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "problems": {
+                  "type": "array",
+                  "description": "What is missing, for a `missing` row.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "description": "For example `role`, `uan_role`, `activity_type`, `birth`."
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "pharmacy_role": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "pharmacist",
+                    "technician",
+                    null
+                  ],
+                  "description": "CPE Monitor only. The learner's answer at claim time."
+                },
+                "uan": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "CPE Monitor only. The course's UAN for the learner's role."
+                },
+                "activity_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "CPE Monitor only."
+                },
+                "format": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "live",
+                    "home_study",
+                    "blended",
+                    null
+                  ],
+                  "description": "CPE Monitor only. From the UAN's letter (`L`, `H`, `B`)."
+                },
+                "due_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time",
+                  "description": "CPE Monitor only. Completion plus 60 days."
+                },
+                "days_left": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "CPE Monitor only."
+                },
+                "deadline": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "ok",
+                    "due_soon",
+                    "overdue",
+                    null
+                  ],
+                  "description": "CPE Monitor only. `null` once the row is reported."
+                }
+              }
+            }
+          }
+        }
+      },
+      "LearningOutsideCredit": {
+        "type": "object",
+        "description": "Credit a learner says they earned elsewhere.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "person_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "person": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Only in the admin list.",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "email": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "credit_type_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "credit_type": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "provider": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "completed_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "has_file": {
+            "type": "boolean"
+          },
+          "file_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "file": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Only in the admin list. A short-lived download link.",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "blocked": {
+                "type": "boolean"
+              }
+            }
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ]
+          },
+          "decided_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "decision_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "claim_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The claim an approval created."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LearningCreditCycle": {
+        "type": "object",
+        "required": [
+          "name",
+          "credit_type_ids",
+          "required_hours",
+          "period"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Omit it for a new cycle; one is assigned."
+          },
+          "name": {
+            "type": "string"
+          },
+          "credit_type_ids": {
+            "type": "array",
+            "description": "The organization's credit types the cycle counts.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required_hours": {
+            "type": "number"
+          },
+          "period": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "months"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "rolling"
+                    ]
+                  },
+                  "months": {
+                    "type": "integer",
+                    "description": "Counted back from today."
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "start",
+                  "end"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "fixed"
+                    ]
+                  },
+                  "start": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "end": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                }
+              }
+            ]
+          },
+          "minimums": {
+            "type": "array",
+            "description": "Hours required within the cycle for a credit subtype.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "credit_subtype_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "hours": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        }
+      },
+      "LearningCreditCyclesResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "payload": {
+            "type": "object",
+            "properties": {
+              "cycles": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LearningCreditCycle"
+                }
+              },
+              "max": {
+                "type": "integer"
               }
             }
           }
