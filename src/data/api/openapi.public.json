@@ -106,6 +106,10 @@
       "description": "The Q&A, chat, emoji reactions, polls and button that sit beside an event's live stream (Marketing › Source & produce › Livestream), with moderation. Reads need `read:marketing`, writes `write:marketing`; both are preview scopes a token gets only when they are named explicitly. The event must belong to the token's organization. Writes change what viewers see."
     },
     {
+      "name": "Livestream health",
+      "description": "Whether an event's Livestream channels are healthy right now, with a plain fix for each failing check. Read-only; needs `read:marketing`, and the token's user must be on the event team with Ready Room access. Never returns stream keys or ingest URLs."
+    },
+    {
       "name": "Event Emails",
       "description": "An in-person event's or webinar's lifecycle emails (confirmation, reminders, replay) for your own tools and AI assistants. Reads need `read:events`. Designs an assistant proposes wait for a person to accept them in Sessionboard."
     },
@@ -22008,6 +22012,225 @@
         }
       }
     },
+    "/v1/event/{eventId}/livestream-health": {
+      "get": {
+        "operationId": "get-livestream-health",
+        "summary": "Check an event's Livestream health",
+        "description": "Each Livestream channel of one event, with whether a signal is arriving and how healthy the stream is. This is\nthe answer to \"is the main stage stream healthy?\". Requires `read:marketing`; the event must belong to the\ntoken's organization (`401` otherwise), and the token's user must be on the event team with Ready Room\naccess (`403` otherwise).\n\nPass `room` (a room name or part of it, or a room id) or `channelId` to check those channels against Amazon\nIVS right now. Without either, channels on air (up to 5) get the live check and the rest report their last\nstored sample. `checked` says which: `live` or `stored_samples`.\n\n`status` is `healthy`, `warning`, `failing`, `no_signal` or `unknown`. A live check lists `failing` and\n`warnings`, each with the measured `value`, the `recommended` setting and a plain-English `fix` (codec,\nresolution, frame rate, keyframe interval, bitrate, audio). IVS reports no encoder dropped frames, so\nframe-rate dips stand in for them. `viewers_now` is 0 outside `live` mode, where the only viewers are\noperator previews. Never returns stream keys or ingest URLs.\n",
+        "tags": [
+          "Livestream health"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "name": "room",
+            "in": "query",
+            "required": false,
+            "description": "A room name (or part of it, case-insensitive) or a room id. Matches the channel's room or the channel's own name.",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "channelId",
+            "in": "query",
+            "required": false,
+            "description": "One Livestream channel.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The event's channels and their health.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "event_id": {
+                      "type": "integer"
+                    },
+                    "channels": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "channel_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "room_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "nullable": true
+                          },
+                          "mode": {
+                            "type": "string",
+                            "enum": [
+                              "rehearsal",
+                              "live",
+                              "ended"
+                            ]
+                          },
+                          "on_air": {
+                            "type": "boolean",
+                            "description": "Whether a signal is arriving."
+                          },
+                          "checked": {
+                            "type": "string",
+                            "enum": [
+                              "live",
+                              "stored_samples"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "healthy",
+                              "warning",
+                              "failing",
+                              "no_signal",
+                              "unknown"
+                            ]
+                          },
+                          "health": {
+                            "type": "string",
+                            "description": "IVS stream health (live check only).",
+                            "enum": [
+                              "healthy",
+                              "starving",
+                              "unknown"
+                            ]
+                          },
+                          "viewers_now": {
+                            "type": "integer",
+                            "description": "Live check only."
+                          },
+                          "failing": {
+                            "type": "array",
+                            "description": "Live check only.",
+                            "items": {
+                              "$ref": "#/components/schemas/LivestreamHealthCheck"
+                            }
+                          },
+                          "warnings": {
+                            "type": "array",
+                            "description": "Live check only.",
+                            "items": {
+                              "$ref": "#/components/schemas/LivestreamHealthCheck"
+                            }
+                          },
+                          "recent_events": {
+                            "type": "array",
+                            "description": "Live check only. Up to 5 recent stream events, newest first.",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "nullable": true
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "reason": {
+                                  "type": "string",
+                                  "nullable": true
+                                }
+                              }
+                            }
+                          },
+                          "reasons": {
+                            "type": "array",
+                            "description": "Stored-sample check only. Why the status is not healthy.",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "sample_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true,
+                            "description": "Stored-sample check only. When the last sample was taken."
+                          }
+                        }
+                      }
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "event_id": 4821,
+                  "channels": [
+                    {
+                      "channel_id": "6b1f2c3d-8e4a-4f5b-9c7d-2a1e0f3b4c5d",
+                      "name": "Main stage",
+                      "room_id": "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a",
+                      "mode": "live",
+                      "on_air": true,
+                      "checked": "live",
+                      "status": "warning",
+                      "health": "healthy",
+                      "viewers_now": 412,
+                      "failing": [],
+                      "warnings": [
+                        {
+                          "id": "keyframe",
+                          "value": 3,
+                          "recommended": 2,
+                          "fix": "Set the keyframe interval to 2 seconds (GOP of 2 s)."
+                        }
+                      ],
+                      "recent_events": [
+                        {
+                          "at": "2027-03-09T16:02:11.000Z",
+                          "type": "went_live",
+                          "reason": null
+                        }
+                      ]
+                    },
+                    {
+                      "channel_id": "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+                      "name": "Breakout room B",
+                      "room_id": null,
+                      "mode": "rehearsal",
+                      "on_air": false,
+                      "checked": "stored_samples",
+                      "status": "no_signal",
+                      "reasons": [],
+                      "sample_at": null
+                    }
+                  ],
+                  "note": "IVS reports no encoder dropped frames; frame-rate dips stand in for them. Viewer counts include operator previews only outside live mode, where they read 0."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`channelId` is not a UUID, or `room` is longer than 200 characters."
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or an event that is not in the token's organization."
+          },
+          "403": {
+            "description": "The token lacks `read:marketing`, or its user has no Ready Room access on the event."
+          }
+        }
+      }
+    },
     "/v1/event/{eventId}/livestream-rooms": {
       "get": {
         "operationId": "list-livestream-rooms",
@@ -23191,6 +23414,62 @@
             ],
             "additionalProperties": true,
             "description": "The post's saved Publish settings, if any."
+          }
+        }
+      },
+      "LivestreamHealthCheck": {
+        "type": "object",
+        "description": "One failing or warning check on a Livestream channel, with the plain fix.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "ingest_connected",
+              "codec",
+              "resolution",
+              "framerate",
+              "keyframe",
+              "bitrate",
+              "audio_codec",
+              "audio_sample_rate",
+              "audio_channels",
+              "health"
+            ]
+          },
+          "value": {
+            "description": "What was measured or configured, such as `1920x1080`, `30` or `aac`.",
+            "nullable": true,
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "recommended": {
+            "description": "The recommended setting.",
+            "nullable": true,
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "fix": {
+            "type": "string",
+            "nullable": true,
+            "description": "What to change on the encoder, in plain English."
           }
         }
       },
