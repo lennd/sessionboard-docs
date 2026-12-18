@@ -1625,7 +1625,7 @@
       "get": {
         "operationId": "list-participant-roles",
         "summary": "List participant roles",
-        "description": "The event's participant roles — the three standard roles (Speaker,\nChairperson, Moderator) and every custom role configured for the\nevent — with the ids to use in the `roleIds` filter of\n`POST /v1/event/{eventId}/participants`. Ordered as the Sessions\nsettings page shows them. Deleted roles are not returned.\n\n`is_custom` is `true` for roles the organizer added. `core_role` is\nthe standard category a custom role maps to (`speaker`,\n`chairperson` or `moderator`); it decides which legacy array the\nrole's participants appear in on `POST /v1/event/{eventId}/sessions`,\nand is not a display label — use `name`.\n\nAn event that has never been opened in the Sessions editor may have no\nroles yet and answers with an empty `results` array. Its participants\nare still returned by `POST .../participants`, with `roleId: null` on\ntheir standard roles until the roles are created.\n",
+        "description": "The event's participant roles — the three standard roles (Speaker,\nChairperson, Moderator) and every custom role configured for the\nevent — with the ids to use in the `roleIds` filter of\n`POST /v1/event/{eventId}/participants`. Ordered as the Sessions\nsettings page shows them. Deleted roles are not returned.\n\n`is_custom` is `true` for roles the organizer added. `core_role` is\nthe standard category a custom role maps to (`speaker`,\n`chairperson` or `moderator`); it decides which legacy array the\nrole's participants appear in on `POST /v1/event/{eventId}/sessions`,\nand is not a display label — use `name`.\n\nAn event that has never been opened in the Sessions editor may have no\nroles yet and answers with an empty `results` array. Its participants\nare still returned by `POST .../participants`, with `roleId: null` on\ntheir standard roles until the roles are created.\n\nWith `expand=translated_fields`, a role that has translated names also\ncarries `translated_values`: `[{ language, name, name_plural }]`. The\nkey is left out for a role with no translations.\n",
         "tags": [
           "Participants"
         ],
@@ -1638,6 +1638,9 @@
               "type": "integer"
             },
             "description": "The event ID."
+          },
+          {
+            "$ref": "#/components/parameters/Expand"
           }
         ],
         "responses": {
@@ -20466,6 +20469,746 @@
         }
       }
     },
+    "/v1/organization/{orgId}/awards/programs/{programId}/contributor-requests": {
+      "get": {
+        "operationId": "list-awards-contributor-requests",
+        "summary": "List contributor requests",
+        "description": "Everyone asked to complete part of an entry for this program: the nominee completing their own section, letters of support, and team members. Each row is one person for one section of one submission, with its status and whether it is overdue. Requests for entries not yet submitted, and canceled requests, are left out. Answers are never listed (letters of support are confidential); read them on the submission. Requires the `read:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "overdue",
+                "sent",
+                "opened",
+                "completed",
+                "declined",
+                "all"
+              ],
+              "default": "open"
+            },
+            "description": "`open` (default) is sent or opened. `overdue` is past its due date and not finished."
+          },
+          {
+            "name": "section_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Only requests for this form section."
+          },
+          {
+            "name": "submission_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Only requests for this submission."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/AwardsContributorRequest"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "submission": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "friendly_id": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "nominee_name": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "sections": {
+                      "type": "array",
+                      "description": "The form sections someone other than the submitter completes.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "contributor_role": {
+                            "type": "string",
+                            "enum": [
+                              "nominee",
+                              "supporter",
+                              "team_member"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "summary": {
+                      "type": "object",
+                      "properties": {
+                        "open": {
+                          "type": "integer"
+                        },
+                        "overdue": {
+                          "type": "integer"
+                        },
+                        "completed": {
+                          "type": "integer"
+                        },
+                        "declined": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or the request is in a state that does not allow this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `read:awards`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "SCOPE_REQUIRED",
+                  "message": "Token missing required scope: read:awards"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — also returned for any id belonging to another organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "NOT_FOUND",
+                  "message": "Not found"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/awards/programs/{programId}/contributor-requests/remind": {
+      "post": {
+        "operationId": "remind-awards-contributors",
+        "summary": "Remind contributors",
+        "description": "Emails a reminder to the named requests (`request_ids`) or to everyone still waiting (`all_open`). Previews by default: with `preview` omitted or `true` nothing is sent and the response lists who would get the email and who is skipped. Send with `preview: false`. Anyone reminded in the last 24 hours, or already finished, is skipped. Requires the `write:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "request_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "all_open": {
+                    "type": "boolean"
+                  },
+                  "preview": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                }
+              },
+              "example": {
+                "all_open": true,
+                "preview": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preview: `recipients` and `skipped`. Send: `queued` (how many emails) and `skipped`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "recipients": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "email": {
+                                "type": "string"
+                              },
+                              "section_name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "queued": {
+                          "type": "integer"
+                        },
+                        "skipped": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or the request is in a state that does not allow this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `write:awards`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "SCOPE_REQUIRED",
+                  "message": "Token missing required scope: write:awards"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — also returned for any id belonging to another organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "NOT_FOUND",
+                  "message": "Not found"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/awards/programs/{programId}/contributor-requests/{requestId}/resend": {
+      "post": {
+        "operationId": "resend-awards-contributor-request",
+        "summary": "Resend a contributor request",
+        "description": "Emails the same link again. Only for a request that is waiting (sent or opened), and not twice within 10 minutes. Requires the `write:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The contributor request ID."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AwardsContributorRequest"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or the request is in a state that does not allow this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `write:awards`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "SCOPE_REQUIRED",
+                  "message": "Token missing required scope: write:awards"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — also returned for any id belonging to another organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "NOT_FOUND",
+                  "message": "Not found"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/awards/programs/{programId}/contributor-requests/{requestId}": {
+      "put": {
+        "operationId": "update-awards-contributor-request",
+        "summary": "Change who completes a part",
+        "description": "Gives this part of the entry to someone else. A new email gets a new link and the old one stops working; once the entry is submitted the new person is emailed. A name-only change keeps the link. A completed part cannot be changed. `PATCH` behaves the same. Requires the `write:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The contributor request ID."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  }
+                }
+              },
+              "example": {
+                "name": "Dana Ruiz",
+                "email": "dana.ruiz@example.org"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AwardsContributorRequest"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or the request is in a state that does not allow this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `write:awards`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "SCOPE_REQUIRED",
+                  "message": "Token missing required scope: write:awards"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — also returned for any id belonging to another organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "NOT_FOUND",
+                  "message": "Not found"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patch-awards-contributor-request",
+        "summary": "Change who completes a part (PATCH)",
+        "description": "Same as `PUT`. Requires the `write:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The contributor request ID."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AwardsContributorRequest"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or the request is in a state that does not allow this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `write:awards`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "SCOPE_REQUIRED",
+                  "message": "Token missing required scope: write:awards"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — also returned for any id belonging to another organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "NOT_FOUND",
+                  "message": "Not found"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "cancel-awards-contributor-request",
+        "summary": "Cancel a contributor request",
+        "description": "Stops asking this person; their link stops working. A completed part stays with the entry and cannot be canceled. Requires the `write:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The contributor request ID."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Canceled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "canceled": {
+                          "type": "boolean",
+                          "example": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or the request is in a state that does not allow this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `write:awards`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "SCOPE_REQUIRED",
+                  "message": "Token missing required scope: write:awards"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — also returned for any id belonging to another organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "NOT_FOUND",
+                  "message": "Not found"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/organization/{orgId}/awards/programs/{programId}/rounds/{roundId}/submissions/{submissionId}/packet": {
       "parameters": [
         {
@@ -22022,7 +22765,7 @@
             ]
           }
         },
-        "description": "Expand records with additional data.\n\nPossible values:\n- `translated_fields` — includes the `translated_fields` array on records when the event has language variants configured. For sessions it also carries the translated labels of catalog options: Track, Format, Level, Language and Location. A Location label is returned only when the session's location is a room with a translated label for that language.\n- `subsession_details` — applies to session responses. Each subsession inside `parent.subsessions[]` is returned with full parent-session field parity (`status`, `custom_status`, `custom_fields`, `chairpersons`, `moderators`, `sponsors`, `exhibitors`, `tags`, `language`, `track`, `level`, `room`, `is_public`, `external_url`, `client_session_id`, `ceu_credits`, `capacity`, `source`) instead of the default minimal shape. Subsessions inherit `is_abstract`, `composition_status`, and optional `composition` from the parent. Not required when calling `GET /v1/event/{eventId}/sessions/{sessionId}` with a subsession UUID — that endpoint always returns the full shape at the top level.\n- `linked_sources` — include sessions that are linked as composition sources (excluded from list/search results by default).\n- `composition` — attach a full `composition` object with target and source details on each returned session. Recommended for single-session GET; use cautiously on broad searches.\n\nA single value can be passed directly, and multiple values repeat\nthe parameter — all of these are accepted:\n- `?expand=composition`\n- `?expand=translated_fields&expand=composition`\n- `?expand[]=translated_fields&expand[]=composition`\n"
+        "description": "Expand records with additional data.\n\nPossible values:\n- `translated_fields` — includes the `translated_fields` array on records when the event has language variants configured. For sessions it also carries the translated labels of catalog options: Track, Format, Level, Language and Location. A Location label is returned only when the session's location is a room with a translated label for that language.\n- On sessions, participants and participant roles, `translated_fields` also adds `translated_values` (`[{ language, name, name_plural }]`) to each custom role that has translated names: the role in `participant_role`, each entry in a participant's `roles`, and each result of `GET /v1/event/{eventId}/participant-roles`. Roles with no translations do not carry the key.\n- `subsession_details` — applies to session responses. Each subsession inside `parent.subsessions[]` is returned with full parent-session field parity (`status`, `custom_status`, `custom_fields`, `chairpersons`, `moderators`, `sponsors`, `exhibitors`, `tags`, `language`, `track`, `level`, `room`, `is_public`, `external_url`, `client_session_id`, `ceu_credits`, `capacity`, `source`) instead of the default minimal shape. Subsessions inherit `is_abstract`, `composition_status`, and optional `composition` from the parent. Not required when calling `GET /v1/event/{eventId}/sessions/{sessionId}` with a subsession UUID — that endpoint always returns the full shape at the top level.\n- `linked_sources` — include sessions that are linked as composition sources (excluded from list/search results by default).\n- `composition` — attach a full `composition` object with target and source details on each returned session. Recommended for single-session GET; use cautiously on broad searches.\n\nA single value can be passed directly, and multiple values repeat\nthe parameter — all of these are accepted:\n- `?expand=composition`\n- `?expand=translated_fields&expand=composition`\n- `?expand[]=translated_fields&expand[]=composition`\n"
       },
       "ListEventsExpand": {
         "name": "expand",
@@ -25317,6 +26060,117 @@
           }
         }
       },
+      "AwardsContributorRequest": {
+        "type": "object",
+        "description": "One person asked to complete one section of one submission: the nominee (`nominee`), a letter of support (`supporter`) or a team member (`team_member`).",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "submission_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "section_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "section_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "nominee",
+              "supporter",
+              "team_member"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "sent",
+              "opened",
+              "completed",
+              "declined",
+              "canceled"
+            ]
+          },
+          "overdue": {
+            "type": "boolean",
+            "description": "Past its due date and not completed, declined or canceled."
+          },
+          "confidential": {
+            "type": "boolean",
+            "description": "The submitter sees the status only, never the answers."
+          },
+          "sent_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "opened_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "declined_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "decline_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "last_reminded_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "reminder_count": {
+            "type": "integer"
+          }
+        }
+      },
       "AwardsReviewerPacket": {
         "type": "object",
         "description": "One PDF of a submission as a review round's reviewers see it.",
@@ -27595,6 +28449,43 @@
           }
         }
       },
+      "RoleTranslatedValues": {
+        "type": "array",
+        "description": "The organizer's translations of a custom role name, one entry per\nlanguage. Present only when the request has `expand=translated_fields`,\nand omitted for a role with no translations. `name` and `name_plural`\nstay the default-language names. A half the organizer left blank is\n`null`.\n",
+        "items": {
+          "type": "object",
+          "properties": {
+            "language": {
+              "type": "string",
+              "description": "Language code of the variant, e.g. `fr`."
+            },
+            "name": {
+              "type": "string",
+              "nullable": true,
+              "description": "Role name (singular) in that language."
+            },
+            "name_plural": {
+              "type": "string",
+              "nullable": true,
+              "description": "Role name (plural) in that language."
+            }
+          }
+        },
+        "examples": [
+          [
+            {
+              "language": "fr",
+              "name": "Panéliste",
+              "name_plural": "Panélistes"
+            },
+            {
+              "language": "de",
+              "name": "Podiumsgast",
+              "name_plural": null
+            }
+          ]
+        ]
+      },
       "ParticipantRole": {
         "type": "object",
         "description": "An event-configured session participant role (`Session_Roles`). Use `name` (or\n`slug` for programmatic matching) as the participant's role label. `core_role`\nis the legacy junction category only.\n",
@@ -27624,6 +28515,9 @@
               "moderator"
             ],
             "description": "Legacy junction category this role maps to for integrations."
+          },
+          "translated_values": {
+            "$ref": "#/components/schemas/RoleTranslatedValues"
           }
         }
       },
@@ -27711,6 +28605,9 @@
               "format": "uuid"
             },
             "description": "Ids of the sessions (including subsessions) on which the contact holds this role."
+          },
+          "translated_values": {
+            "$ref": "#/components/schemas/RoleTranslatedValues"
           }
         }
       },
@@ -27779,6 +28676,13 @@
                 "sessionIds": [
                   "140b8e82-41ca-444e-82ab-f7dd1011e95b",
                   "2c198cce-adff-4fb2-81e1-319b601d564b"
+                ],
+                "translated_values": [
+                  {
+                    "language": "fr",
+                    "name": "Panéliste",
+                    "name_plural": "Panélistes"
+                  }
                 ]
               }
             ]
@@ -27830,6 +28734,9 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "translated_values": {
+            "$ref": "#/components/schemas/RoleTranslatedValues"
           }
         }
       },
