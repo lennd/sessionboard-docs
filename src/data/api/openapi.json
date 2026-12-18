@@ -106,6 +106,10 @@
       "description": "The Q&A, chat, emoji reactions, polls and button that sit beside an event's live stream (Marketing › Source & produce › Livestream), with moderation. Reads need `read:marketing`, writes `write:marketing`; both are preview scopes a token gets only when they are named explicitly. The event must belong to the token's organization. Writes change what viewers see."
     },
     {
+      "name": "Livestream channels",
+      "description": "An event's live video channels (Marketing › Source & produce › Livestream) after and around a stream. The public viewer page, readable without a token; the admin view of it; sending clips to speakers; auto-clip settings; per-session reports with each session's own recording; and viewer-hour usage. Reads need `read:marketing`, writes `write:marketing`; both are preview scopes a token gets only when they are named explicitly. The token's user needs Marketing access on the event. No response carries a stream key."
+    },
+    {
       "name": "Event Emails",
       "description": "An in-person event's or webinar's lifecycle emails (confirmation, reminders, replay) for your own tools and AI assistants. Reads need `read:events`. Designs an assistant proposes wait for a person to accept them in Sessionboard."
     },
@@ -30111,6 +30115,558 @@
           }
         }
       }
+    },
+    "/livestream/v1/channels/{slug}/page": {
+      "servers": [
+        {
+          "url": "https://api.sessionboard.com",
+          "description": "US Region"
+        },
+        {
+          "url": "https://api-eu.sessionboard.com",
+          "description": "EU Region"
+        },
+        {
+          "url": "https://api-me.sessionboard.com",
+          "description": "Middle East Region"
+        }
+      ],
+      "get": {
+        "operationId": "get-livestream-viewer-page",
+        "summary": "Get a Livestream channel's public viewer page",
+        "description": "The public page of one Livestream channel, the same data the channel's viewer page (`page_url`) and its\nembed show: the channel's name and look, the session on now and next, the agenda, and on a public channel\nwhat was said. No token: anyone may read it, from any origin (CORS allows every origin, no cookies), and\nresponses are never cached (`Cache-Control: no-store`). Requests are rate limited per IP address (`429`).\n\nUse the API host of the channel's region, not the Public API host. `slug` is the channel's `slug` from\n[List an event's Livestream channels](/api/reference/livestream-channels/list-an-events-livestream-channels): the channel name in lowercase with\nhyphens, then the first 8 characters of its id.\n\nWhat the page shows depends on the channel's access (`channel.access.mode`):\n\n- **Always:** the channel's name, event name, theme and layout, `status`, `now`, `next` and `agenda`\n  (each session's title, start and end, and `mode`: `live` during its time, else `holding`), the speakers\n  of the session on now and the number of viewers while live.\n- **Only when access is `public`:** after the stream, `on_demand` (the recording's length, chapters,\n  transcript, approved clips and saved quotes), and the room's Q&A and chat. A session with its own\n  restricted access stays shut on a public channel: what was said during it is left out. Clips waiting\n  for approval and quotes not saved by a person are never on the page.\n- **Never:** the stream itself. Playback needs a viewer token, which checks the channel's access first.\n  The page never carries a playback URL or the stream key.\n",
+        "tags": [
+          "Livestream channels"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "description": "The channel's `slug`.",
+            "example": "main-stage-5b1d0c7e"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The channel's public page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LivestreamViewerPage"
+                },
+                "example": {
+                  "success": true,
+                  "payload": {
+                    "channel": {
+                      "id": "5b1d0c7e-8a2f-4c3b-9e6d-1f0a2b3c4d5e",
+                      "name": "Main stage",
+                      "slug": "main-stage-5b1d0c7e",
+                      "event_name": "Northwind Health Summit 2027",
+                      "theme": {
+                        "accent": "#0E7C66",
+                        "mode": "light",
+                        "font": "brand"
+                      },
+                      "layout": {
+                        "layout": "side",
+                        "hero": true,
+                        "chat": true,
+                        "now_next": true
+                      },
+                      "captions": true,
+                      "access": {
+                        "mode": "public",
+                        "denied": null
+                      }
+                    },
+                    "channel_id": "5b1d0c7e-8a2f-4c3b-9e6d-1f0a2b3c4d5e",
+                    "status": "ended",
+                    "now": null,
+                    "next": null,
+                    "agenda": [
+                      {
+                        "session_id": "8c3e2d1a-4b5f-4e6a-9d7c-0b1a2c3d4e5f",
+                        "title": "Opening keynote: Care closer to home",
+                        "starts_at": "2027-03-09T15:00:00.000Z",
+                        "ends_at": "2027-03-09T16:00:00.000Z",
+                        "mode": "holding"
+                      }
+                    ],
+                    "speaker": null,
+                    "viewers": 0,
+                    "on_demand": {
+                      "duration_seconds": 3540,
+                      "chapters": [
+                        {
+                          "at_seconds": 0,
+                          "title": "Welcome"
+                        },
+                        {
+                          "at_seconds": 420,
+                          "title": "Care closer to home"
+                        }
+                      ],
+                      "transcript": [
+                        {
+                          "at_seconds": 1.2,
+                          "text": "Good morning and welcome to Northwind Health Summit."
+                        }
+                      ],
+                      "clips": [
+                        {
+                          "id": "2a4c6e8f-1b3d-4f5a-8c7e-9d0b1a2c3e4f",
+                          "title": "Why care starts at home",
+                          "duration_seconds": 42,
+                          "approved": true
+                        }
+                      ],
+                      "quotes": [
+                        {
+                          "id": "7e9a1c3b-5d2f-4a6e-8b0c-1d3f5a7c9e2b",
+                          "text": "The best care plan is the one a patient can follow at home.",
+                          "speaker": "Dr. Priya Raman",
+                          "at_seconds": 512,
+                          "approved": true
+                        }
+                      ]
+                    },
+                    "questions": [
+                      {
+                        "id": "4d6f8a0c-2e4a-4b6c-8d0e-2f4a6c8e0b1d",
+                        "author": "Guest",
+                        "text": "How do you measure follow-through at home?",
+                        "votes": 0,
+                        "answered": true,
+                        "pinned": false
+                      }
+                    ],
+                    "chat": [],
+                    "room_id": "9f1b3d5a-7c9e-4b1d-8f3a-5c7e9b1d3f5a"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No channel has this `slug`."
+          },
+          "429": {
+            "description": "Too many requests from this IP address. Wait a minute and try again."
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/livestream/channels": {
+      "get": {
+        "operationId": "list-livestream-channels",
+        "summary": "List an event's Livestream channels",
+        "description": "The Livestream channels of one event (Marketing › Source & produce › Livestream): name, `slug`, `status`\n(`idle`, `testing`, `live` or `ended`), the viewer page link (`page_url`) and embed code, ingest URLs, and\nthe channel's settings, with auto-clips in `settings.clips`. Never the stream key: only its last 4\ncharacters. Requires `read:marketing`, and the event must belong to the token's organization (`401`\notherwise).\n",
+        "tags": [
+          "Livestream channels"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The event's channels.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "channels": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LivestreamChannel"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or an event that is not in the token's organization."
+          },
+          "403": {
+            "description": "The token lacks `read:marketing`, or its user cannot manage Marketing on this event."
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/livestream/channels/{channelId}": {
+      "get": {
+        "operationId": "get-livestream-channel",
+        "summary": "Get a Livestream channel",
+        "description": "One channel of the event, as in the list. Requires `read:marketing`.",
+        "tags": [
+          "Livestream channels"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "$ref": "#/components/parameters/LivestreamChannelId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The channel.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "channel": {
+                      "$ref": "#/components/schemas/LivestreamChannel"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or an event that is not in the token's organization."
+          },
+          "404": {
+            "description": "No channel with this id in this event."
+          }
+        }
+      },
+      "put": {
+        "operationId": "update-livestream-channel",
+        "summary": "Change a Livestream channel's settings",
+        "description": "Renames a channel or changes its settings. `settings` is merged into the current settings (an array\nreplaces the old one), so send only what changes. To change auto-clips, send `settings.clips`:\n\n- `enabled`: make clips from each session's recording after the stream.\n- `per_session`: how many clips per session, 1 to 10.\n- `length`: `short` picks moments under a minute first.\n- `shapes`: any of `vertical`, `square`, `landscape`, `original`.\n- `burned_captions`, `overlay_template_id`, `brand_kit_id` (`null` for the event's brand kit).\n- `require_approval`: clips stay off the speakers' share pages until someone approves them.\n\nChanges apply to clips made from now on. Requires `write:marketing`.\n",
+        "tags": [
+          "Livestream channels"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "$ref": "#/components/parameters/LivestreamChannelId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "settings": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              },
+              "example": {
+                "settings": {
+                  "clips": {
+                    "enabled": true,
+                    "per_session": 3,
+                    "shapes": [
+                      "vertical",
+                      "square"
+                    ],
+                    "require_approval": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The changed channel.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "channel": {
+                      "$ref": "#/components/schemas/LivestreamChannel"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An invalid field."
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or an event that is not in the token's organization."
+          },
+          "403": {
+            "description": "The token lacks `write:marketing`, or its user cannot manage Marketing on this event."
+          },
+          "404": {
+            "description": "No channel with this id in this event."
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/livestream/channels/{channelId}/viewer": {
+      "get": {
+        "operationId": "get-livestream-channel-viewer",
+        "summary": "Get a Livestream channel's viewer page, as an admin sees it",
+        "description": "The same data as the [public viewer page](/api/reference/livestream-channels/get-a-livestream-channels-public-viewer-page),\nwithout the access limits: after the stream it always includes the recording's transcript, chapters, every\nclip (with `approved: false` for clips waiting for approval) and every quote, and each agenda session's\n`status` and access override. Requires `read:marketing`.\n",
+        "tags": [
+          "Livestream channels"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "$ref": "#/components/parameters/LivestreamChannelId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The viewer page state."
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or an event that is not in the token's organization."
+          },
+          "404": {
+            "description": "No channel with this id in this event."
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/livestream/channels/{channelId}/send-clips": {
+      "post": {
+        "operationId": "send-livestream-clips",
+        "summary": "Send a channel's clips to its speakers",
+        "description": "Emails each speaker of the channel's ended sessions a link to their own clips (their share page). A\nspeaker already sent clips for a session is never sent them again, whether by hand or automatically, so\ncalling it twice is safe. `queued` is how many emails went out, `skipped` how many speakers had already\nbeen sent theirs. This emails people outside your organization: have a person confirm first. Requires\n`write:marketing`.\n",
+        "tags": [
+          "Livestream channels"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "$ref": "#/components/parameters/LivestreamChannelId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What was sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "queued": {
+                      "type": "integer"
+                    },
+                    "skipped": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                "example": {
+                  "queued": 3,
+                  "skipped": 1
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or an event that is not in the token's organization."
+          },
+          "403": {
+            "description": "The token lacks `write:marketing`, or its user cannot manage Marketing on this event."
+          },
+          "404": {
+            "description": "No channel with this id in this event."
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/livestream/reports": {
+      "get": {
+        "operationId": "get-livestream-reports",
+        "summary": "Get the event's Livestream session reports",
+        "description": "One row per streamed session across the event's channels: channel, start and end, unique viewers, peak\nconcurrent viewers, live and on-demand viewer hours, average watch minutes, viewer hours by quality,\nplayer errors, and `recording_media_item_id`. Each channel recording is split per agenda session, so\nevery session gets its own recording; `recording_media_item_id` is that recording's id, or `null` until\nit is ready. Requires `read:marketing`.\n",
+        "tags": [
+          "Livestream channels"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The session reports.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "reports": [
+                    {
+                      "session_id": "8c3e2d1a-4b5f-4e6a-9d7c-0b1a2c3d4e5f",
+                      "title": "Opening keynote: Care closer to home",
+                      "channel_name": "Main stage",
+                      "starts_at": "2027-03-09T15:00:00.000Z",
+                      "ends_at": "2027-03-09T16:00:00.000Z",
+                      "recording_media_item_id": "1c3e5a7b-9d1f-4b3d-8e5a-7c9e1b3d5f7a",
+                      "unique_viewers": 412,
+                      "peak_concurrent": 288,
+                      "live_viewer_hours": 236.5,
+                      "on_demand_viewer_hours": 41.2,
+                      "avg_watch_minutes": 34,
+                      "session_minutes": 60,
+                      "player_errors": 3
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or an event that is not in the token's organization."
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/livestream/usage": {
+      "get": {
+        "operationId": "get-livestream-usage",
+        "summary": "Get Livestream viewer-hour usage",
+        "description": "Viewer hours used against your organization's included allowance for the contract year. Livestream and\nLearning live sessions share one allowance; test streams never count. Includes the period, the\nallowance, hours used, when usage went over (or `null`), the split by product, and per event the live\nviewer hours, on-demand viewer hours and stream hours. Requires `read:marketing`.\n",
+        "tags": [
+          "Livestream channels"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Viewer-hour usage.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "period_start": "2027-01-01",
+                  "period_end": "2028-01-01",
+                  "allowance_viewer_hours": 5000,
+                  "used_viewer_hours": 1312.4,
+                  "over_allowance_at": null,
+                  "by_product": {
+                    "livestream_viewer_hours": 1180.9,
+                    "learning_live_viewer_hours": 131.5
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or an event that is not in the token's organization."
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/livestream/settings": {
+      "get": {
+        "operationId": "get-livestream-settings",
+        "summary": "Get the event's Livestream clip settings",
+        "description": "`approve_clips_first`: clips stay hidden on the speakers' share pages until someone approves them.\n`auto_send_clips_to_speakers`: email speakers their clips as soon as they are ready.\n`speaker_sends_unlocked` is `false` while automatic sending to speakers is on hold for all\norganizations; sending by hand still works. Requires `read:marketing`.\n",
+        "tags": [
+          "Livestream channels"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The event's settings.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "settings": {
+                    "approve_clips_first": true,
+                    "auto_send_clips_to_speakers": false,
+                    "speaker_sends_unlocked": false
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or an event that is not in the token's organization."
+          }
+        }
+      },
+      "put": {
+        "operationId": "update-livestream-settings",
+        "summary": "Change the event's Livestream clip settings",
+        "description": "Send `approve_clips_first` and/or `auto_send_clips_to_speakers`. Turning on\n`auto_send_clips_to_speakers` answers `409` while automatic sending to speakers is on hold. Requires\n`write:marketing`.\n",
+        "tags": [
+          "Livestream channels"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "approve_clips_first": {
+                    "type": "boolean"
+                  },
+                  "auto_send_clips_to_speakers": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "approve_clips_first": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The changed settings."
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or an event that is not in the token's organization."
+          },
+          "403": {
+            "description": "The token lacks `write:marketing`, or its user cannot manage Marketing on this event."
+          },
+          "409": {
+            "description": "Automatic sending to speakers is on hold."
+          }
+        }
+      }
     }
   },
   "components": {
@@ -30180,6 +30736,16 @@
           "type": "integer"
         },
         "description": "The webinar's event id."
+      },
+      "LivestreamChannelId": {
+        "name": "channelId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": "The Livestream channel's `id`."
       },
       "LivestreamRoomId": {
         "name": "roomId",
@@ -30521,6 +31087,299 @@
       }
     },
     "schemas": {
+      "LivestreamChannel": {
+        "type": "object",
+        "description": "A Livestream channel. Never the stream key.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "event_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string",
+            "description": "The public page's handle: the name in lowercase with hyphens, then the first 8 characters of the id."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "main",
+              "breakout"
+            ]
+          },
+          "room": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "testing",
+              "live",
+              "ended"
+            ]
+          },
+          "on_air": {
+            "type": "boolean"
+          },
+          "ingest": {
+            "type": "object",
+            "properties": {
+              "rtmps_url": {
+                "type": "string",
+                "nullable": true
+              },
+              "srt_url": {
+                "type": "string",
+                "nullable": true
+              },
+              "stream_key_last4": {
+                "type": "string",
+                "nullable": true
+              },
+              "key_rotated_at": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              }
+            }
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Access, captions, `clips` (auto-clips), theme, layout and destinations."
+          },
+          "page_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "embed_code": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LivestreamViewerPage": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "event_name": {
+                "type": "string",
+                "nullable": true
+              },
+              "theme": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "layout": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "captions": {
+                "type": "boolean"
+              },
+              "access": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "description": "Who may watch, for example `public` or `registered`."
+                  },
+                  "denied": {
+                    "type": "object",
+                    "nullable": true,
+                    "additionalProperties": true,
+                    "description": "What a viewer who may not watch is shown."
+                  }
+                }
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "testing",
+              "live",
+              "ended"
+            ]
+          },
+          "now": {
+            "$ref": "#/components/schemas/LivestreamAgendaSession"
+          },
+          "next": {
+            "$ref": "#/components/schemas/LivestreamAgendaSession"
+          },
+          "agenda": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LivestreamAgendaSession"
+            }
+          },
+          "speaker": {
+            "nullable": true,
+            "description": "The speakers of the session on now."
+          },
+          "viewers": {
+            "type": "integer",
+            "description": "Viewers now, while live; else 0."
+          },
+          "on_demand": {
+            "type": "object",
+            "nullable": true,
+            "description": "After the stream, on a public channel only.",
+            "properties": {
+              "duration_seconds": {
+                "type": "number"
+              },
+              "chapters": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "at_seconds": {
+                      "type": "number"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "transcript": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "at_seconds": {
+                      "type": "number"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "clips": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "duration_seconds": {
+                      "type": "number"
+                    },
+                    "approved": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              },
+              "quotes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "speaker": {
+                      "type": "string"
+                    },
+                    "at_seconds": {
+                      "type": "number"
+                    },
+                    "approved": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "description": "The room's Q&A, pinned first; on a public channel only."
+          },
+          "chat": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "description": "The room's chat; on a public channel only."
+          },
+          "room_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        }
+      },
+      "LivestreamAgendaSession": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "live",
+              "holding"
+            ]
+          }
+        }
+      },
       "CreatePostSummary": {
         "type": "object",
         "properties": {
