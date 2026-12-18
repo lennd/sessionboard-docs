@@ -139,7 +139,7 @@ def livestream_flow():
     b += t(592, 192, "record · caption", "lbl on", "middle")
     # outcomes
     outs = [("Viewers", "player + captions"), ("Recording", "saved as it streams"),
-            ("Transcript", "speakers named"), ("Clips & quotes", "ready for review"),
+            ("Transcript", "speakers named"), ("Clips & quotes", "to speaker pages"),
             ("Content graph", "topics · people")]
     for i, (a, s) in enumerate(outs):
         y = 60 + i * 66
@@ -151,7 +151,7 @@ def livestream_flow():
                "which sends the program to Sessionboard over RTMPS on port 443 or SRT on port 9000. A backup encoder "
                "can reconnect with the same stream key. Sessionboard ingests, transcodes, records and captions the "
                "stream, then delivers it to viewers with captions, saves the recording, writes the transcript with "
-               "speakers named, prepares clips and quotes for review, and adds topics and people to the content graph.",
+               "speakers named, makes clips and quotes for speakers' share pages, and adds topics and people to the content graph.",
                b)
 
 
