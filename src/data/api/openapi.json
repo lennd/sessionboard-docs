@@ -19429,6 +19429,271 @@
         }
       }
     },
+    "/v1/event/{eventId}/portal-progress": {
+      "get": {
+        "operationId": "get-event-portal-progress",
+        "summary": "Get portal progress",
+        "description": "Who is outstanding across an event's portals: tasks, forms, file\nrequests and session items that are overdue or due within\n`due_soon_days` (7), counted per portal. It is the same list the daily\n\"Portal progress\" notification sends. Each portal carries the five\npeople most behind, and `summary_url` opens the admin Portals summary\nfiltered to that slice. Portals are sorted most overdue first, at most\n10. Contracts and disclosures are left out; the Portals summary still\nshows them.\n\nThe key's user must belong to the event and be allowed to read its\nportal tasks. Needs `read:events`. Read-only.\n",
+        "tags": [
+          "Portal Tasks"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "event_id": {
+                      "type": "integer"
+                    },
+                    "generated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "due_soon_days": {
+                      "type": "integer",
+                      "example": 7
+                    },
+                    "overdue_items": {
+                      "type": "integer"
+                    },
+                    "due_soon_items": {
+                      "type": "integer"
+                    },
+                    "people_behind": {
+                      "type": "integer",
+                      "description": "People with at least one overdue item."
+                    },
+                    "people_owing": {
+                      "type": "integer",
+                      "description": "People with an overdue or soon-due item."
+                    },
+                    "truncated": {
+                      "type": "boolean",
+                      "description": "When `true` the counts are a floor; the summary link lists the rest."
+                    },
+                    "summary_path": {
+                      "type": "string"
+                    },
+                    "summary_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "portals": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "portal_id": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "`null` for items assigned directly rather than through a portal."
+                          },
+                          "name": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "assigned_directly": {
+                            "type": "boolean"
+                          },
+                          "overdue_items": {
+                            "type": "integer"
+                          },
+                          "due_soon_items": {
+                            "type": "integer"
+                          },
+                          "people": {
+                            "type": "integer"
+                          },
+                          "overdue_people": {
+                            "type": "array",
+                            "description": "The five people most behind in this portal.",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "overdue": {
+                                  "type": "integer"
+                                }
+                              }
+                            }
+                          },
+                          "summary_path": {
+                            "type": "string"
+                          },
+                          "summary_url": {
+                            "type": "string",
+                            "format": "uri"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "event_id": 6815,
+                  "generated_at": "2027-03-09T13:00:04.000Z",
+                  "due_soon_days": 7,
+                  "overdue_items": 5,
+                  "due_soon_items": 9,
+                  "people_behind": 3,
+                  "people_owing": 8,
+                  "truncated": false,
+                  "summary_path": "/event/6815/portals/summary?status=overdue",
+                  "summary_url": "https://app.sessionboard.com/event/6815/portals/summary?status=overdue",
+                  "portals": [
+                    {
+                      "portal_id": "1204",
+                      "name": "Northwind Speaker Portal",
+                      "assigned_directly": false,
+                      "overdue_items": 5,
+                      "due_soon_items": 6,
+                      "people": 7,
+                      "overdue_people": [
+                        {
+                          "id": "88214",
+                          "type": "contact",
+                          "name": "Dana Reyes",
+                          "overdue": 2
+                        }
+                      ],
+                      "summary_path": "/event/6815/portals/summary?status=overdue&portal=1204",
+                      "summary_url": "https://app.sessionboard.com/event/6815/portals/summary?status=overdue&portal=1204"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Insufficient scope, or the key's user cannot read this event's portal tasks."
+          },
+          "404": {
+            "description": "Event not found"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/portal-progress/notifications": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/EventId"
+        }
+      ],
+      "get": {
+        "operationId": "get-portal-progress-notifications",
+        "summary": "Get your Portal progress notification",
+        "description": "Whether the key's user gets the daily \"Portal progress\" notification\nfor this event, per channel, as delivery would decide it. It is off\nuntil someone opts in. Needs `read:events`.\n",
+        "tags": [
+          "Portal Tasks"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalProgressNotifications"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Insufficient scope, or the key's user cannot read this event's portal tasks."
+          },
+          "404": {
+            "description": "Event not found"
+          }
+        }
+      },
+      "put": {
+        "operationId": "set-portal-progress-notifications",
+        "summary": "Turn Portal progress on or off",
+        "description": "Turns the key's own \"Portal progress\" notification on or off per\nchannel, for this event (`scope` `event`, the default) or for every\nevent in the organization (`org`). It changes only the key user's own\npreference, the same one as Settings, Notifications. Give at least one\nof `in_app`, `email` or `slack`. Slack works only when the\norganization has connected the Slack app, and an organization policy\nthat enforces the notification is refused. Returns the effective\nsettings after the change. The email goes out once a day (13:00 UTC).\nNeeds `write:events`.\n",
+        "tags": [
+          "Portal Tasks"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "in_app": {
+                    "type": "boolean"
+                  },
+                  "email": {
+                    "type": "boolean"
+                  },
+                  "slack": {
+                    "type": "boolean"
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "event",
+                      "org"
+                    ],
+                    "default": "event"
+                  }
+                }
+              },
+              "example": {
+                "email": true,
+                "slack": true,
+                "scope": "org"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The settings after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalProgressNotifications"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No channel given (\"Give at least one of in_app, email, slack as true or false\"), or a value that is not a boolean."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Insufficient scope, or the key's user cannot read this event's portal tasks."
+          },
+          "404": {
+            "description": "Event not found"
+          }
+        }
+      }
+    },
     "/v1/products": {
       "get": {
         "operationId": "get-products",
@@ -25007,6 +25272,65 @@
               }
             }
           }
+        }
+      },
+      "PortalProgressNotifications": {
+        "type": "object",
+        "properties": {
+          "notification_type": {
+            "type": "string",
+            "example": "portal.progress"
+          },
+          "event_id": {
+            "type": "integer"
+          },
+          "due_soon_days": {
+            "type": "integer",
+            "example": 7
+          },
+          "channels": {
+            "type": "object",
+            "description": "Effective setting per channel. All `false` until someone opts in.",
+            "properties": {
+              "in_app": {
+                "type": "boolean"
+              },
+              "email": {
+                "type": "boolean"
+              },
+              "slack": {
+                "type": "boolean"
+              }
+            }
+          },
+          "email_cadence": {
+            "type": "string",
+            "enum": [
+              "immediate",
+              "digest"
+            ]
+          },
+          "slack_connected": {
+            "type": "boolean"
+          },
+          "org_policy": {
+            "type": "object",
+            "nullable": true,
+            "description": "The organization's policy for this notification, or `null`."
+          }
+        },
+        "example": {
+          "notification_type": "portal.progress",
+          "event_id": 6815,
+          "due_soon_days": 7,
+          "channels": {
+            "in_app": true,
+            "email": true,
+            "slack": false
+          },
+          "email_cadence": "digest",
+          "slack_connected": false,
+          "org_policy": null
         }
       },
       "PortalTask": {
