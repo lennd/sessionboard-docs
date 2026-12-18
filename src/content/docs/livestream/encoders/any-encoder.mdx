@@ -1,0 +1,81 @@
+---
+title: "Send a livestream from any RTMP or SRT encoder"
+description: "The universal settings for any encoder that can push RTMPS or SRT to a custom server: which value goes in which field, and how to join them when there is only one field."
+sidebar:
+  label: "Any RTMP or SRT encoder"
+  order: 0
+reviewed: "2026-12-17"
+---
+
+import { Tip, Steps, Step } from '@compat';
+
+Any encoder, app or switcher that can send to a "custom RTMP server" or an "SRT destination" can stream to Sessionboard. Field names differ between products, but every one asks for the same few values. Get them from the event team first, as described in [How Livestream works, for your AV partner](/livestream/av-partner-guide).
+
+## Connect over RTMPS
+
+RTMPS is RTMP inside TLS on port 443. It works through almost any venue firewall.
+
+| What the encoder calls it | What to paste |
+|---|---|
+| Server, URL, Server URL, Address, Stream URL, RTMP URL | `rtmps://a1b2c3d4e5f6.global-contribute.live-video.net:443/app/` |
+| Stream key, Key, Stream name, Stream, Stream ID | `sk_us-west-2_••••••••` |
+| Username, password, authentication | Leave empty |
+
+### When there is only one field
+
+Some tools take the address and key together. Join them with nothing in between, since the address already ends in `/`:
+
+`rtmps://a1b2c3d4e5f6.global-contribute.live-video.net:443/app/sk_us-west-2_••••••••`
+
+### When only two parts are allowed
+
+If the tool wants a server and a stream name and rejects the `:443`, keep the port and try again without the trailing slash. If it still refuses, send over SRT, or put a software encoder such as [OBS Studio](/livestream/encoders/obs-studio) between your switcher and Sessionboard.
+
+## Connect over SRT
+
+SRT runs over UDP on port 9000 and recovers lost packets, so it holds up on busy or long-distance networks. Your encoder is the **caller**; Sessionboard listens.
+
+| What the encoder calls it | What to enter |
+|---|---|
+| Mode, Connection type | Caller |
+| Host, Address, Destination URL | `a1b2c3d4e5f6.srt.live-video.net` (note `srt.` in the host, not `global-contribute.`) |
+| Port | `9000` |
+| Stream ID | The stream key, `sk_us-west-2_••••••••` |
+| Passphrase, Encryption passphrase | The passphrase shown with the SRT address |
+| Encryption, key length | On; leave the key length at the encoder's default unless the test fails |
+| Latency | Start at the encoder's default (often 120–500 ms); raise it on a lossy line |
+
+If your encoder takes a single SRT address, put everything in it:
+
+`srt://a1b2c3d4e5f6.srt.live-video.net:9000?streamid=sk_us-west-2_••••••••&passphrase=••••••••`
+
+## Encoder settings
+
+| Setting | Value |
+|---|---|
+| Video | H.264, High or Main profile, progressive |
+| Resolution and frame rate | `1920x1080` or `1280x720`, `30` fps constant |
+| Bitrate | `6 Mbps` CBR at 1080p, `3.5 Mbps` at 720p, never above `8.5 Mbps` |
+| Keyframe interval | `2` seconds |
+| Audio | AAC-LC, `48 kHz`, stereo, `160 kbps` |
+| Reconnect | Auto-reconnect on |
+
+<Tip>
+Sessionboard accepts encrypted ingest only. An encoder that can send only plain `rtmp://` cannot connect directly; route it through a software encoder that supports RTMPS or SRT.
+</Tip>
+
+## Test before show day
+
+<Steps>
+  <Step title="Start the stream">
+    Start the encoder and check the signal: the health badge on the **Stream** tab reaches **Healthy** (Learning), or **Check my signal** on the **Test** step shows **Receiving** (Marketing).
+  </Step>
+  <Step title="Compare the numbers">
+    The resolution, frame rate, bitrate and keyframe interval Sessionboard reports should match your settings.
+  </Step>
+  <Step title="Run the full checklist">
+    Watch on a phone, pull the cable, try the backup: see the [test-stream checklist](/livestream/av-partner-guide#test-stream-checklist).
+  </Step>
+</Steps>
+
+Ingest details checked against the Amazon IVS low-latency streaming documentation, December 2026: [streaming configuration](https://docs.aws.amazon.com/ivs/latest/LowLatencyUserGuide/streaming-config.html).

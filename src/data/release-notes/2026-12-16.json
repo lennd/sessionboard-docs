@@ -1,0 +1,141 @@
+{
+  "date": "2026-12-16",
+  "entries": [
+    {
+      "id": "grip-speaker-sync-update-existing",
+      "title": "Grip speaker sync now updates already-registered speakers instead of failing with \"email already exists\"",
+      "summary": "Grip speaker syncs previously failed with an **email already exists in event** error (Grip 412) for speakers already registered in the Grip container, blocking all profile updates since late November 2026. The sync now correctly identifies those speakers and routes them to the update path. Large batches of new speakers also no longer fail with a **unable to achieve a quorum** Redis lock error when registering many speakers at once.",
+      "article": "/apps/grip-integration",
+      "kind": "fixed",
+      "module": "Apps",
+      "features": [],
+      "availability": "everyone",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "event",
+        "path": "Apps → Grip → Sync sessions and speakers"
+      },
+      "permissions": [
+        "event.integrations.sync"
+      ],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "Any event using the Grip integration that ran a speaker sync after late November 2026 would have seen all mapped speakers fail instead of being updated. This fix restores normal sync behavior so speaker profile changes (bio, title, etc.) flow through to Grip reliably, and large first-time syncs of 20+ speakers complete without lock errors.",
+      "internal": {
+        "cs_action": {
+          "kind": "reach_out",
+          "note": "All Grip orgs in prod-us and prod-eu were affected. Speaker profile updates have not run since ~2026-11-21 (prod-us) or ~2026-11-25 (prod-eu). Customers may need to re-run a manual sync to push any changes made during the outage window."
+        },
+        "when_to_bring_up": "When a Grip customer reports sync failures, 'email already exists' errors in integration logs, or notices speaker profiles in Grip are stale since late November 2026.",
+        "who_should_get_it": "Any customer with an active Grip integration — affects every Grip org in prod-us and prod-eu.",
+        "staff_path": "Event → Apps → Grip → integration logs (grip-manual-event-sync)",
+        "gotchas": "No profile updates (PATCH calls) ran in Grip for any org between ~2026-11-21 and the deploy date of this fix. Customers should trigger a manual sync after the fix is live to catch up. The 10 speakers on event 6129 with no mapping but already in Grip are handled via linkExistingContacts when overwrite_grip_records is enabled.",
+        "talk_track": "A change on Grip's side in late November broke how Sessionboard looked up whether a speaker was already registered, causing every speaker to look 'new' and fail on insert. The fix uses a direct per-speaker lookup endpoint that works correctly, and speaker updates are flowing again.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The guide should note that the sync uses a direct per-speaker container lookup and that large batches of new speakers are registered with bounded concurrency to avoid lock errors.",
+          "why_use_it": null,
+          "at": "2026-12-16T17:15:28.280Z"
+        }
+      },
+      "related": [
+        "/integrations/integration-readiness",
+        "/integrations/what-syncs"
+      ],
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#6161"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": "2026-12-18",
+          "eu": "2026-12-18",
+          "me": "2026-12-18"
+        },
+        "announced_at": null,
+        "emailed_at": "2026-12-18"
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "product": "platform",
+      "platform": false
+    },
+    {
+      "id": "portals-summary-portal-names-and-brand-coverage",
+      "title": "Portals summary and brand coverage report now use the correct portal name",
+      "summary": "The **Portals** summary now labels each portal by its portal name (as shown in the Portals list) instead of its welcome title, so events with multiple portals that share the same welcome message are easy to tell apart. Separately, light events created with a full-width portal hero no longer appear as having a **Portal appearance** override in brand coverage reports.",
+      "article": "/portals/portals-summary",
+      "related": [
+        "/portals/portals-101",
+        "/portals/creating-custom-portals"
+      ],
+      "kind": "fixed",
+      "module": "Portals",
+      "features": [
+        "new_portals"
+      ],
+      "availability": "everyone",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "event",
+        "path": "Portals → Summary"
+      },
+      "permissions": [
+        "event.portals.read"
+      ],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "Events with several portals that all share a welcome title like \"Welcome to CRS Scottsdale!\" can now distinguish portals in the summary, the By portal breakdown, and the Portal filter — each row shows the unique portal name instead of the repeated welcome text. Light events no longer show a false brand override, keeping brand coverage reports accurate.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "When a customer reports that all portals look identical in the Portals summary, or that light events are incorrectly flagged as having a Portal appearance override in brand coverage (SB-12085, SB-12083).",
+        "who_should_get_it": "Any customer running multiple portals on one event, or any customer using light events who reviews brand coverage.",
+        "staff_path": "Event → Portals → Summary",
+        "gotchas": "The fix falls back to the welcome title if no portal name is set, so portals without a distinct name still show the title.",
+        "talk_track": "The summary now uses the name you gave each portal in the Portals list, making it easy to spot which portal has outstanding tasks even when every portal shares the same welcome message.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The guide should note that the summary uses the portal name (not the welcome title) and falls back to the title only when no name is set.",
+          "why_use_it": "null",
+          "at": "2026-12-16T14:12:28.660Z"
+        }
+      },
+      "product": "platform",
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#6082"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": "2026-12-18",
+          "eu": "2026-12-18",
+          "me": "2026-12-18"
+        },
+        "announced_at": null,
+        "emailed_at": "2026-12-18"
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    }
+  ]
+}

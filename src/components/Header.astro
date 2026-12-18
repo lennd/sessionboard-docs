@@ -19,7 +19,7 @@ import ThemeSelect from 'virtual:starlight/components/ThemeSelect';
 import { apiProductAt, builtProducts } from '../lib/api-docs/data';
 import { PLATFORM } from '../lib/api-docs/products.mjs';
 import site from '../../site.json';
-import { academyOpen } from '../lib/academy.mjs';
+import { academyOpen, academyUrl } from '../lib/academy.mjs';
 
 const shouldRenderSearch =
 	config.pagefind || config.components.Search !== '@astrojs/starlight/components/Search.astro';
@@ -52,9 +52,14 @@ const tabs = [
 	{ label: 'API Docs', short: 'API', href: `${suiteProduct.base}?via=all`, current: Boolean(onApi) },
 	{ label: 'Skills', short: 'Skills', href: '/skills', current: onSkills },
 	// Shown once the Academy is open (site.json `academy.open`), and always on /academy itself.
+	// With its own domain (site.json `academy.url`) the tab links straight to the Learning Site.
+	// While closed, staff (super users) still get a tab to it; worker.js strips
+	// `data-staff-only` elements for everyone else.
 	...(academyOpen(site) || onAcademy
-		? [{ label: 'Academy', short: 'Academy', href: '/academy', current: onAcademy }]
-		: []),
+		? [{ label: 'Academy', short: 'Academy', href: academyUrl(site) || '/academy', current: onAcademy && !academyUrl(site) }]
+		: site.academy?.url
+			? [{ label: 'Academy', short: 'Academy', href: site.academy.url, current: false, staffOnly: true }]
+			: []),
 ];
 ---
 
@@ -64,9 +69,12 @@ const tabs = [
 		<nav class="sb-top-tabs print:hidden" aria-label="Documentation">
 			{
 				tabs.map((t) => (
-					<a href={t.href} aria-current={t.current ? 'page' : undefined} aria-label={t.label} data-tab={t.short.toLowerCase()}>
+					<a href={t.href} aria-current={t.current ? 'page' : undefined} aria-label={t.staffOnly ? `${t.label} (Sessionboard staff only)` : t.label} title={t.staffOnly ? 'Only Sessionboard staff (super users) see this tab' : undefined} data-tab={t.short.toLowerCase()} data-staff-only={t.staffOnly ? '' : undefined}>
 						<span class="sb-tab-long">{t.label}</span>
 						<span class="sb-tab-short" aria-hidden="true">{t.short}</span>
+						{t.staffOnly && (
+							<svg class="sb-tab-lock" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+						)}
 					</a>
 				))
 			}
@@ -180,6 +188,11 @@ const tabs = [
 		height: 2px;
 		border-radius: 2px;
 		background: var(--sl-color-text-accent);
+	}
+	.sb-tab-lock {
+		flex-shrink: 0;
+		margin-inline-start: 0.3rem;
+		vertical-align: -0.125em;
 	}
 	.sb-tab-short {
 		display: none;
