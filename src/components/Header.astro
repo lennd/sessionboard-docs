@@ -52,9 +52,13 @@ const tabs = [
 	{ label: 'API Docs', short: 'API', href: `${suiteProduct.base}?via=all`, current: Boolean(onApi) },
 	{ label: 'Skills', short: 'Skills', href: '/skills', current: onSkills },
 	// Shown once the Academy is open (site.json `academy.open`), and always on /academy itself.
+	// Until then, staff (super users) get a tab to our Academy Learning Site (site.json
+	// `academy.url`); worker.js strips `data-staff-only` elements for everyone else.
 	...(academyOpen(site) || onAcademy
 		? [{ label: 'Academy', short: 'Academy', href: '/academy', current: onAcademy }]
-		: []),
+		: site.academy?.url
+			? [{ label: 'Academy', short: 'Academy', href: site.academy.url, current: false, staffOnly: true }]
+			: []),
 ];
 ---
 
@@ -64,7 +68,7 @@ const tabs = [
 		<nav class="sb-top-tabs print:hidden" aria-label="Documentation">
 			{
 				tabs.map((t) => (
-					<a href={t.href} aria-current={t.current ? 'page' : undefined} aria-label={t.label} data-tab={t.short.toLowerCase()}>
+					<a href={t.href} aria-current={t.current ? 'page' : undefined} aria-label={t.label} data-tab={t.short.toLowerCase()} data-staff-only={t.staffOnly ? '' : undefined}>
 						<span class="sb-tab-long">{t.label}</span>
 						<span class="sb-tab-short" aria-hidden="true">{t.short}</span>
 					</a>

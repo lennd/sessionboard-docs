@@ -1,0 +1,83 @@
+---
+title: "Send a livestream from OBS Studio"
+description: "Field-by-field settings to send OBS Studio to a Sessionboard livestream over RTMPS or SRT."
+sidebar:
+  label: "OBS Studio"
+  order: 1
+reviewed: "2026-12-17"
+---
+
+import { Note, Tip, Warning, Steps, Step } from '@compat';
+
+OBS Studio is free, runs on Windows, macOS and Linux, and can send either RTMPS or SRT. Before you start, get the ingest address and stream key from the event team, as described in [How Livestream works, for your AV partner](/livestream/av-partner-guide).
+
+| | OBS Studio |
+|---|---|
+| RTMPS (port 443) | Test it on your test stream |
+| SRT (port 9000) | Yes |
+| Where to set quality | Settings › Output (Advanced), Video and Audio |
+| Plan or admin needed | None |
+
+## Connect over RTMPS
+
+<Steps>
+  <Step title="Open the stream settings">
+    Click **Settings**, then **Stream**.
+  </Step>
+  <Step title="Pick a custom service">
+    Set **Service** to **Custom...**.
+  </Step>
+  <Step title="Paste the address and key">
+    Paste the RTMPS address into **Server** and the stream key into **Stream Key**, then click **Apply**.
+  </Step>
+</Steps>
+
+| Field | Value |
+|---|---|
+| Service | Custom... |
+| Server | `rtmps://a1b2c3d4e5f6.global-contribute.live-video.net:443/app/` |
+| Stream Key | `sk_us-west-2_••••••••` |
+
+## Connect over SRT
+
+SRT holds up better on a busy venue network. Use caller mode; Sessionboard listens.
+
+<Steps>
+  <Step title="Pick a custom service">
+    In **Settings › Stream**, set **Service** to **Custom...**.
+  </Step>
+  <Step title="Paste one SRT address">
+    Paste the full SRT address, with the stream ID and passphrase in it, into **Server**. Leave **Stream Key** empty.
+  </Step>
+</Steps>
+
+| Field | Value |
+|---|---|
+| Service | Custom... |
+| Server | `srt://a1b2c3d4e5f6.srt.live-video.net:9000?streamid=sk_us-west-2_••••••••&passphrase=••••••••` |
+| Stream Key | leave empty |
+
+## Encoder settings
+
+Use the [recommended settings](/livestream/av-partner-guide#recommended-encoder-settings) wherever OBS Studio lets you set them.
+
+| Where | What to set |
+|---|---|
+| Settings › Output | Set **Output Mode** to **Advanced**. On **Streaming**: **Rate Control** `CBR`, **Bitrate** `6000 Kbps`, **Keyframe Interval** `2 s`, **Profile** `high`. |
+| Settings › Video | **Output (Scaled) Resolution** `1920x1080`, **Common FPS Values** `30`. |
+| Settings › Audio | **Sample Rate** `48 kHz`, **Channels** `Stereo`. Set the audio bitrate to `160` on **Output › Audio**. |
+
+## Test before show day
+
+Start the stream, then check the channel's health in Sessionboard: it should show the stream as received, at the resolution and bitrate you set, with a 2 second keyframe interval. Run the full [test-stream checklist](/livestream/av-partner-guide#test-stream-checklist).
+
+<Tip>
+If OBS Studio will not connect to the `rtmps://` address, check that `:443` is in it, then try SRT. Sessionboard accepts encrypted ingest only (RTMPS or SRT), never plain `rtmp://`.
+</Tip>
+
+## Things to know
+
+- If OBS asks for a stream key with an SRT address, leave the field empty; the key is already in the address as the stream ID.
+- Run **Tools › Auto-Configuration Wizard** only to check upload speed. Set the values above by hand afterward.
+
+Checked against the vendor's documentation, December 2026: [OBS SRT streaming guide](https://obsproject.com/kb/srt-protocol-streaming-guide). Menu names can change between versions.
