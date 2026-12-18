@@ -175,7 +175,7 @@
     },
     {
       "name": "Peer Recognition",
-      "description": "Early access. Peer Recognition and the Pathways Network on a Platform Awards program: settings, the people on the peer-nominated list, seconds, who nominated whom, the map, moderation, growth and the sign-in wall. Paths start at `/v1/organization/{orgId}/awards/programs/{programId}/recognition`. Reads need `read:awards`, writes `write:awards`. Off for every organization until Sessionboard turns it on; turning it on through the API returns `403 staff_only`."
+      "description": "Early access. Peer Recognition and the Pathways Network on a Platform Awards program: settings, the people on the peer-nominated list, seconds, who nominated whom, the map, moderation, growth, the sign-in wall and discussions (topics, moderation, the supervised community manager inbox and the weekly digest preview). Paths start at `/v1/organization/{orgId}/awards/programs/{programId}/recognition`. Reads need `read:awards`, writes `write:awards`. Off for every organization until Sessionboard turns it on; turning it on through the API returns `403 staff_only`."
     }
   ],
   "paths": {
@@ -25419,6 +25419,1335 @@
         }
       }
     },
+    "/v1/organization/{orgId}/awards/programs/{programId}/recognition/discussions": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AwardsOrgId"
+        },
+        {
+          "$ref": "#/components/parameters/AwardsProgramId"
+        }
+      ],
+      "get": {
+        "operationId": "get-network-discussions",
+        "summary": "Get discussions",
+        "description": "Discussions activity for the program: threads, replies, posters this week, topic followers, and what waits in moderation and the agent inbox. Requires `read:awards`. **Early access**: discussions are off until Sessionboard turns them on for the program.",
+        "tags": [
+          "Peer Recognition"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `read:awards`, or the caller can't see this program",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program not found, in another organization, or discussions are off (`discussions_off`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/awards/programs/{programId}/recognition/discussions/topics": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AwardsOrgId"
+        },
+        {
+          "$ref": "#/components/parameters/AwardsProgramId"
+        }
+      ],
+      "get": {
+        "operationId": "list-network-topics",
+        "summary": "List topics",
+        "description": "Every topic, including automatic ones for groups, events and shows, with thread and follower counts. Requires `read:awards`. **Early access**: discussions are off until Sessionboard turns them on for the program.",
+        "tags": [
+          "Peer Recognition"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "topics": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/NetworkTopic"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `read:awards`, or the caller can't see this program",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program not found, in another organization, or discussions are off (`discussions_off`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "create-network-topic",
+        "summary": "Create a topic",
+        "description": "Adds a topic members can follow and post in. Requires `write:awards`. **Early access**: discussions are off until Sessionboard turns them on for the program.",
+        "tags": [
+          "Peer Recognition"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "description": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 300
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              },
+              "example": {
+                "name": "Clinical education",
+                "description": "Teaching methods that stick."
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `write:awards`, or the caller can't manage this program",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program not found, in another organization, or discussions are off (`discussions_off`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/awards/programs/{programId}/recognition/discussions/topics/{topicId}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AwardsOrgId"
+        },
+        {
+          "$ref": "#/components/parameters/AwardsProgramId"
+        }
+      ],
+      "put": {
+        "operationId": "update-network-topic",
+        "summary": "Update, lock or archive a topic",
+        "description": "Send only the fields you are changing. `locked: true` stops new posts; `archived: true` hides the topic from members. Requires `write:awards`. **Early access**: discussions are off until Sessionboard turns them on for the program.",
+        "tags": [
+          "Peer Recognition"
+        ],
+        "parameters": [
+          {
+            "name": "topicId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The topic ID."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "description": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 300
+                  },
+                  "locked": {
+                    "type": "boolean"
+                  },
+                  "archived": {
+                    "type": "boolean"
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000
+                  }
+                }
+              },
+              "example": {
+                "locked": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `write:awards`, or the caller can't manage this program",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program not found, in another organization, or discussions are off (`discussions_off`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/awards/programs/{programId}/recognition/discussions/moderation": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AwardsOrgId"
+        },
+        {
+          "$ref": "#/components/parameters/AwardsProgramId"
+        }
+      ],
+      "get": {
+        "operationId": "get-network-moderation",
+        "summary": "Get the moderation queue",
+        "description": "Posts held by the safety rules and posts members reported, with the reason. Requires `read:awards`. **Early access**: discussions are off until Sessionboard turns them on for the program.",
+        "tags": [
+          "Peer Recognition"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "description": "Most rows to return."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `read:awards`, or the caller can't see this program",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program not found, in another organization, or discussions are off (`discussions_off`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "moderate-network",
+        "summary": "Moderate a post or member",
+        "description": "Acts on a post, a report or a member. `mute` takes `days` (default 7). Every action is recorded in the audit trail. Requires `write:awards`. **Early access**: discussions are off until Sessionboard turns them on for the program.",
+        "tags": [
+          "Peer Recognition"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "remove",
+                      "restore",
+                      "approve",
+                      "pin",
+                      "unpin",
+                      "lock",
+                      "unlock",
+                      "mute",
+                      "unmute",
+                      "ban",
+                      "unban",
+                      "resolve_report",
+                      "dismiss_report"
+                    ]
+                  },
+                  "post_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "visitor_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The member, for mute, unmute, ban and unban."
+                  },
+                  "report_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 500
+                  },
+                  "days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 365
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              },
+              "example": {
+                "action": "approve",
+                "post_id": "0b7a9d0e-5c2f-4e8b-9d31-6a2f4c1e8b70"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `write:awards`, or the caller can't manage this program",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program not found, in another organization, or discussions are off (`discussions_off`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`invalid_action`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/awards/programs/{programId}/recognition/discussions/audit": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AwardsOrgId"
+        },
+        {
+          "$ref": "#/components/parameters/AwardsProgramId"
+        }
+      ],
+      "get": {
+        "operationId": "list-network-audit",
+        "summary": "List the audit trail",
+        "description": "Moderation and agent decisions, newest first: who did what, and when. Requires `read:awards`. **Early access**: discussions are off until Sessionboard turns them on for the program.",
+        "tags": [
+          "Peer Recognition"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "description": "Most rows to return."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `read:awards`, or the caller can't see this program",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program not found, in another organization, or discussions are off (`discussions_off`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/awards/programs/{programId}/recognition/discussions/agent/proposals": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AwardsOrgId"
+        },
+        {
+          "$ref": "#/components/parameters/AwardsProgramId"
+        }
+      ],
+      "get": {
+        "operationId": "list-network-agent-proposals",
+        "summary": "List community manager proposals",
+        "description": "What the community manager proposed. Pending proposals wait for an admin: nothing posts until one is approved. Requires `read:awards`. **Early access**: discussions are off until Sessionboard turns them on for the program.",
+        "tags": [
+          "Peer Recognition"
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "approved",
+                "rejected",
+                "all"
+              ],
+              "default": "pending"
+            },
+            "description": "Proposal state."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "description": "Most rows to return."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "agent": {
+                          "type": "object",
+                          "description": "Whether the community manager can run (on, AI allowed, mode)."
+                        },
+                        "counts": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "integer"
+                          },
+                          "description": "Proposals by status."
+                        },
+                        "proposals": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/NetworkProposal"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `read:awards`, or the caller can't see this program",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program not found, in another organization, or discussions are off (`discussions_off`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "create-network-agent-proposal",
+        "summary": "Propose a post",
+        "description": "Adds a proposal to the community manager inbox, for example from your own agent. It always waits for an admin to approve; it never posts on its own. A `flag` names the `post_id` and the `action` to take. Requires `write:awards`. **Early access**: discussions are off until Sessionboard turns them on for the program.",
+        "tags": [
+          "Peer Recognition"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "prompt",
+                      "answer",
+                      "summary",
+                      "nudge",
+                      "flag",
+                      "welcome"
+                    ]
+                  },
+                  "topic_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "parent_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The thread being replied to."
+                  },
+                  "post_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "For `flag`: the post to act on."
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "body": {
+                    "type": "string",
+                    "maxLength": 8000
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 500
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "remove",
+                      "lock"
+                    ]
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "api",
+                      "mcp"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              "example": {
+                "kind": "prompt",
+                "topic_id": "6e1c2b7a-3d4f-4a9e-8b2c-1f0d9e7a6c54",
+                "title": "What changed your teaching this year?",
+                "body": "Share one method that stuck with your learners.",
+                "source": "api"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `write:awards`, or the caller can't manage this program",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program not found, in another organization, or discussions are off (`discussions_off`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`invalid_kind`, `post_required`, `body_required` or `title_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/awards/programs/{programId}/recognition/discussions/agent/run": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AwardsOrgId"
+        },
+        {
+          "$ref": "#/components/parameters/AwardsProgramId"
+        }
+      ],
+      "post": {
+        "operationId": "run-network-agent",
+        "summary": "Run the community manager",
+        "description": "Has the community manager look for work now and add proposals to the inbox. Nothing posts. Never runs when AI is off for the organization. Requires `write:awards`. **Early access**: discussions are off until Sessionboard turns them on for the program.",
+        "tags": [
+          "Peer Recognition"
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "jobs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "welcome",
+                        "prompts",
+                        "summaries",
+                        "answers",
+                        "intros",
+                        "flags",
+                        "nudges"
+                      ]
+                    },
+                    "description": "Limit the run to these jobs. Default: the jobs turned on in settings."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `write:awards`, or the caller can't manage this program",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program not found, in another organization, or discussions are off (`discussions_off`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/awards/programs/{programId}/recognition/discussions/agent/proposals/{proposalId}/decision": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AwardsOrgId"
+        },
+        {
+          "$ref": "#/components/parameters/AwardsProgramId"
+        }
+      ],
+      "post": {
+        "operationId": "decide-network-agent-proposal",
+        "summary": "Approve or reject a proposal",
+        "description": "`approve` posts the proposal, with your `edits` if you send them; `reject` discards it. Each proposal is decided once. Requires `write:awards`. **Early access**: discussions are off until Sessionboard turns them on for the program.",
+        "tags": [
+          "Peer Recognition"
+        ],
+        "parameters": [
+          {
+            "name": "proposalId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The proposal ID."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "reject"
+                    ]
+                  },
+                  "edits": {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "maxLength": 160
+                      },
+                      "body": {
+                        "type": "string",
+                        "maxLength": 8000
+                      }
+                    }
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              },
+              "example": {
+                "action": "approve",
+                "edits": {
+                  "body": "Welcome, Amara. Glad you are here."
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "approved",
+                            "rejected"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `write:awards`, or the caller can't manage this program",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program not found, in another organization, or discussions are off (`discussions_off`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already decided (`already_decided`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`invalid_action`, `topic_gone` or `thread_gone`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/awards/programs/{programId}/recognition/discussions/digest/members": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AwardsOrgId"
+        },
+        {
+          "$ref": "#/components/parameters/AwardsProgramId"
+        }
+      ],
+      "get": {
+        "operationId": "list-network-digest-members",
+        "summary": "List members for a digest preview",
+        "description": "The most active members, to pick one for a digest preview. Requires `read:awards`. **Early access**: discussions are off until Sessionboard turns them on for the program.",
+        "tags": [
+          "Peer Recognition"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 12
+            },
+            "description": "Most rows to return."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "members": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "full_name": {
+                                "type": "string"
+                              },
+                              "organization": {
+                                "type": "string"
+                              },
+                              "posts": {
+                                "type": "integer"
+                              },
+                              "follows": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `read:awards`, or the caller can't see this program",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program not found, in another organization, or discussions are off (`discussions_off`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/awards/programs/{programId}/recognition/discussions/digest/{memberId}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AwardsOrgId"
+        },
+        {
+          "$ref": "#/components/parameters/AwardsProgramId"
+        }
+      ],
+      "get": {
+        "operationId": "preview-network-digest",
+        "summary": "Preview a member's weekly digest",
+        "description": "Builds one member's weekly digest as a preview. Nothing is emailed: `will_send` is always `false`. `would_send` and `skip_reason` say whether it would go out on the next send day. Requires `read:awards`. **Early access**: discussions are off until Sessionboard turns them on for the program.",
+        "tags": [
+          "Peer Recognition"
+        ],
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The member ID."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "member": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "full_name": {
+                              "type": "string"
+                            },
+                            "organization": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "frequency": {
+                          "type": "string",
+                          "enum": [
+                            "weekly",
+                            "biweekly",
+                            "off"
+                          ]
+                        },
+                        "send_day": {
+                          "type": "string"
+                        },
+                        "will_send": {
+                          "type": "boolean",
+                          "const": false
+                        },
+                        "would_send": {
+                          "type": "boolean"
+                        },
+                        "skip_reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "digest_off",
+                            "unsubscribed",
+                            "banned",
+                            "nothing_new",
+                            null
+                          ]
+                        },
+                        "preview_only": {
+                          "type": "boolean",
+                          "const": true
+                        },
+                        "subject": {
+                          "type": "string"
+                        },
+                        "html": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        },
+                        "sections": {
+                          "type": "object",
+                          "properties": {
+                            "top_threads": {
+                              "type": "array",
+                              "items": {
+                                "type": "object"
+                              }
+                            },
+                            "for_you": {
+                              "type": "array",
+                              "items": {
+                                "type": "object"
+                              }
+                            },
+                            "new_people": {
+                              "type": "array",
+                              "items": {
+                                "type": "object"
+                              }
+                            },
+                            "milestones": {
+                              "type": "array",
+                              "items": {
+                                "type": "object"
+                              }
+                            },
+                            "badges": {
+                              "type": "array",
+                              "items": {
+                                "type": "object"
+                              }
+                            },
+                            "events": {
+                              "type": "array",
+                              "items": {
+                                "type": "object"
+                              }
+                            },
+                            "episodes": {
+                              "type": "array",
+                              "items": {
+                                "type": "object"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `read:awards`, or the caller can't see this program",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program not found, in another organization, or discussions are off (`discussions_off`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/organization/{orgId}/awards/programs/{programId}/rounds/{roundId}/submissions/{submissionId}/packet": {
       "parameters": [
         {
@@ -29072,6 +30401,82 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "NetworkTopic": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "description": "Your own topic, or an automatic one (group, event, show, introductions)."
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "locked": {
+            "type": "boolean"
+          },
+          "followers": {
+            "type": "integer"
+          },
+          "threads": {
+            "type": "integer"
+          },
+          "following": {
+            "type": "boolean"
+          },
+          "last_activity_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "NetworkProposal": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "prompt",
+              "answer",
+              "summary",
+              "nudge",
+              "flag",
+              "welcome"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ]
           },
           "created_at": {
             "type": [
