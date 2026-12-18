@@ -15423,7 +15423,7 @@
       "post": {
         "operationId": "create-field",
         "summary": "Create a custom field",
-        "description": "Create a new custom field for an event module. Requires the `write:fields` scope.",
+        "description": "Create a custom field definition on one of an event's modules. Requires the `write:fields` scope.\n\n**Which module.** Send `module` as `session`, `contact` or `account`. Sessions, Speakers and other people (Contacts) and companies (Accounts, which hold sponsors and exhibitors) each have their own set of fields. This is a name, not an ID: you never look up a module ID to create a field. The field list returns the module's ID as `module_id` on every field it describes, which is read-only.\n\n**Which scope.** By default (`scope: event`) the field exists on this event only. Send `scope: global` to create it for every event in your organization.\n\n**Which type.** `type` is one of the values in the table below, written exactly as shown. The type cannot be changed after the field exists; to switch, create a new field and delete the old one.\n\n| `type` | Holds | Write a value as |\n|---|---|---|\n| `text` | One line of text | string |\n| `textarea` | Long text | string |\n| `number` | A number | number |\n| `currency` | An amount of money | number |\n| `email` | An email address | string |\n| `phone` | A phone number | string |\n| `url` | A web address | string |\n| `datetime` | A date and time | ISO 8601 string |\n| `checkbox` | Yes or no | `true` or `false` |\n| `dropdown` | One choice from a list of options | the option's `value`, as a string |\n| `multiple_select` | Several choices from a list of options | the options' `value`s |\n| `tree` | Choices from a nested list (parent and child options) | an array of option IDs or full paths such as `\"Parent > Child\"` |\n\n**Dropdown, multiple-select and tree options.** Send the choices in `settings.options`, an array in the order they should appear. Each option is `{ \"id\": \"<UUID>\", \"value\": \"Label\" }`; the `value` is the text people see and the text you send when you write a value. Give every option an `id` (any new UUID): it is how a rename is told apart from removing one option and adding another. Tree options also carry `\"parentId\"` (the `id` of the parent option, or omitted for a top-level option). To let people add options themselves when they submit a value, set `settings.allowNewOptions` to `true`. The server stores `settings` as sent and does not check it, so check your own request before you send it.\n\nTo change the options later, see [Update a custom field](#tag/Field-Writes/operation/update-field).\n",
         "tags": [
           "Field Writes"
         ],
@@ -15434,7 +15434,257 @@
             "required": true,
             "schema": {
               "type": "integer"
+            },
+            "description": "The event ID."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "module",
+                  "internal_name",
+                  "name",
+                  "type"
+                ],
+                "properties": {
+                  "module": {
+                    "type": "string",
+                    "enum": [
+                      "session",
+                      "contact",
+                      "account"
+                    ],
+                    "description": "The module the field belongs to. Sessions, Contacts (speakers and other people) or Accounts (sponsor and exhibitor companies)."
+                  },
+                  "internal_name": {
+                    "type": "string",
+                    "description": "The key you use in API payloads and filters, for example `av_needs`. Must be unique within the module for your organization and this event. Cannot be changed afterward.",
+                    "example": "av_needs"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "The label people see in Sessionboard, for example `AV needs`.",
+                    "example": "AV needs"
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "number",
+                      "email",
+                      "datetime",
+                      "dropdown",
+                      "multiple_select",
+                      "tree",
+                      "checkbox",
+                      "textarea",
+                      "phone",
+                      "url",
+                      "currency"
+                    ],
+                    "description": "The field type. See the table above. Cannot be changed after creation."
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "event",
+                      "global"
+                    ],
+                    "default": "event",
+                    "description": "`event` creates the field on this event only; `global` creates it for every event in your organization."
+                  },
+                  "settings": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "Type-specific settings. For `dropdown`, `multiple_select` and `tree`, `options` holds the choices and `allowNewOptions` lets people add their own.",
+                    "properties": {
+                      "options": {
+                        "type": "array",
+                        "description": "The choices, in display order.",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "value"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "description": "A stable ID you generate. Keep it when you rename the option."
+                            },
+                            "value": {
+                              "type": "string",
+                              "description": "The label, and the text you send when you write a value."
+                            },
+                            "parentId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "description": "Tree fields only. The `id` of the parent option; leave out for a top-level option."
+                            }
+                          }
+                        }
+                      },
+                      "allowNewOptions": {
+                        "type": "boolean",
+                        "description": "Dropdown and multiple-select fields only. When `true`, a value that is not yet an option is added as one."
+                      }
+                    }
+                  }
+                }
+              },
+              "examples": {
+                "text": {
+                  "summary": "A text field on sessions",
+                  "value": {
+                    "module": "session",
+                    "internal_name": "av_needs",
+                    "name": "AV needs",
+                    "type": "text"
+                  }
+                },
+                "dropdown": {
+                  "summary": "A dropdown with three options",
+                  "value": {
+                    "module": "session",
+                    "internal_name": "audience_level",
+                    "name": "Audience level",
+                    "type": "dropdown",
+                    "settings": {
+                      "options": [
+                        {
+                          "id": "6f1d2b64-6a1c-4e1b-9a0a-0f3d3a1e5c01",
+                          "value": "Beginner"
+                        },
+                        {
+                          "id": "0c9d41a7-37b6-4b5f-8d0e-6d2a0e3f7b02",
+                          "value": "Intermediate"
+                        },
+                        {
+                          "id": "b5a7c8e2-9e4f-4f53-a1c7-2f6b9d8e4c03",
+                          "value": "Advanced"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "multiple_select": {
+                  "summary": "A multiple-select field on contacts that lets people add options",
+                  "value": {
+                    "module": "contact",
+                    "internal_name": "dietary_needs",
+                    "name": "Dietary needs",
+                    "type": "multiple_select",
+                    "scope": "global",
+                    "settings": {
+                      "allowNewOptions": true,
+                      "options": [
+                        {
+                          "id": "3a2e7f19-5c0b-4d6e-8a41-9b7c1d2e0f04",
+                          "value": "Vegetarian"
+                        },
+                        {
+                          "id": "8d4b6c20-1f3e-4a7d-b5c9-0e2f1a3b6d05",
+                          "value": "Gluten free"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
             }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Field created. The body is the new field; keep its `id` to update or delete it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/FieldDefinition"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "id": "4f6a7c1e-2b3d-4e5f-8a9b-0c1d2e3f4a5b",
+                    "module_id": "5d7e1a3c-9b2f-4c8d-a6e0-1f2b3c4d5e6f",
+                    "name": "Audience level",
+                    "internal_name": "audience_level",
+                    "type": "dropdown",
+                    "source": "custom",
+                    "scope": "event",
+                    "settings": {
+                      "options": [
+                        {
+                          "id": "6f1d2b64-6a1c-4e1b-9a0a-0f3d3a1e5c01",
+                          "value": "Beginner"
+                        },
+                        {
+                          "id": "0c9d41a7-37b6-4b5f-8d0e-6d2a0e3f7b02",
+                          "value": "Intermediate"
+                        },
+                        {
+                          "id": "b5a7c8e2-9e4f-4f53-a1c7-2f6b9d8e4c03",
+                          "value": "Advanced"
+                        }
+                      ]
+                    },
+                    "is_deleted": null,
+                    "created_at": "2027-01-12T15:04:05.000Z",
+                    "updated_at": "2027-01-12T15:04:05.000Z"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`module`, `internal_name`, `name` or `type` is missing or not one of the allowed values. The message names the field."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing write:fields scope"
+          },
+          "409": {
+            "description": "A field with this `internal_name` already exists on the module."
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/fields/{fieldId}": {
+      "put": {
+        "operationId": "update-field",
+        "summary": "Update a custom field",
+        "description": "Change a custom field's label or settings. Requires the `write:fields` scope. Only `name` and `settings` can change; `type`, `module` and `internal_name` are fixed once the field exists, and standard fields (the ones every event has) cannot be updated (`403`).\n\nSend only the keys you want to change.\n\n**`settings` replaces the whole object.** To add, rename, reorder or remove options, read the field first (`GET /v1/event/{eventId}/fields?module=session&source=custom` lists custom fields with their `settings`), change `settings.options` in what you got back, and send the complete `settings` object, including any keys you are not changing. Options appear in array order, so reordering is moving entries in the array. Keep an option's `id` when you rename it, and give new options a new UUID `id`. Removing an option from the array does not change values people already saved; those keep their old text.\n\n**Avoid overwriting someone else's change.** Send the `updated_at` you got when you read the field. If the field changed since, the request fails with `409` (`STALE_UPDATE`) and the body shows the current `server_updated_at`: read the field again and retry.\n",
+        "tags": [
+          "Field Writes"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The event ID."
+          },
+          {
+            "name": "fieldId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The field ID, from the create response or the field list."
           }
         ],
         "requestBody": {
@@ -15445,13 +15695,52 @@
                 "type": "object",
                 "properties": {
                   "name": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "The new label. Must not be empty."
                   },
-                  "type": {
-                    "type": "string"
+                  "settings": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "The complete new settings object. Replaces the existing one; see the options shape on Create a custom field."
                   },
-                  "module_id": {
-                    "type": "string"
+                  "updated_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "The `updated_at` of the field when you read it. Optional; when sent and stale, the request fails with `409`."
+                  }
+                }
+              },
+              "examples": {
+                "rename": {
+                  "summary": "Rename a field",
+                  "value": {
+                    "name": "Session audience level"
+                  }
+                },
+                "options": {
+                  "summary": "Add an option, rename one and move one",
+                  "value": {
+                    "updated_at": "2027-01-12T15:04:05.000Z",
+                    "settings": {
+                      "options": [
+                        {
+                          "id": "6f1d2b64-6a1c-4e1b-9a0a-0f3d3a1e5c01",
+                          "value": "Beginner"
+                        },
+                        {
+                          "id": "b5a7c8e2-9e4f-4f53-a1c7-2f6b9d8e4c03",
+                          "value": "Expert"
+                        },
+                        {
+                          "id": "0c9d41a7-37b6-4b5f-8d0e-6d2a0e3f7b02",
+                          "value": "Intermediate"
+                        },
+                        {
+                          "id": "9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c06",
+                          "value": "All levels"
+                        }
+                      ]
+                    }
                   }
                 }
               }
@@ -15460,58 +15749,35 @@
         },
         "responses": {
           "200": {
-            "description": "Field created"
+            "description": "Field updated. The body is the field as it now stands, with the new `updated_at`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/FieldDefinition"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`name` is empty or not a string."
           },
           "401": {
             "description": "Unauthorized"
           },
           "403": {
-            "description": "Missing write:fields scope"
-          }
-        }
-      }
-    },
-    "/v1/event/{eventId}/fields/{fieldId}": {
-      "put": {
-        "operationId": "update-field",
-        "summary": "Update a custom field",
-        "tags": [
-          "Field Writes"
-        ],
-        "parameters": [
-          {
-            "name": "eventId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer"
-            }
+            "description": "Missing write:fields scope",
+            "or the field is a standard field.": null
           },
-          {
-            "name": "fieldId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Field updated"
+          "404": {
+            "description": "No field with this ID on this event."
           },
-          "401": {
-            "description": "Unauthorized"
+          "409": {
+            "description": "The field changed after the `updated_at` you sent (`STALE_UPDATE`)."
           }
         }
       },
@@ -15545,6 +15811,16 @@
           },
           "401": {
             "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing write:fields scope",
+            "or the field is a standard field.": null
+          },
+          "404": {
+            "description": "No field with this ID on this event."
+          },
+          "409": {
+            "description": "The field still has saved values. Remove them first."
           }
         }
       }
@@ -40204,6 +40480,64 @@
           },
           "updated_at": {
             "type": "string"
+          }
+        }
+      },
+      "FieldDefinition": {
+        "type": "object",
+        "description": "A custom or standard field definition, as returned by the field create, update and get calls.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "module_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Read-only ID of the module (Sessions, Contacts or Accounts) the field belongs to. To create a field, send `module` instead."
+          },
+          "name": {
+            "type": "string",
+            "description": "The label people see."
+          },
+          "internal_name": {
+            "type": "string",
+            "description": "The key used in API payloads and filters."
+          },
+          "type": {
+            "type": "string",
+            "description": "See Create a custom field for the allowed types."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "custom"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "event",
+              "global"
+            ]
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Type-specific settings, including `options` for dropdown, multiple-select and tree fields."
+          },
+          "is_deleted": {
+            "type": "string",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
