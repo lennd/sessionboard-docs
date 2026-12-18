@@ -1,0 +1,144 @@
+---
+title: "How Livestream works, for your AV partner"
+description: "What your AV crew sends to Sessionboard, what they get from you, the encoder settings, the test checklist, the run of show and what to do if the stream drops."
+sidebar:
+  label: "AV partner guide"
+  order: 1
+reviewed: "2026-12-17"
+---
+
+import { Note, Tip, Warning, Steps, Step } from '@compat';
+
+Your AV partner already runs the cameras, the switcher and an encoder. To stream to Sessionboard they point that encoder at one address with one key, exactly as they would for any streaming platform. Sessionboard takes it from there: viewers watch it with live captions, the recording is saved as it streams, and the transcript, speakers, clips and topics follow on their own.
+
+Send this page to your AV partner. Every encoder has its own page under [Encoder guides](#encoder-guides), with the exact fields to fill in.
+
+<img src="/images/livestream/av-signal-flow.svg" alt="Diagram: cameras, microphones and slides feed the AV partner's switcher, then an encoder, which sends the program to Sessionboard over RTMPS on port 443 or SRT on port 9000, with a backup encoder ready on the same key. Sessionboard delivers it to viewers with captions, saves the recording, writes the transcript, prepares clips and quotes, and adds topics and people to the content graph." width="880" height="390" />
+
+## Why use it
+
+Your AV team keeps the tools they know. Nobody installs anything new, joins a meeting platform or learns a studio: they paste an address and a key into their encoder and go. Everything after the encoder is Sessionboard's job, so one stream becomes the live broadcast, the on-demand recording, the transcript and the clips without a second upload.
+
+## What the AV partner receives
+
+<img src="/images/livestream/av-handoff.svg" alt="Diagram: the event team gives the AV partner four things: the ingest URL, the stream key shown masked, the backup plan of a second encoder on the same key, and a test slot the day before. The AV partner sends a test stream back and Sessionboard shows its health." width="880" height="330" />
+
+| What | Where it comes from | Notes |
+|---|---|---|
+| **Stream URL** | The live session's **Stream** tab (Learning) or the channel's **Connect** step (Marketing) | `rtmps://…global-contribute.live-video.net:443/app/`. The SRT address is under **Using SRT instead?** |
+| **Stream key** | Same place: click **Reveal stream key** or **Copy stream key** | A secret, like a password. It hides again after a minute, and every reveal or copy is recorded. |
+| **Backup plan** | You and the AV partner agree on it | A second encoder (or a second output on the same encoder) ready to take over with the same address and key. |
+| **Test slot** | You book it | At least 30 minutes, the day before, on the venue network the show will use. |
+
+Send the address and the key separately: the address by email or the run sheet, the key through your password manager or a direct message. Never put the key in a shared document or a slide.
+
+## Recommended encoder settings
+
+<img src="/images/livestream/encoder-settings-card.svg" alt="Encoder settings card: video H.264 High profile; resolution 1920×1080 or 1280×720; 30 frames per second, constant; bitrate 6 Mbps, never above 8.5, or 3.5 Mbps at 720p; keyframe every 2 seconds; constant bitrate, progressive; audio AAC-LC, 48 kHz, stereo, 160 kbps; protocol RTMPS on port 443 or SRT on port 9000 in caller mode." width="640" height="440" />
+
+| Setting | Value | Why |
+|---|---|---|
+| Video codec | H.264 (AVC), High or Main profile | The only video codec the live ingest takes. |
+| Resolution | `1920x1080`, or `1280x720` on a weak line | Viewers get lower renditions automatically. |
+| Frame rate | `30` fps (29.97), constant | 60 fps works but doubles the bitrate you need. |
+| Bitrate | `6 Mbps` at 1080p, `3.5 Mbps` at 720p, CBR | Above **8.5 Mbps** the stream can be disconnected. Keep the venue upload at least twice the bitrate. |
+| Keyframe interval | `2` seconds (GOP 60 at 30 fps) | Longer intervals add delay and break the player's quality switching. |
+| Scan | Progressive | Interlaced video isn't supported. |
+| Audio | AAC-LC, `48 kHz`, stereo, `160 kbps` | Between 96 and 320 kbps works. A clean speech mix makes better captions. |
+| Protocol | RTMPS on `443`, or SRT on `9000` in caller mode | Sessionboard accepts encrypted ingest only, never plain `rtmp://`. |
+
+<Tip>
+Use SRT when the venue network is busy or the line is long-haul. It recovers lost packets instead of stalling. Use RTMPS when the encoder or the venue firewall allows only TCP on 443.
+</Tip>
+
+## Test-stream checklist
+
+Run this in your test slot, on the show network, with the show encoder.
+
+<Steps>
+  <Step title="Connect">
+    Paste the stream URL and key, start the encoder, and watch the health badge on the **Stream** tab (Learning) or the **Test** step (Marketing). It moves from **No health data yet** to **Healthy** within a few seconds.
+  </Step>
+  <Step title="Check the numbers">
+    Health shows the resolution, frame rate, bitrate and keyframe interval Sessionboard is receiving. They should match what you set. **Unstable** means the bitrate is swinging or the keyframe interval is off.
+  </Step>
+  <Step title="Watch it as a viewer">
+    Open the watch page on a phone on cellular, not the venue network. Check picture, lip sync and audio in both ears.
+  </Step>
+  <Step title="Check captions">
+    Talk into the program mic for a minute. Captions should follow within a few seconds. If they lag or garble, fix the audio mix (see [Live Transcribe for your AV partner](/marketing/live-transcribe-av-partner)).
+  </Step>
+  <Step title="Pull the cable">
+    Unplug the encoder's network for ten seconds, then plug it back in. The encoder should reconnect by itself, and the health badge should go back to **Healthy**.
+  </Step>
+  <Step title="Try the backup">
+    Stop the main encoder and start the backup with the same address and key. Confirm the watch page picks it up.
+  </Step>
+  <Step title="Stop cleanly">
+    Stop the encoder. Leave the stream key as it is: rotating it now means re-entering it on every encoder.
+  </Step>
+</Steps>
+
+## Day-of run of show
+
+| When | AV partner | Event team |
+|---|---|---|
+| 60 min before | Encoder on, show settings loaded, wired network confirmed | Channel or live session open in Sessionboard; health visible to whoever is on comms |
+| 30 min before | Start streaming a holding slate with program audio | Health is **Healthy**; viewers see the waiting screen |
+| 5 min before | Hold slate, mics live and muted | Watch page checked on a phone on cellular |
+| Start | Cut to program | Learning: presence checks as planned. Marketing: Q&A and polls open |
+| During | Keep the encoder running between sessions; slate during breaks | Watch the health badge; call AV on **Unstable** or **No signal** |
+| End | Hold the closing slate for 30 seconds, then stop the encoder | Learning: **End stream**. The recording finishes and processing starts |
+
+Keep the encoder running through short breaks: one continuous stream is one recording, and a stop and restart longer than a minute starts a new part.
+
+## If the stream drops
+
+<img src="/images/livestream/reconnect-window.svg" alt="Timeline: the stream is live, then the signal drops. For the next 60 seconds the recording is held open. If the encoder reconnects with the same URL and key inside that window, the stream continues and the recording stays one file. After 60 seconds a reconnect starts a new recording part." width="880" height="250" />
+
+1. **Don't change anything in Sessionboard.** The address and key stay the same; don't rotate the key mid-show.
+2. **Let the encoder reconnect.** Turn on its auto-reconnect setting before the show. Most drops come back by themselves within seconds.
+3. **Switch to the backup** if the main encoder isn't back in about 30 seconds: same address, same key.
+4. **Check the network** if neither connects: wired link up, upload speed above twice the bitrate, port 443 (RTMPS) or 9000 (SRT) open outbound.
+5. **Tell the event team** so they can post a note to viewers.
+
+Within 60 seconds of a drop, the recording continues as one file. After that, a new recording part starts; both parts are kept.
+
+## Keep the stream key safe
+
+The stream key lets anyone with it broadcast to your viewers.
+
+- Only admins can reveal, copy or rotate it. It hides again after a minute, and each reveal, copy and rotation is recorded with who did it.
+- Send it to one named person on the AV team, never to a group chat or shared document.
+- Use a new key for each show, or at least each event: click **Rotate key** after the show and after any crew change. Rotating takes effect at once, so never rotate while live.
+- If a key may have leaked, rotate it right away and send the new one to the AV lead. A stream using the old key is cut off.
+
+## Encoder guides
+
+Each guide gives the menu path and every field, with the value to paste.
+
+| Encoder | Type | RTMPS | SRT |
+|---|---|---|---|
+| [Any RTMP or SRT encoder](/livestream/encoders/any-encoder) | Generic | Yes | Yes |
+| [OBS Studio](/livestream/encoders/obs-studio) | Software | Test it | Yes |
+| [vMix](/livestream/encoders/vmix) | Software | Test it | Yes |
+| [Wirecast](/livestream/encoders/wirecast) | Software | Test it | Yes |
+| [StreamYard](/livestream/encoders/streamyard) | Browser studio | Test it | No |
+| [Restream](/livestream/encoders/restream) | Cloud | Yes | No |
+| [Zoom](/livestream/encoders/zoom) | Meeting | Test it | No |
+| [Microsoft Teams](/livestream/encoders/microsoft-teams) | Meeting | Test it | No |
+| [Webex](/livestream/encoders/webex) | Meeting | Test it | No |
+| [Vimeo Livestream Studio](/livestream/encoders/vimeo-livestream-studio) | Software | Yes | No |
+| [ProPresenter](/livestream/encoders/propresenter) | Software | Test it | No |
+| [Blackmagic ATEM Mini](/livestream/encoders/blackmagic-atem-mini) | Hardware | Test it | Test it |
+| [Blackmagic Web Presenter and Streaming Encoder](/livestream/encoders/blackmagic-streaming-encoder) | Hardware | Test it | Yes |
+| [Teradek](/livestream/encoders/teradek) | Hardware | Test it | Test it |
+| [Epiphan Pearl](/livestream/encoders/epiphan-pearl) | Hardware | Yes | Yes |
+| [LiveU](/livestream/encoders/liveu) | Hardware | Test it | Yes |
+| [AJA HELO](/livestream/encoders/aja-helo) | Hardware | Test it | Yes |
+
+**Yes** means the vendor's own documentation confirms it. **Test it** means the vendor doesn't say so for a custom server, so confirm it on your test stream. Print the [AV crew cheat sheet](/livestream/av-crew-cheat-sheet) for the encoder position.
+
+## Still having issues?
+
+Email [support@sessionboard.com](mailto:support@sessionboard.com) with the event, the session or channel name, the encoder make and version, the protocol (RTMPS or SRT) and the time the problem started. Never include the stream key.
