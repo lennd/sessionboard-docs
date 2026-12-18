@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { ACADEMY_PATH, ACADEMY_SIGN_IN_PATH, READER_COOKIE, accountResponse } from '../src/lib/account-session.mjs';
-import { academyOpen, lessonsForArticle, visibleProducts, groupByProduct, roleOf, nextPathFor } from '../src/lib/academy.mjs';
+import { academyOpen, academyUrl, academyPageListed, academyRedirect, lessonsForArticle, visibleProducts, groupByProduct, roleOf, nextPathFor } from '../src/lib/academy.mjs';
 import realSite from '../site.json' with { type: 'json' };
 
 const SITE = {
@@ -159,4 +159,19 @@ test('the next step of a path: the next lesson, else the certification page', ()
   assert.equal(nextPathFor({ kind: 'certification', id: 'c1', next_lesson_id: null }), '/certifications/c1');
   assert.equal(nextPathFor({ kind: 'series', id: 's1', next_lesson_id: null }), '/courses/s1');
   assert.equal(nextPathFor(null), '/');
+});
+
+test('the Academy on its own domain: tab, cards and /academy go to the Learning Site', () => {
+  const moved = { academy: { open: true, url: 'https://academy.sessionboard.com/' } };
+  assert.equal(academyUrl(moved), 'https://academy.sessionboard.com');
+  assert.equal(academyPageListed(moved), false);
+  for (const p of ['/academy', '/academy/', '/academy.html', '/academy/index.html']) {
+    assert.equal(academyRedirect(p, moved), 'https://academy.sessionboard.com', p);
+  }
+  assert.equal(academyRedirect('/learning/academy', moved), null);
+  assert.equal(academyRedirect('/academy/other', moved), null);
+  // Closed, or open without a domain: the Help Center's own page, no redirect.
+  assert.equal(academyUrl({ academy: { open: false, url: 'https://academy.sessionboard.com' } }), null);
+  assert.equal(academyRedirect('/academy', { academy: { open: true } }), null);
+  assert.equal(academyPageListed({ academy: { open: true } }), true);
 });

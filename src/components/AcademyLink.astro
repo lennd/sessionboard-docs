@@ -8,11 +8,13 @@
  * is false.
  */
 import catalog from '../data/academy/catalog.json';
-import { academyOpen, lessonsForArticle } from '../lib/academy.mjs';
+import { academyOpen, academyUrl, lessonsForArticle } from '../lib/academy.mjs';
 import site from '../../site.json';
 
 // Nothing until the Academy is open (site.json `academy.open`).
 const open = academyOpen(site);
+// With its own domain, every card opens the Learning Site (its own sign-up); else the Help Center tab.
+const siteUrl = academyUrl(site);
 const found = !open ? [] : lessonsForArticle(catalog, Astro.url.pathname).filter((l: { released: boolean }) => l.released).slice(0, 3);
 ---
 
@@ -23,7 +25,7 @@ const found = !open ? [] : lessonsForArticle(catalog, Astro.url.pathname).filter
 			<ul>
 				{found.map((l: { key: string; title: string; pathTitle: string; minutes?: number | null }) => (
 					<li>
-						<a href={`/academy?learn=${encodeURIComponent(l.key)}#path-${l.path}`}>{l.title}</a>
+						<a href={siteUrl || `/academy?learn=${encodeURIComponent(l.key)}#path-${l.path}`}>{l.title}</a>
 						<span>
 							{l.minutes ? `${l.minutes} min lesson · ` : ''}part of {l.pathTitle}
 						</span>
