@@ -98,6 +98,10 @@
       "description": "A webinar's sharing pieces, for your own tools and AI assistants — email signatures for your team, share cards, speakers' personal links and a draft kit of posts for your team. Reads need `read:events`, writes `write:marketing`. Webinars only. Sending email signatures from an AI assistant waits for a person's OK (`202 needs_approval`)."
     },
     {
+      "name": "Create posts",
+      "description": "Publish a Create post (a blog post, LinkedIn post or white paper written in Sessionboard) to a Site's blog\nand to your LinkedIn page, and turn it into linked versions in other formats. Reads need `read:events`;\nwrites need `write:events` and a key without an event restriction (a post belongs to the organization, not an\nevent). Publishing a blog page is public right away and a LinkedIn post that goes out can't be undone from the\nAPI, so have a person confirm first.\n"
+    },
+    {
       "name": "Event Emails",
       "description": "An in-person event's or webinar's lifecycle emails (confirmation, reminders, replay) for your own tools and AI assistants. Reads need `read:events`. Designs an assistant proposes wait for a person to accept them in Sessionboard."
     },
@@ -9021,6 +9025,1152 @@
           },
           "409": {
             "$ref": "#/components/responses/SharingNotAWebinar"
+          }
+        }
+      }
+    },
+    "/v1/create-posts": {
+      "get": {
+        "operationId": "list-create-posts",
+        "summary": "List Create posts",
+        "description": "Your organization's Create text posts (blog posts, LinkedIn posts and white papers), newest edit first, with\nwhere each one is published. Archived posts are left out. Needs `read:events`.\n",
+        "tags": [
+          "Create posts"
+        ],
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "blog",
+                "linkedin_post",
+                "white_paper"
+              ]
+            },
+            "description": "Only posts of this type."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "description": "Only posts whose title contains this text (not case sensitive)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "posts": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/CreatePostSummary"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "posts": [
+                      {
+                        "id": "3f9b1c52-7d1e-4a55-9a3e-0c6a2f7d8b10",
+                        "title": "Five lessons from our first hybrid summit",
+                        "type": "blog",
+                        "updated_at": "2026-12-16T18:42:10.000Z",
+                        "blog_status": "live",
+                        "linkedin_scheduled": 1,
+                        "linkedin_posted": 0
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "$ref": "#/components/responses/CreatePostsForbidden"
+          }
+        }
+      }
+    },
+    "/v1/create-posts/publish-targets": {
+      "get": {
+        "operationId": "list-create-post-publish-targets",
+        "summary": "List publish targets",
+        "description": "Where a Create post can go: your organization's Sites that serve a blog (`default_site_id` is the one used\nlast, else the first published Site) and your connected LinkedIn page. Needs `read:events`.\n",
+        "tags": [
+          "Create posts"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CreatePostTargets"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "$ref": "#/components/responses/CreatePostsForbidden"
+          }
+        }
+      }
+    },
+    "/v1/create-posts/{projectId}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/CreatePostId"
+        }
+      ],
+      "get": {
+        "operationId": "get-create-post-publishing",
+        "summary": "Get publishing for a Create post",
+        "description": "One post's publishing state in a single call: its blog page, its LinkedIn sends (up to the latest 20), the\nSites and LinkedIn page it can go to, and the defaults Sessionboard would use (slug, description, LinkedIn\ntext and where LinkedIn's \"...see more\" cuts it). Read this before you publish. Needs `read:events`.\n",
+        "tags": [
+          "Create posts"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CreatePostPublishing"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "$ref": "#/components/responses/CreatePostsForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CreatePostsNotFound"
+          }
+        }
+      }
+    },
+    "/v1/create-posts/{projectId}/blog/slug": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/CreatePostId"
+        }
+      ],
+      "get": {
+        "operationId": "check-create-post-blog-slug",
+        "summary": "Check a blog slug",
+        "description": "Whether a blog slug is free on a Site. When it isn't, `reason` is `invalid` (not a valid slug) or `taken`\n(another page on that Site uses it), and `suggestion` is a free slug. The post's own live page doesn't\ncount as taken. Needs `read:events`.\n",
+        "tags": [
+          "Create posts"
+        ],
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The Site, from `sites[].id` in the publish targets."
+          },
+          {
+            "name": "slug",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "slug": {
+                          "type": "string",
+                          "description": "The slug as checked (lowercased)."
+                        },
+                        "available": {
+                          "type": "boolean"
+                        },
+                        "reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "invalid",
+                            "taken",
+                            null
+                          ]
+                        },
+                        "suggestion": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "slug": "hybrid-summit-lessons",
+                    "available": false,
+                    "reason": "taken",
+                    "suggestion": "hybrid-summit-lessons-2"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing `siteId` or `slug`."
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "$ref": "#/components/responses/CreatePostsForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CreatePostsNotFound"
+          }
+        }
+      }
+    },
+    "/v1/create-posts/{projectId}/blog": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/CreatePostId"
+        }
+      ],
+      "post": {
+        "operationId": "publish-create-post-to-blog",
+        "summary": "Publish a post to a Site blog",
+        "description": "Puts the post live on a Site's blog, public right away at `{site}/blog/{slug}`. Called again on a live post it\nupdates the page and keeps the slug unless you send a new one. Settings you leave out come from the post's\nsaved Publish settings, then from the live page. Returns the post's publishing state (see Get publishing for a\nCreate post). Needs `write:events` and a key without an event restriction.\n\nBecause the page is public immediately, have a person confirm the Site, slug and details first.\n",
+        "tags": [
+          "Create posts"
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "siteId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The Site to publish on. Defaults to the Site from the saved settings."
+                  },
+                  "slug": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 80
+                  },
+                  "seoTitle": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 140
+                  },
+                  "metaDescription": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 300
+                  },
+                  "canonicalUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 2000
+                  },
+                  "coverUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 2000
+                  },
+                  "coverAlt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 300
+                  }
+                }
+              },
+              "example": {
+                "siteId": "0b6c7d3e-1a52-4f0e-8c6b-5d9b3a1f2e44",
+                "slug": "hybrid-summit-lessons",
+                "metaDescription": "What we would repeat, and what we would change, after our first hybrid summit."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Published or updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CreatePostPublishing"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A setting is invalid, such as a slug that isn't valid or is taken, or the post has no Site to go on."
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "$ref": "#/components/responses/CreatePostsForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CreatePostsNotFound"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "unpublish-create-post-blog",
+        "summary": "Unpublish a post's blog page",
+        "description": "Takes the post's blog page down: it answers `404` and is marked `noindex`. The slug stays reserved for this\npost, so publishing again brings the same URL back. Returns the post's publishing state. Needs `write:events`\nand a key without an event restriction.\n",
+        "tags": [
+          "Create posts"
+        ],
+        "responses": {
+          "200": {
+            "description": "Unpublished.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CreatePostPublishing"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "$ref": "#/components/responses/CreatePostsForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CreatePostsNotFound"
+          }
+        }
+      }
+    },
+    "/v1/create-posts/{projectId}/linkedin": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/CreatePostId"
+        }
+      ],
+      "post": {
+        "operationId": "post-create-post-to-linkedin",
+        "summary": "Post to LinkedIn or schedule a post",
+        "description": "Posts to your organization's connected LinkedIn page, or schedules the post. Without `scheduledAt` it posts\nnow and answers once LinkedIn does. With `scheduledAt` it is saved as `scheduled` and goes out then. Without\n`commentary` the post's own text is used as LinkedIn text. `linkUrl` adds a link card, for example the post's\nblog page. A schedule must be at least a minute ahead and at most 180 days out. Returns the new `send` and the\npost's publishing state. Needs `write:events` and a key without an event restriction.\n\nA post that goes out reaches your page's followers and can't be undone from the API, so have a person\nconfirm the text and time first. A scheduled post can still be changed or canceled.\n",
+        "tags": [
+          "Create posts"
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "commentary": {
+                    "type": "string",
+                    "maxLength": 3000,
+                    "description": "The LinkedIn text. Defaults to the post as LinkedIn text."
+                  },
+                  "scheduledAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time",
+                    "description": "When to post. Leave it out (or `null`) to post now."
+                  },
+                  "linkUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri",
+                    "maxLength": 2000,
+                    "description": "A full `https://` URL shown as a link card."
+                  }
+                }
+              },
+              "example": {
+                "commentary": "We tried a hybrid summit for the first time. Five lessons, in the post.",
+                "scheduledAt": "2026-12-21T16:00:00Z",
+                "linkUrl": "https://example.org/blog/hybrid-summit-lessons"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Posted or scheduled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/CreatePostPublishing"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "send": {
+                              "$ref": "#/components/schemas/CreatePostLinkedInSend"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Machine-readable `code`: `linkedin_not_connected`, `linkedin_no_page`, `linkedin_expired` or\n`linkedin_missing_scope` (connect LinkedIn, pick the page and allow page posting under Apps),\n`post_empty`, `too_long`, `link_invalid`, `schedule_invalid`, `schedule_past` or `schedule_too_far`.\n"
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "$ref": "#/components/responses/CreatePostsForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CreatePostsNotFound"
+          }
+        }
+      }
+    },
+    "/v1/create-posts/{projectId}/linkedin/{publicationId}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/CreatePostId"
+        },
+        {
+          "name": "publicationId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "The scheduled send, from `linkedin[].id` in the post's publishing state."
+        }
+      ],
+      "put": {
+        "operationId": "update-create-post-linkedin-schedule",
+        "summary": "Edit a scheduled LinkedIn post",
+        "description": "Changes the text, time or link of a scheduled LinkedIn post. Only the fields you send change. Returns the\nupdated `send` and the post's publishing state. Needs `write:events` and a key without an event restriction.\n",
+        "tags": [
+          "Create posts"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "commentary": {
+                    "type": "string",
+                    "maxLength": 3000
+                  },
+                  "scheduledAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "linkUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri",
+                    "maxLength": 2000
+                  }
+                }
+              },
+              "example": {
+                "scheduledAt": "2026-12-22T16:00:00Z"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/CreatePostPublishing"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "send": {
+                              "$ref": "#/components/schemas/CreatePostLinkedInSend"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A value is invalid (`too_long`, `link_invalid`, `schedule_invalid`, `schedule_past` or `schedule_too_far`)."
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "$ref": "#/components/responses/CreatePostsForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CreatePostsNotFound"
+          },
+          "409": {
+            "description": "The post is no longer scheduled (`not_scheduled`): it is posting, posted, failed or canceled."
+          }
+        }
+      },
+      "delete": {
+        "operationId": "cancel-create-post-linkedin-schedule",
+        "summary": "Cancel a scheduled LinkedIn post",
+        "description": "Cancels a scheduled LinkedIn post so it never goes out. Returns the canceled `send` and the post's\npublishing state. Needs `write:events` and a key without an event restriction.\n",
+        "tags": [
+          "Create posts"
+        ],
+        "responses": {
+          "200": {
+            "description": "Canceled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/CreatePostPublishing"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "send": {
+                              "$ref": "#/components/schemas/CreatePostLinkedInSend"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "$ref": "#/components/responses/CreatePostsForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CreatePostsNotFound"
+          },
+          "409": {
+            "description": "The post is no longer scheduled (`not_scheduled`): it is posting or already posted."
+          }
+        }
+      }
+    },
+    "/v1/create-posts/{projectId}/versions": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/CreatePostId"
+        }
+      ],
+      "post": {
+        "operationId": "create-post-version",
+        "summary": "Turn a post into a linked version",
+        "description": "\"Turn this into...\": makes a linked version of a post in another format, drafted from the post's own words,\ncitations, pictures and clips in your brand voice. The version shows \"From: {post}\", and the original counts\nit in its family. Returns the new post (`201`). Needs `write:events` and a key without an event restriction.\n",
+        "tags": [
+          "Create posts"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "format"
+                ],
+                "properties": {
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "linkedin_post",
+                      "carousel",
+                      "newsletter",
+                      "share_kit",
+                      "email"
+                    ]
+                  },
+                  "brandKitId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The brand kit whose voice to write in."
+                  }
+                }
+              },
+              "example": {
+                "format": "linkedin_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "project": {
+                          "$ref": "#/components/schemas/CreatePostProject"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown `format`, or a body field that belongs in the URL."
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "$ref": "#/components/responses/CreatePostsForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CreatePostsNotFound"
+          }
+        }
+      }
+    },
+    "/v1/create-posts/{projectId}/family": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/CreatePostId"
+        }
+      ],
+      "get": {
+        "operationId": "get-create-post-family",
+        "summary": "Get a post's linked versions",
+        "description": "For an original, its linked versions. For a version, its original. Each carries whether the original changed\nsince the version last matched it. Needs `read:events`.\n",
+        "tags": [
+          "Create posts"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "family": {
+                          "type": "object",
+                          "properties": {
+                            "source": {
+                              "description": "The original, when this post is a version. `changed` is true when the original changed since this version synced.",
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "project_type": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "archived": {
+                                  "type": "boolean"
+                                },
+                                "changed": {
+                                  "type": "boolean"
+                                }
+                              }
+                            },
+                            "format": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "This post's format when it is a version."
+                            },
+                            "versions": {
+                              "type": "array",
+                              "description": "The linked versions of this post.",
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": true
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "$ref": "#/components/responses/CreatePostsForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CreatePostsNotFound"
+          }
+        }
+      }
+    },
+    "/v1/create-posts/{projectId}/source-changes": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/CreatePostId"
+        }
+      ],
+      "get": {
+        "operationId": "get-create-post-source-changes",
+        "summary": "Get what changed in the original",
+        "description": "For a linked version: whether its original changed since the version last matched it, and what changed\n(paragraphs added and removed). Needs `read:events`.\n",
+        "tags": [
+          "Create posts"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "changes": {
+                          "type": "object",
+                          "properties": {
+                            "source": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "format": {
+                              "type": "string"
+                            },
+                            "changed": {
+                              "type": "boolean"
+                            },
+                            "source_hash": {
+                              "type": "string",
+                              "description": "The original's current hash. Send it to apply an update."
+                            },
+                            "synced_at": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "format": "date-time"
+                            },
+                            "diff": {
+                              "type": "object",
+                              "additionalProperties": true,
+                              "description": "The block diff, with the paragraphs added and removed."
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "$ref": "#/components/responses/CreatePostsForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CreatePostsNotFound"
+          }
+        }
+      }
+    },
+    "/v1/create-posts/{projectId}/render": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/CreatePostId"
+        }
+      ],
+      "get": {
+        "operationId": "render-create-post-version",
+        "summary": "Render a version",
+        "description": "A version as it looks where it goes: an email (HTML, subject and preheader), a newsletter item (HTML), a\nspeaker share kit (one ready-to-paste post per speaker with its character count), a carousel's slides and\ncaption, or a LinkedIn post's text. Needs `read:events`.\n",
+        "tags": [
+          "Create posts"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "render": {
+                          "type": "object",
+                          "additionalProperties": true,
+                          "description": "The rendering. Its fields depend on the version's format."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "$ref": "#/components/responses/CreatePostsForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CreatePostsNotFound"
+          }
+        }
+      }
+    },
+    "/v1/create-posts/{projectId}/source-update": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/CreatePostId"
+        }
+      ],
+      "post": {
+        "operationId": "propose-create-post-source-update",
+        "summary": "Draft an update from the original",
+        "description": "Carries what changed in the original into this version without wiping your own edits. Nothing is saved: the\nresponse holds the proposed `content`, a rendered `preview`, a short `summary`, and the `source_hash` and\n`version_rev` to send to Apply an update from the original after someone reviews it. Runs an AI draft, so it\ntakes a few seconds. Needs `write:events` and a key without an event restriction.\n",
+        "tags": [
+          "Create posts"
+        ],
+        "responses": {
+          "200": {
+            "description": "The proposed update, not saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "update": {
+                          "type": "object",
+                          "properties": {
+                            "changed": {
+                              "type": "boolean"
+                            },
+                            "source_hash": {
+                              "type": "string"
+                            },
+                            "version_rev": {
+                              "type": "string"
+                            },
+                            "summary": {
+                              "type": "string"
+                            },
+                            "content": {
+                              "type": "object",
+                              "additionalProperties": true
+                            },
+                            "preview": {
+                              "type": "object",
+                              "additionalProperties": true
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "$ref": "#/components/responses/CreatePostsForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CreatePostsNotFound"
+          }
+        }
+      }
+    },
+    "/v1/create-posts/{projectId}/source-update/apply": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/CreatePostId"
+        }
+      ],
+      "post": {
+        "operationId": "apply-create-post-source-update",
+        "summary": "Apply an update from the original",
+        "description": "Saves a reviewed update and marks the version in step with its original. Without `content` it only marks the\nversion up to date (the change didn't matter for it). Needs `write:events` and a key without an event\nrestriction.\n",
+        "tags": [
+          "Create posts"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "sourceHash"
+                ],
+                "properties": {
+                  "sourceHash": {
+                    "type": "string",
+                    "description": "The `source_hash` from the proposal (40 hex characters)."
+                  },
+                  "versionRev": {
+                    "type": "string",
+                    "description": "The `version_rev` from the proposal. When it is sent and the version changed since, the request fails with `409`."
+                  },
+                  "content": {
+                    "type": "object",
+                    "description": "The reviewed content to save, from the proposal. Any of `documentBody`, `carousel`, `studio`, `newsletter`, `email` and `shareKit`.",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "project": {
+                          "$ref": "#/components/schemas/CreatePostProject"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "$ref": "#/components/responses/CreatePostsForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CreatePostsNotFound"
+          },
+          "409": {
+            "description": "`CREATE_SOURCE_CHANGED` (the original changed again since the update was prepared) or\n`CREATE_VERSION_CHANGED` (the version was edited after the preview). Draft the update again.\n"
+          }
+        }
+      }
+    },
+    "/v1/create-posts/{projectId}/unlink": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/CreatePostId"
+        }
+      ],
+      "post": {
+        "operationId": "unlink-create-post-version",
+        "summary": "Unlink a version from its original",
+        "description": "Stops a version following its original. It keeps its content, leaves the original's family and no longer\nshows that the original changed. Needs `write:events` and a key without an event restriction.\n",
+        "tags": [
+          "Create posts"
+        ],
+        "responses": {
+          "200": {
+            "description": "Unlinked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "project": {
+                          "$ref": "#/components/schemas/CreatePostProject"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "$ref": "#/components/responses/CreatePostsForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CreatePostsNotFound"
           }
         }
       }
@@ -22549,6 +23699,16 @@
       }
     },
     "parameters": {
+      "CreatePostId": {
+        "name": "projectId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": "The Create post's id, from List Create posts."
+      },
       "ContractsOrgId": {
         "name": "orgId",
         "in": "path",
@@ -22823,6 +23983,413 @@
       }
     },
     "schemas": {
+      "CreatePostSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "blog",
+              "linkedin_post",
+              "white_paper",
+              null
+            ]
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "blog_status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The blog page's status (`live` or `unpublished`), or `null` when it was never published."
+          },
+          "linkedin_scheduled": {
+            "type": "integer",
+            "description": "How many LinkedIn posts are scheduled."
+          },
+          "linkedin_posted": {
+            "type": "integer",
+            "description": "How many LinkedIn posts went out."
+          }
+        }
+      },
+      "CreatePostProject": {
+        "type": "object",
+        "description": "A Create post (project) as the linked-versions routes return it.",
+        "additionalProperties": true,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source_project_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The original, when this post is a linked version."
+          },
+          "source_link": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true,
+            "description": "The link to the original, with the version's `format`."
+          }
+        }
+      },
+      "CreatePostSite": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "blog_url": {
+            "type": "string"
+          },
+          "custom_domain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "published": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CreatePostLinkedInPage": {
+        "type": "object",
+        "properties": {
+          "connected": {
+            "type": "boolean",
+            "description": "True when the page can be posted to."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it can't be, when `connected` is false (`not_connected`, `no_page`, `expired` or `missing_scope`)."
+          },
+          "connection_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "page": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "urn": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "logo_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "CreatePostTargets": {
+        "type": "object",
+        "properties": {
+          "sites": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreatePostSite"
+            }
+          },
+          "default_site_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "linkedin": {
+            "$ref": "#/components/schemas/CreatePostLinkedInPage"
+          }
+        }
+      },
+      "CreatePostBlog": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "The post's blog page, or `null` when it was never published.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "live",
+              "unpublished"
+            ]
+          },
+          "site": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CreatePostSite"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slug": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "seo_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "meta_description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "canonical_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cover_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cover_alt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "first_published_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "unpublished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "has_unpublished_changes": {
+            "type": "boolean",
+            "description": "True when the post changed since the live page was published."
+          }
+        }
+      },
+      "CreatePostLinkedInSend": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "posting",
+              "posted",
+              "failed",
+              "canceled"
+            ]
+          },
+          "commentary": {
+            "type": "string"
+          },
+          "see_more_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Where LinkedIn's \"...see more\" cuts the text."
+          },
+          "link_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "page": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true,
+            "description": "The LinkedIn page it goes to."
+          },
+          "scheduled_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "posted_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "post_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CreatePostPublishing": {
+        "type": "object",
+        "description": "A Create post's publishing state.",
+        "properties": {
+          "post": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "title": {
+                "type": "string"
+              },
+              "type": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "blog": {
+            "$ref": "#/components/schemas/CreatePostBlog"
+          },
+          "linkedin": {
+            "type": "array",
+            "description": "The post's LinkedIn sends, newest first (up to 20).",
+            "items": {
+              "$ref": "#/components/schemas/CreatePostLinkedInSend"
+            }
+          },
+          "targets": {
+            "$ref": "#/components/schemas/CreatePostTargets"
+          },
+          "defaults": {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string"
+              },
+              "meta_description": {
+                "type": "string"
+              },
+              "linkedin_commentary": {
+                "type": "string"
+              },
+              "linkedin_see_more_at": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "pictures": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "alt": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "settings": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true,
+            "description": "The post's saved Publish settings, if any."
+          }
+        }
+      },
       "SharingSignatures": {
         "type": "object",
         "properties": {
@@ -33076,6 +34643,12 @@
       }
     },
     "responses": {
+      "CreatePostsForbidden": {
+        "description": "- `SCOPE_REQUIRED`: the key lacks `read:events` (reads) or `write:events` (writes).\n- `ORG_WIDE_TOKEN_REQUIRED`: the key is restricted to particular events. Writes need a key without an event restriction.\n"
+      },
+      "CreatePostsNotFound": {
+        "description": "No such post in your organization."
+      },
       "SharingForbidden": {
         "description": "- `SCOPE_REQUIRED`: the token lacks `read:events` (reads) or `write:marketing` (writes).\n- `EVENT_NOT_ALLOWED`: the event is outside the token's event allow-list.\n- Otherwise the token's user cannot read (or edit) sharing on this webinar.\n"
       },
