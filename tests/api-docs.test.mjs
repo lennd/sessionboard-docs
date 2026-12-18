@@ -188,3 +188,13 @@ test('the layout sidebar marks the current page and links every recipe', () => {
   }
   assert.deepEqual(sidebar.map((g) => g.label), ['Get started', 'Recipes', 'Guides', 'Reference']);
 });
+
+test('an operation with its own servers samples and lists those, not the spec host', async () => {
+  const { serversOf, sampleRequest } = await import('../src/lib/api-docs/spec.mjs');
+  const spec = { servers: [{ url: 'https://public-api.example.com' }], paths: {} };
+  const own = { url: 'https://api.example.com', description: 'US Region' };
+  const o = { method: 'get', path: '/livestream/v1/channels/{slug}/page', item: { servers: [own] }, op: { security: [] } };
+  assert.deepEqual(serversOf(spec, o), [own]);
+  assert.match(sampleRequest(spec, o).url, /^https:\/\/api\.example\.com\/livestream\/v1\//);
+  assert.deepEqual(serversOf(spec, { item: {}, op: {} }), spec.servers);
+});

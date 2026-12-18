@@ -234,10 +234,18 @@ export function authOf(spec, op) {
   return { kind: 'none' };
 }
 
+/**
+ * The base URLs an operation is served from: its own `servers`, else its path's, else the spec's
+ * (OpenAPI 3 lets a route that is not on the Public API host, such as a public web-api page, name its own).
+ */
+export function serversOf(spec, o) {
+  return o?.op?.servers || o?.item?.servers || spec.servers || [];
+}
+
 /** Build the sample request once: URL with path params as placeholders and required query params. */
 export function sampleRequest(spec, o) {
   const params = parameters(spec, o.item, o.op);
-  const server = spec.servers?.[0]?.url || '';
+  const server = serversOf(spec, o)[0]?.url || '';
   const url = server + o.path;
   const query = params.query.filter((p) => p.required).map((p) => [p.name, String(exampleFor(spec, p.schema || {}, p.name) ?? '')]);
   const body = requestBody(spec, o.op);
