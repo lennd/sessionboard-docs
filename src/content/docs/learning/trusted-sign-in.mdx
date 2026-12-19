@@ -1,0 +1,129 @@
+---
+title: "Trusted sign-in from your website"
+description: "Send learners from your website, AMS or member portal to your Learning Site already signed in. Turn it on, copy the signing secret, and have your developer create the signed link."
+sidebar:
+  label: "Trusted sign-in"
+features: ["lessons"]
+products: [learning]
+audience: ["organizer"]
+jtbd: "let members who are already signed in to our website open our Learning Site without a second sign-in"
+reviewed: "2026-12-18"
+---
+
+import { Tip } from '@compat';
+
+This page is for an organization admin and their web developer.
+
+## Why use it
+
+Your members are already signed in on your website. Trusted sign-in lets them open your Learning Site without creating or remembering a second login, so more of them start and finish courses.
+
+## What it does
+
+Your website, AMS or member portal already knows who the learner is. With trusted sign-in, it sends them to your Learning Site already signed in, with no second sign-in.
+
+A learner who is new to the Site gets an account on the first visit, with the name you send, and does the Site's welcome step once. After that they are a regular learner.
+
+## Turn it on
+
+1. Go to **Learning > Learning Sites** and open your Site.
+2. In the Site's settings, turn on **Trusted sign-in from your website**.
+3. The first time, Sessionboard shows the **signing secret** once. Copy it to your website's server right away. You can't see it again.
+
+To replace the secret, click **Create new secret**. Links already signed with the old secret stop working.
+
+Trusted sign-in isn't available on Sites that sign in with SSO only.
+
+Agents and the API set the same option. In the API, send `PUT …/sites/:siteId` with `trustedSignIn: true`. In the Sessionboard MCP, `manage_learning_site` takes `trusted_sign_in` and `rotate_trusted_sign_in_secret`.
+
+## For your developer
+
+Create a JSON Web Token (JWT) signed with HS256 and the signing secret. Link the learner to:
+
+```
+https://<your-site>/auth/trusted?token=<jwt>
+```
+
+The exact URL is shown in the setting.
+
+| Claim | Required | Notes |
+|---|---|---|
+| `email` | Yes | The learner's email address. |
+| `jti` | Yes | A unique ID for this link. Each link works once. |
+| `iat` | Yes | When you created the token (seconds since 1970). |
+| `exp` | Yes | When the link expires. At most 5 minutes after `iat`. |
+| `given_name` | No | Used for a new learner's account. |
+| `family_name` | No | Used for a new learner's account. |
+| `return_to` | No | A path on the Site, such as `/catalog` or `/certifications/<id>`. Anything else lands on the Site's home. |
+
+Create the token when the learner clicks, on your server, not when the page loads. Each link works once.
+
+### Node (jsonwebtoken)
+
+```js
+import jwt from 'jsonwebtoken';
+import { randomUUID } from 'node:crypto';
+
+export function learningSiteLink(learner) {
+  const now = Math.floor(Date.now() / 1000);
+  const token = jwt.sign(
+    {
+      email: 'learner@northwindhealth.example',
+      given_name: 'Avery',
+      family_name: 'Chen',
+      jti: randomUUID(),
+      iat: now,
+      exp: now + 60,
+      return_to: '/catalog',
+    },
+    process.env.SESSIONBOARD_TRUSTED_SIGN_IN_SECRET,
+    { algorithm: 'HS256', noTimestamp: true },
+  );
+  return `https://learn.northwindhealth.example/auth/trusted?token=${token}`;
+}
+```
+
+### Python (PyJWT)
+
+```python
+import os
+import time
+import uuid
+
+import jwt
+
+def learning_site_link():
+    now = int(time.time())
+    token = jwt.encode(
+        {
+            "email": "learner@northwindhealth.example",
+            "given_name": "Avery",
+            "family_name": "Chen",
+            "jti": str(uuid.uuid4()),
+            "iat": now,
+            "exp": now + 60,
+            "return_to": "/catalog",
+        },
+        os.environ["SESSIONBOARD_TRUSTED_SIGN_IN_SECRET"],
+        algorithm="HS256",
+    )
+    return f"https://learn.northwindhealth.example/auth/trusted?token={token}"
+```
+
+In both samples the secret comes from an environment variable, and the email, names and domain are placeholders. Use the signed-in learner's own details.
+
+## Keep it safe
+
+- Keep the secret on your server. Never put it in a page, an app or a script the browser downloads.
+- The Site's own access rules still apply. A members-only Site refuses people who aren't members, even with a valid link.
+- If a link is invalid, expired or already used, the learner sees "This sign-in link is invalid or expired" and the option to **Sign in**.
+- If the secret leaks, click **Create new secret** and update your server.
+
+<Tip>
+A signed-out visitor at the Site's home now sees the public catalog when **Catalog before sign-in** is on. See [Site & store](/learning/learning-site).
+</Tip>
+
+## Related
+
+- [Site & store](/learning/learning-site)
+- [Learners](/learning/learners)
