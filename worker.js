@@ -13,6 +13,7 @@ import redirects from './redirects-map.json';
 import trainingRedirects from './training-redirects.json';
 import site from './site.json';
 import { isProductUpdatesPath, productUpdatesResponse } from './src/lib/product-updates-proxy.mjs';
+import { hubSpotTrackingResponse, isHubSpotTrackingPath } from './src/lib/hubspot-tracking-proxy.mjs';
 import { isSignedInOnlyPath, isStaffOnlyHref, isStaffOnlyPath, setPreviewSuites } from './src/lib/staff-only.mjs';
 import { apiProductForPath } from './src/lib/api-docs/products.mjs';
 import apiProducts from './src/data/api/products.json';
@@ -445,6 +446,14 @@ export default {
     // public, matching its build; production has no such var (src/lib/staff-only.mjs).
     setPreviewSuites(env?.SB_PREVIEW_SUITES);
     const url = new URL(request.url);
+
+    // HubSpot email click-tracking still lands on learn / help / support after
+    // the KB cutover. Proxy to hs-service before any host redirect, gate, or 404
+    // so the visitor never hits the Help Center 404 page or GA4.
+    if (isHubSpotTrackingPath(url.pathname)) {
+      return hubSpotTrackingResponse(request, url);
+    }
+
     if (RETIRED_FEEDBACK_HOSTS.has(url.hostname)) {
       return Response.redirect(`https://${PROD_HOST}${CHANGELOG_PATH}`, 301);
     }
