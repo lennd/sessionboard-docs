@@ -5544,6 +5544,274 @@
           "me": "2026-12-19"
         }
       }
+    },
+    {
+      "id": "sessions-list-expand-translated-fields",
+      "title": "Sessions list API now returns translated field values on request",
+      "summary": "The `GET /v1/event/{eventId}/sessions` endpoint now supports `?expand=translated_fields` (and `?expand[]=translated_fields`). When the parameter is included, every session record in the response contains a `translated_fields` array with the language-variant values for that session — for example, a translated Location label in German. Without the parameter the response is unchanged.",
+      "article": "/api/changelog#december-2026",
+      "related": [
+        "/api/reference/sessions-composition",
+        "/settings/language-translation-variant",
+        "/api/guides/consuming-session-content"
+      ],
+      "kind": "improved",
+      "module": "Platform",
+      "features": [
+        "languages"
+      ],
+      "availability": "on_request",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "event",
+        "path": "Public API → GET /v1/event/{eventId}/sessions?expand=translated_fields"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "An integration team building a multi-language event website can now pull all translated session field values — such as room names or track labels in German or French — in a single sessions list call, without needing to fetch each session individually.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": "The expansion is opt-in via a query parameter; existing integrations are unaffected."
+        },
+        "when_to_bring_up": "When a customer with Language Variants enabled asks how to sync translated session data to their website or a third-party platform via the API.",
+        "who_should_get_it": "Organizations with the Language Variants & Translations feature enabled that use the public API to power multi-language event websites or apps.",
+        "staff_path": null,
+        "gotchas": "The feature only returns data for events that have at least one language variant configured and translated values entered on sessions. Events without language variants will return an empty translated_fields array.",
+        "talk_track": "If you are building a multi-language agenda page, you can now get all the translated field values for every session in one API call by adding expand=translated_fields to the sessions list endpoint.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The API changelog entry should show a before/after example response illustrating the translated_fields array shape returned when the expansion is requested.",
+          "why_use_it": "The sessions list endpoint is the fastest way to sync an entire event's program to an external website or app. Adding `expand=translated_fields` lets you retrieve every language variant for every session in one paginated request, so multi-language sites stay in step with the program without extra round-trips.",
+          "at": "2026-12-18T23:16:27.350Z"
+        }
+      },
+      "product": "platform",
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-public-api#348"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    },
+    {
+      "id": "assignments-api-reject-participant-status-on-statuses-off-events",
+      "title": "Public API returns a clear error when participant_status is used on events with statuses off",
+      "summary": "On events where participant statuses are disabled, the public API now returns `400 VALIDATION_ERROR` (\"participant_status is not available on this event (participant statuses are off)\") when a `participant_status` filter is passed to `GET .../assignments` or to the `filter` body of `POST .../assignments/role`. Previously, those calls silently ignored the filter and returned or modified every row — a destructive and incorrect result. Events with participant statuses enabled are unchanged.",
+      "article": "/sessions/edit-roles-and-order-in-the-assignments-grid#use-it-from-the-api-and-mcp",
+      "kind": "fixed",
+      "module": "Program",
+      "features": [
+        "sessions"
+      ],
+      "availability": "everyone",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "event",
+        "path": "Public API → /v1/event/{id}/assignments"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "API integrations that filter assignments by participant status on events where statuses are off now receive an explicit error instead of silently getting back unfiltered data, preventing accidental bulk role changes.",
+      "internal": {
+        "cs_action": {
+          "kind": "review_before_customers_see",
+          "note": "Any existing API client that passed participant_status on a statuses-off event was getting an unfiltered result (and for write calls, changing every row). Those clients will now get a 400. Reach out to customers with API integrations on events that have participant statuses off to confirm they are not relying on the old (broken) behavior."
+        },
+        "when_to_bring_up": "When a customer reports that their API integration started returning 400 errors on assignments calls after this release.",
+        "who_should_get_it": "Customers using the public API to read or bulk-update session assignments on events where participant statuses are disabled.",
+        "staff_path": null,
+        "gotchas": "The old behavior was silently destructive for write calls — a POST with participant_status on a statuses-off event changed every assignment row, not just the intended subset. The fix is correct but is a breaking change for any client that depended on the old (wrong) response.",
+        "talk_track": "The API now tells you immediately when a filter you passed isn't valid for that event's configuration, so you catch mistakes before they affect your data.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The guide should document that participant_status filters on the assignments API endpoints require participant statuses to be enabled on the event, and describe the 400 VALIDATION_ERROR response returned when they are not.",
+          "why_use_it": "null",
+          "at": "2026-12-18T23:28:28.479Z"
+        }
+      },
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#6249"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "related": [],
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "product": "platform",
+      "platform": false
+    },
+    {
+      "id": "podcast-show-sites-json-ld-rss",
+      "title": "Show Sites now emit podcast structured data and an RSS autodiscovery link",
+      "summary": "Marketing show Sites (the episodes route) now include **PodcastSeries** JSON-LD on the episode list page and **PodcastEpisode** JSON-LD on each episode page, giving search engines and podcast directories the metadata they need to index and surface your show. Both pages also gain a `<link rel=\"alternate\" type=\"application/rss+xml\">` tag so browsers and podcast apps can auto-discover the feed. New fields on a show let you store the **Feed URL**, **Apple Podcasts URL**, **Spotify URL**, **YouTube URL**, and **Publisher URL**; episode records gain **YouTube URL**, **Spotify URL**, **Apple Podcasts URL**, and **Guest Links** fields that feed into the structured data automatically.",
+      "article": "/skills/turn-an-event-into-a-podcast",
+      "related": [
+        "/marketing/what-is-sessionboard-marketing",
+        "/marketing/media-library",
+        "/marketing/clip-pages"
+      ],
+      "kind": "new",
+      "module": "Marketing",
+      "features": [
+        "marketing"
+      ],
+      "availability": "beta",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "org",
+        "path": "Marketing → Shows → [Show] → Episodes Site"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "A marketing team running a branded podcast show can now store their Apple Podcasts, Spotify, and RSS feed URLs on the show record so that every episode page automatically carries the structured data search engines and podcast directories need to index and rank the show — no manual markup required.",
+      "internal": {
+        "cs_action": {
+          "kind": "reach_out",
+          "note": "Customers running a Marketing show with a public episodes Site benefit immediately; prompt them to fill in the new listing fields (Feed URL, Apple Podcasts URL, Spotify URL, YouTube URL, Publisher URL) on the show record and the new per-episode platform URL and guest link fields so the structured data is complete."
+        },
+        "when_to_bring_up": "When a customer with Marketing asks how to get their podcast show indexed by Google or listed on Apple Podcasts or Spotify, or when they ask about SEO for their show site.",
+        "who_should_get_it": "Organizations with Marketing (beta) that publish a show with an episodes route on a Show Site.",
+        "staff_path": "Marketing → Shows → [Show] → edit show for listing fields; episode record for per-episode platform URLs and guest links",
+        "gotchas": "RSS autodiscovery link is only injected for https feed URLs. The show's public feed may be hosted on a third-party platform (e.g. Buzzsprout) — the Sessionboard-hosted feed is not always the canonical one, which is why the listing fields exist. MCP server update_show and update_show_episode tools do not yet expose the new fields (noted as a follow-up in the PR).",
+        "talk_track": "Your show site now tells Google and podcast directories everything they need to list your episodes — just fill in the feed and platform URLs on the show record and they flow into every episode page automatically.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "medium",
+          "docs_gap": "The linked skill guide covers turning an event into a podcast but does not document the new show listing fields (Feed URL, Apple Podcasts URL, Spotify URL, YouTube URL, Publisher URL) or the per-episode platform URL and guest link fields, nor the PodcastSeries/PodcastEpisode structured data and RSS autodiscovery behavior — the guide should add a section covering these.",
+          "why_use_it": "Show Sites turn your event recordings into a browsable podcast hub with episode pages, transcripts, and guest profiles. Structured data on those pages tells Google, Apple Podcasts, and Spotify exactly what your show is, who hosts it, and where each episode lives — so listeners find you through search and directory listings, not just direct links. The RSS autodiscovery tag lets any podcast app or browser detect your feed the moment someone visits the site.",
+          "at": "2026-12-18T23:31:48.619Z"
+        }
+      },
+      "product": "platform",
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#6248"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": "availability:beta",
+      "platform": false
+    },
+    {
+      "id": "portal-subsession-custom-fields",
+      "title": "Custom fields with values now appear on sub-session detail pages in the portal",
+      "summary": "In the portal's session fly-over, custom fields (such as **Poster Board Number** and **Author Block**) now display correctly on sub-sessions when those fields have values. Previously, all custom fields were stripped from sub-session detail views regardless of their values. Fields with no value on the sub-session are still hidden when **Hide Empty** is on, and parent-only standard fields (Speakers, Capacity, Location) remain hidden on sub-sessions.",
+      "article": "/portals/portals-101",
+      "related": [
+        "/sessions/create-a-subsession",
+        "/sessions/embeds"
+      ],
+      "kind": "fixed",
+      "module": "Portals",
+      "features": [
+        "sessions"
+      ],
+      "availability": "everyone",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "event",
+        "path": "Portal → My Participation → [session] → Details (sub-session fly-over)"
+      },
+      "permissions": [],
+      "audience": [
+        "participant",
+        "organizer"
+      ],
+      "use_case": "Poster presenters and other sub-session participants can now see their assigned custom field values (e.g. Poster Board Number) directly in the portal's session detail view, without needing to contact the organizer for that information.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": "Fix is default-on; no action needed. Customers who reported missing poster board numbers or author block fields on sub-sessions in the portal will see them correctly now."
+        },
+        "when_to_bring_up": "When a customer reports that custom fields are missing or blank on sub-session detail pages in the portal, especially for poster or abstract-heavy events.",
+        "who_should_get_it": "Events using sub-sessions with custom fields visible in the portal — particularly poster gallery or abstract events (e.g. ASHG-style conferences).",
+        "staff_path": "Portal → My Participation → sub-session → Details fly-over",
+        "gotchas": "Only fields enabled in the portal's Manage Fields are shown. Fields empty on the sub-session are still hidden when Hide Empty is on. Parent-only standard fields (Speakers, Capacity, Location) remain hidden on sub-sessions.",
+        "talk_track": "Custom fields like Poster Board Number now show up correctly on sub-session detail pages in the portal — participants can see their assigned values without any extra setup.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The guide should note that custom fields configured in Manage Fields appear on sub-session detail fly-overs in the portal, with emptiness evaluated on the sub-session's own values.",
+          "why_use_it": "Portals give speakers, poster presenters and other participants a single place to see their session details, complete tasks and upload files. The session fly-over surfaces the fields an organizer has chosen to show, so participants always have the information they need without back-and-forth emails.",
+          "at": "2026-12-18T23:53:38.332Z"
+        }
+      },
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#6250"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "product": "platform",
+      "platform": false
     }
   ]
 }
