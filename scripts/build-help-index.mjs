@@ -33,6 +33,7 @@ import { absolutizeAssets } from '../src/lib/absolutize-assets.mjs';
 import { annotateImages, imageSize } from '../src/lib/annotate-images.mjs';
 import { isSignedInOnlySlug, isStaffOnlySlug } from '../src/lib/staff-only.mjs';
 import { ACADEMY_SLUG, academyOpen } from '../src/lib/academy.mjs';
+import { buildChunks, splitSections } from '../src/lib/help-index-chunks.mjs';
 import { PLATFORM, deployedSuites, keepEntry, suiteForId } from '../src/lib/suites.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -54,18 +55,6 @@ const INDEX_VERSION = 1;
 
 /** Pages that are not articles. */
 const EXCLUDE = new Set(['404']);
-
-// Chunk sizing mirrors the transcript corpus (lib/jobs/corpus-embed.js), which
-// is tuned for the same embedding model.
-const MAX_CHUNK_CHARS = 1200;
-const MIN_CHUNK_CHARS = 200;
-/**
- * Below this, a chunk cannot carry meaning on its own — "Tip", "Step 1", a
- * card-grid link label, the tail of a hard split. Embedded as-is it becomes a
- * near-random vector that can outrank a real answer, so these are folded into a
- * neighbour rather than kept or discarded.
- */
-const SLIVER_CHARS = 40;
 
 // ── frontmatter ────────────────────────────────────────────────────────────
 
@@ -152,171 +141,6 @@ function extractArticleHtml(html) {
     cursor = nextClose.index + nextClose[0].length;
   }
   return null;
-}
-
-const ENTITIES = {
-  '&amp;': '&',
-  '&lt;': '<',
-  '&gt;': '>',
-  '&quot;': '"',
-  '&#39;': "'",
-  '&apos;': "'",
-  '&nbsp;': ' ',
-  '&hellip;': '…',
-  '&mdash;': '—',
-  '&ndash;': '–',
-};
-
-/** Rendered HTML → the plain text that gets embedded. */
-function toText(html) {
-  return html
-    .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ')
-    // Starlight puts a visually-hidden "Section titled “…”" span inside every
-    // heading anchor. It is invisible to readers but would otherwise prefix a
-    // third of the corpus, diluting those chunks' embeddings with boilerplate.
-    .replace(/<span\b[^>]*\bclass="[^"]*\bsr-only\b[^"]*"[^>]*>[\s\S]*?<\/span>/gi, ' ')
-    .replace(/<br\s*\/?>/gi, '\n')
-    // `</td>` and `</th>` break to a newline too: a wide table row is otherwise
-    // one unbroken line with nowhere to split a chunk.
-    .replace(/<\/(p|div|li|h[1-6]|tr|td|th|blockquote)>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
-    .replace(/&[a-z]+;/gi, (entity) => ENTITIES[entity.toLowerCase()] ?? ' ')
-    .replace(/[ \t]+/g, ' ')
-    .replace(/\s*\n\s*/g, '\n')
-    .replace(/\n{2,}/g, '\n')
-    .trim();
-}
-
-// ── chunking ───────────────────────────────────────────────────────────────
-
-/**
- * Split article HTML into heading-scoped sections.
- *
- * Starlight gives every heading an `id`, which becomes the chunk's anchor — so
- * a retrieved chunk deep-links to the exact step rather than the page top.
- */
-function splitSections(html, title) {
-  const headingRe = /<h([23])\b([^>]*)>([\s\S]*?)<\/h\1>/gi;
-  const sections = [];
-  let lastIndex = 0;
-  let current = { level: 1, anchor: null, heading: title };
-
-  let match;
-  while ((match = headingRe.exec(html)) !== null) {
-    sections.push({ ...current, html: html.slice(lastIndex, match.index) });
-    const [, level, attrs, inner] = match;
-    current = {
-      level: Number(level),
-      anchor: /id="([^"]+)"/.exec(attrs)?.[1] ?? null,
-      heading: toText(inner),
-    };
-    lastIndex = match.index + match[0].length;
-  }
-  sections.push({ ...current, html: html.slice(lastIndex) });
-
-  return sections;
-}
-
-/**
- * Sections → embeddable chunks.
- *
- * Small sections merge into their predecessor and oversized ones split on
- * paragraph boundaries, so a chunk is never a two-word sliver nor a wall of
- * text that dilutes its own embedding.
- */
-function buildChunks(sections, title) {
-  const chunks = [];
-
-  const push = (section, text) => {
-    const trimmed = text.trim();
-    if (!trimmed) return;
-    const headingPath =
-      section.level === 1 || section.heading === title
-        ? [title]
-        : [title, section.heading].filter(Boolean);
-
-    // Last-resort bound. Paragraph splitting handles prose, but a single
-    // unbroken run — one enormous table cell, a pasted block — has no boundary
-    // to split on, and an oversized chunk both dilutes its embedding and risks
-    // the model's input limit. Break on whitespace so words stay intact.
-    let rest = trimmed;
-    while (rest.length > MAX_CHUNK_CHARS) {
-      const window = rest.slice(0, MAX_CHUNK_CHARS);
-      const cut = window.lastIndexOf(' ') > MIN_CHUNK_CHARS ? window.lastIndexOf(' ') : MAX_CHUNK_CHARS;
-      chunks.push({ anchor: section.anchor, headingPath, text: rest.slice(0, cut).trim() });
-      rest = rest.slice(cut).trim();
-    }
-    if (rest) chunks.push({ anchor: section.anchor, headingPath, text: rest });
-  };
-
-  for (const section of sections) {
-    const text = toText(section.html);
-    if (!text) continue;
-
-    if (text.length <= MAX_CHUNK_CHARS) {
-      const previous = chunks[chunks.length - 1];
-      // Merge a sliver forward only when it belongs to the same heading, so a
-      // heading's own anchor is never lost to its neighbour.
-      if (
-        previous &&
-        text.length < MIN_CHUNK_CHARS &&
-        previous.anchor === section.anchor &&
-        previous.text.length + text.length <= MAX_CHUNK_CHARS
-      ) {
-        previous.text += `\n${text}`;
-        continue;
-      }
-      push(section, text);
-      continue;
-    }
-
-    let buffer = '';
-    for (const paragraph of text.split('\n')) {
-      if (buffer && buffer.length + paragraph.length + 1 > MAX_CHUNK_CHARS) {
-        push(section, buffer);
-        buffer = '';
-      }
-      buffer = buffer ? `${buffer}\n${paragraph}` : paragraph;
-    }
-    push(section, buffer);
-  }
-
-  return coalesceSlivers(chunks);
-}
-
-/**
- * Fold sub-meaningful chunks into an adjacent one, keeping the neighbour's
- * anchor. An article that is nothing but a sliver keeps it — one weak chunk
- * beats being unfindable.
- */
-function coalesceSlivers(chunks) {
-  if (chunks.length <= 1) return chunks;
-
-  const out = [];
-  for (const chunk of chunks) {
-    const previous = out[out.length - 1];
-    if (
-      chunk.text.length < SLIVER_CHARS &&
-      previous &&
-      previous.text.length + chunk.text.length <= MAX_CHUNK_CHARS
-    ) {
-      previous.text += `\n${chunk.text}`;
-      continue;
-    }
-    out.push(chunk);
-  }
-
-  // A sliver in first position has no predecessor to merge into, so it merges
-  // forward instead.
-  if (out.length > 1 && out[0].text.length < SLIVER_CHARS) {
-    const [first, second, ...rest] = out;
-    if (first.text.length + second.text.length <= MAX_CHUNK_CHARS) {
-      return [{ ...second, text: `${first.text}\n${second.text}` }, ...rest];
-    }
-  }
-
-  return out;
 }
 
 // ── walk ───────────────────────────────────────────────────────────────────
