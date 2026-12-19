@@ -343,6 +343,25 @@ function articleExists(path) {
 }
 
 /**
+ * A self-serve product applies only when the entry's guide is in that product's
+ * suite. Platform Learning, Marketing and Awards guides live under /learning,
+ * /marketing and /awards on Platform, and the intake model reads "Learning" and
+ * picks the self-serve product (2026-12-15 awards, 2026-12-19 learning), which
+ * validateEntry then rejects and the draft PR fails CI. Moves such an entry to
+ * Platform in place (using platform_article when the model gave one) and
+ * returns true when it changed anything.
+ */
+export function platformIfNotInSuite(entry) {
+  const product = entry.product ?? 'platform';
+  if (product === 'platform' || !entry.article || articleSuite(entry.article) === product) return false;
+  if (entry.platform_article && articleSuite(entry.platform_article) === 'platform') entry.article = entry.platform_article;
+  entry.product = 'platform';
+  delete entry.platform;
+  delete entry.platform_article;
+  return true;
+}
+
+/**
  * Validate one entry. Returns a list of problems (empty when valid) and fills
  * derived defaults in place so every consumer sees the same resolved shape.
  */

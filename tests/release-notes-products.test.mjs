@@ -5,7 +5,7 @@ import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { forProduct, onPlatform, validateEntry } from '../src/lib/release-notes.mjs';
+import { forProduct, onPlatform, platformIfNotInSuite, validateEntry } from '../src/lib/release-notes.mjs';
 import { pendingFor } from '../src/lib/release-digest.mjs';
 
 /**
@@ -126,4 +126,26 @@ test('platform_article: required on a shared entry, a Platform guide, and only o
   assert.match(validateEntry(shared({}), '2026-11-06', contract).join('\n'), /platform_article is required/);
   assert.match(validateEntry(shared({ platform_article: '/sessionboard-awards/get-started' }), '2026-11-06', contract).join('\n'), /must be a Platform guide/);
   assert.match(validateEntry(base({ id: 'p', article: '/awards/getting-started', platform_article: '/awards/getting-started', module: 'Awards', where: { scope: 'org', path: 'Awards' }, internal: { when_to_bring_up: 'Always.' } }), '2026-11-06', contract).join('\n'), /only for a self-serve entry/);
+});
+
+test('a self-serve product on a Platform guide moves to Platform (intake bot, 2026-12-19)', () => {
+  const e = base({ id: 'learning-site-reflow', product: 'learning', article: '/learning/learning-site', where: { scope: 'org', path: 'Learning Site' }, internal: { when_to_bring_up: 'Always.' } });
+  assert.ok(validateEntry({ ...e }, '2026-12-19', contract).some((p) => p.includes('is not in the learning suite')));
+  assert.equal(platformIfNotInSuite(e), true);
+  assert.equal(e.product, 'platform');
+  assert.ok(!validateEntry(e, '2026-12-19', contract).some((p) => p.includes('suite')));
+});
+
+test('a self-serve entry with a Platform twin keeps the Platform guide when moved', () => {
+  const e = base({ id: 'x', product: 'awards', article: '/awards/getting-started', platform: true, platform_article: '/awards/awards-submission-form' });
+  assert.equal(platformIfNotInSuite(e), true);
+  assert.equal(e.article, '/awards/awards-submission-form');
+  assert.equal(e.platform, undefined);
+  assert.equal(e.platform_article, undefined);
+});
+
+test('an entry already in its own suite is left alone', () => {
+  const e = { ...awardsOnly };
+  assert.equal(platformIfNotInSuite(e), false);
+  assert.equal(e.product, 'awards');
 });
