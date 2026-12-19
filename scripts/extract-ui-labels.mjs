@@ -20,7 +20,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { normalize } from './lib/labels.mjs';
+import { normalize, labelsInSource } from './lib/labels.mjs';
 
 const args = process.argv.slice(2);
 const ui = path.resolve(args.includes('--ui') ? args[args.indexOf('--ui') + 1] : process.env.SB_WEB_UI_DIR || path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..', 'sessionboard-web-ui-v2'));
@@ -70,22 +70,11 @@ for (const { dir, tag } of apps) {
   }
 }
 // 2. defaultValue and 3. JSX text
-const DEFAULT = /defaultValue:\s*(['"`])((?:\\.|(?!\1).)*)\1/g;
-// Positional default: t('ns.key', 'Label') — the dominant form in web-ui-v2.
-const POSITIONAL = /\bt\(\s*(['"])[\w.:-]+\1\s*,\s*(['"`])((?:\\.|(?!\2).)*)\2/g;
-// Object-literal and JSX-prop labels: `{ title: 'Room conflict' }`, `label: 'Accept'`,
-// `title="Filterable Fields for Reviewers"` — menu items, rule definitions, section and
-// column headers that never pass through t().
-const LITERAL = /\b(?:title|label|name|heading|placeholder)\s*[:=]\s*(['"])([A-Z][^'"\n]{1,60})\1/g;
-const JSX_TEXT = />\s*([A-Z][A-Za-z0-9 &/'’+\-]{1,48}?)\s*</g;
 for (const { dir, tag } of apps) {
   for (const f of files(path.join(dir, 'src'), ['.tsx', '.ts'])) {
     if (/\.(test|stories)\.tsx?$/.test(f)) continue;
     const src = fs.readFileSync(f, 'utf8');
-    for (const m of src.matchAll(DEFAULT)) add(m[2], `${tag}defaultValue`);
-    for (const m of src.matchAll(POSITIONAL)) add(m[3], `${tag}defaultValue`);
-    for (const m of src.matchAll(LITERAL)) add(m[2], `${tag}literal`);
-    if (f.endsWith('.tsx')) for (const m of src.matchAll(JSX_TEXT)) add(m[1], `${tag}jsx`);
+    for (const { text, kind } of labelsInSource(src, { jsx: f.endsWith('.tsx') })) add(text, `${tag}${kind}`);
   }
 }
 // 4. nav manifest
