@@ -42,7 +42,7 @@ export const academyUrl = (site) => (academyOpen(site) && site?.academy?.url ? S
 /** Is the Help Center's own /academy page listed (search, sitemap, llms.txt)? Only when open and not moved to its own domain. */
 export const academyPageListed = (site) => academyOpen(site) && !academyUrl(site);
 
-/** Where /academy goes when the Academy has its own domain: the Site's home, else null. */
+/** Where /academy goes when the Academy has its own domain: `academy.url` (our catalog), else null. */
 export function academyRedirect(pathname, site) {
   const target = academyUrl(site);
   if (!target) return null;
