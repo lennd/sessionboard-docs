@@ -5161,6 +5161,14 @@
                   },
                   "description": {
                     "type": "string"
+                  },
+                  "time_blocks": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "description": "Replaces the draft's blocks: time the Scheduler must leave free (lunch, breaks, a held room). Blocks stay on the draft; committing never adds them to the live agenda. Send `[]` to remove them all.",
+                    "items": {
+                      "$ref": "#/components/schemas/AgendaDraftBlock"
+                    }
                   }
                 }
               }
@@ -5177,6 +5185,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "A block is malformed or names a room outside the event (`VALIDATION_ERROR`)."
           },
           "401": {
             "description": "Unauthorized"
@@ -5306,6 +5317,103 @@
           },
           "403": {
             "description": "Missing write:events scope"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/agenda-drafts/{draftId}/brief": {
+      "post": {
+        "operationId": "read-agenda-draft-brief",
+        "summary": "Read a brief into draft settings",
+        "description": "Reads a short brief (for example \"Nine to five. Lunch from noon to 1 in every room. Workshops in the morning.\") into the draft's day window, format durations, scheduling rules and blocks. The answer is a list of lines, each one change you can switch off; anything that could not be set comes back as a `not_set` line. Send `lines` (with the ones you keep `enabled: true`) and `apply: true` to save them to the draft. The Scheduler places sessions only when the draft is generated. Requires the `write:events` scope.",
+        "tags": [
+          "Agenda Planning"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "draftId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "brief": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "The brief to read. Send this or `lines`."
+                  },
+                  "lines": {
+                    "type": "array",
+                    "description": "Lines from an earlier read, to apply.",
+                    "items": {
+                      "$ref": "#/components/schemas/AgendaDraftBriefLine"
+                    }
+                  },
+                  "apply": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Save the enabled lines to the draft."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The reading, and whether it was saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AgendaDraftBriefLine"
+                      }
+                    },
+                    "draft_patch": {
+                      "type": "object",
+                      "description": "The draft fields the enabled lines set."
+                    },
+                    "applied": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Empty or too-long brief, or the brief could not be read (`VALIDATION_ERROR`)."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing write:events scope"
+          },
+          "404": {
+            "description": "Draft not found"
           }
         }
       }
@@ -32563,11 +32671,83 @@
             "type": "string",
             "format": "date-time"
           },
+          "time_blocks": {
+            "type": "array",
+            "description": "Time the Scheduler must leave free. Draft-only; never committed.",
+            "items": {
+              "$ref": "#/components/schemas/AgendaDraftBlock"
+            }
+          },
           "admin_url": {
             "type": "string",
             "format": "uri",
             "nullable": true,
             "description": "Deep link to this entity in the Sessionboard admin UI."
+          }
+        }
+      },
+      "AgendaDraftBlock": {
+        "type": "object",
+        "description": "A named stretch of time on an agenda draft that the Scheduler never places a session on.",
+        "required": [
+          "name",
+          "starts_at",
+          "ends_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Kept when given; generated otherwise."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "example": "Lunch"
+          },
+          "room_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The room it holds, or `null` for every room."
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "After `starts_at`; a block spans at most 31 days."
+          }
+        }
+      },
+      "AgendaDraftBriefLine": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "line-1"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "window",
+              "duration",
+              "rule",
+              "block",
+              "not_set"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "example": "Lunch, every room, 12:00–13:00 on Mon, Apr 12"
+          },
+          "change": {
+            "type": "object",
+            "description": "What the line sets (day window, a format duration, a scheduling rule, blocks), or the text it could not set."
           }
         }
       },
