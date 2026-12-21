@@ -17507,6 +17507,381 @@
         }
       }
     },
+    "/v1/event/{eventId}/portals/home-layout": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/EventId"
+        }
+      ],
+      "get": {
+        "operationId": "list-portal-home-layouts",
+        "summary": "List portal home layouts",
+        "description": "Every portal in the event and the state of its home page layout:\nwhether it still uses the standard layout, whether it has unpublished\nchanges, and when it was last published. Needs `read:events` and\npermission to read the event's portals.\n",
+        "tags": [
+          "Portal Tasks"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PortalHomeLayoutSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Insufficient scope, or the key's user cannot read this event's portals."
+          },
+          "404": {
+            "description": "Event not found"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/portals/{configSetId}/home-layout": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/EventId"
+        },
+        {
+          "$ref": "#/components/parameters/PortalConfigSetId"
+        }
+      ],
+      "get": {
+        "operationId": "get-portal-home-layout",
+        "summary": "Get a portal's home layout",
+        "description": "The home page layout portal users see now (`effective_layout`; the\nstandard layout when `is_default` is true), the unpublished `draft`,\nthe `revision` to send back with your next change, the last 10\npublished `versions` and the section `catalog`. Needs `read:events`.\n",
+        "tags": [
+          "Portal Tasks"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalHomeLayoutState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Insufficient scope, or the key's user cannot read this event's portals."
+          },
+          "404": {
+            "description": "Event or portal not found (a portal from another event is also 404)"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/portals/{configSetId}/home-layout/draft": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/EventId"
+        },
+        {
+          "$ref": "#/components/parameters/PortalConfigSetId"
+        }
+      ],
+      "put": {
+        "operationId": "save-portal-home-layout-draft",
+        "summary": "Save a home layout draft",
+        "description": "Saves the whole ordered list of sections as the draft. Portal users\nkeep seeing the published layout until you publish. Sections you\nleave out come back, shown, at their standard position. Send the\n`revision` you read as `baseRevision`; if someone changed the layout\nsince, the call returns 409 instead of overwriting their work. Needs\n`write:events` and permission to update the event's portals.\n",
+        "tags": [
+          "Portal Tasks"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "layout"
+                ],
+                "properties": {
+                  "layout": {
+                    "$ref": "#/components/schemas/PortalHomeLayout"
+                  },
+                  "baseRevision": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalHomeLayoutState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid layout (unknown or repeated section, too many text blocks, half width where it is not allowed)"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Insufficient scope or permission"
+          },
+          "404": {
+            "description": "Event or portal not found"
+          },
+          "409": {
+            "description": "The layout changed since `baseRevision` (`SITE_DRAFT_STALE`); read it again and re-apply your change"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/portals/{configSetId}/home-layout/publish": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/EventId"
+        },
+        {
+          "$ref": "#/components/parameters/PortalConfigSetId"
+        }
+      ],
+      "post": {
+        "operationId": "publish-portal-home-layout",
+        "summary": "Publish the home layout",
+        "description": "Publishes the draft, or `layout` when you send one (save and publish\nin one call). Everyone in the portal sees it on their next visit. The\nprevious layout is kept as a version you can restore. Needs\n`write:events`.\n",
+        "tags": [
+          "Portal Tasks"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "baseRevision": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "layout": {
+                    "$ref": "#/components/schemas/PortalHomeLayout"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalHomeLayoutState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Nothing to publish, or an invalid layout"
+          },
+          "403": {
+            "description": "Insufficient scope or permission"
+          },
+          "404": {
+            "description": "Event or portal not found"
+          },
+          "409": {
+            "description": "The layout changed since `baseRevision`"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/portals/{configSetId}/home-layout/discard": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/EventId"
+        },
+        {
+          "$ref": "#/components/parameters/PortalConfigSetId"
+        }
+      ],
+      "post": {
+        "operationId": "discard-portal-home-layout-draft",
+        "summary": "Discard the home layout draft",
+        "description": "Drops the unpublished draft. The published layout is unchanged. Needs `write:events`.",
+        "tags": [
+          "Portal Tasks"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "baseRevision": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalHomeLayoutState"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient scope or permission"
+          },
+          "404": {
+            "description": "Event or portal not found"
+          },
+          "409": {
+            "description": "The layout changed since `baseRevision`"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/portals/{configSetId}/home-layout/restore": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/EventId"
+        },
+        {
+          "$ref": "#/components/parameters/PortalConfigSetId"
+        }
+      ],
+      "post": {
+        "operationId": "restore-portal-home-layout-version",
+        "summary": "Restore a published version into the draft",
+        "description": "Copies a published version into the draft; publish it to make it live. Needs `write:events`.",
+        "tags": [
+          "Portal Tasks"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "baseRevision": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalHomeLayoutState"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient scope or permission"
+          },
+          "404": {
+            "description": "Event, portal or version not found"
+          },
+          "409": {
+            "description": "The layout changed since `baseRevision`"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/portals/{configSetId}/home-layout/reset": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/EventId"
+        },
+        {
+          "$ref": "#/components/parameters/PortalConfigSetId"
+        }
+      ],
+      "post": {
+        "operationId": "reset-portal-home-layout",
+        "summary": "Reset the draft to the standard layout",
+        "description": "Makes the draft the standard layout (today's order, nothing hidden or renamed). Publish it to make it live. Needs `write:events`.",
+        "tags": [
+          "Portal Tasks"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "baseRevision": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalHomeLayoutState"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient scope or permission"
+          },
+          "404": {
+            "description": "Event or portal not found"
+          },
+          "409": {
+            "description": "The layout changed since `baseRevision`"
+          }
+        }
+      }
+    },
     "/v1/event/{eventId}/portal-progress/notifications": {
       "parameters": [
         {
@@ -23910,6 +24285,16 @@
         },
         "description": "Events per page."
       },
+      "PortalConfigSetId": {
+        "name": "configSetId",
+        "in": "path",
+        "required": true,
+        "description": "Portal id (`config_set_id` from List portal home layouts)",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
       "EventId": {
         "name": "eventId",
         "in": "path",
@@ -26216,6 +26601,197 @@
                 }
               }
             }
+          }
+        }
+      },
+      "PortalHomeLayoutSection": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "A section (`quick_links`, `community_hub`, `advocacy`, `share_cards`,\n`participation`, `profile`, `clips`, `tasks`, `contracts`,\n`resources`, `files`, `calendar`) or a text block id\n(`text_` + 6 to 32 lowercase letters or digits).\n"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "section",
+              "text"
+            ]
+          },
+          "visible": {
+            "type": "boolean",
+            "default": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120,
+            "description": "Heading shown instead of the default (plain text)"
+          },
+          "intro": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500,
+            "description": "Short text above the section (plain text)"
+          },
+          "width": {
+            "type": "string",
+            "enum": [
+              "full",
+              "half"
+            ],
+            "description": "`half` is allowed for participation, profile, resources, files, calendar and text blocks"
+          },
+          "task_group_order": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "submission",
+                "my"
+              ]
+            },
+            "description": "Tasks only. `[\"my\", \"submission\"]` shows My tasks first."
+          },
+          "body_html": {
+            "type": "string",
+            "maxLength": 20000,
+            "description": "Text blocks only; sanitized HTML"
+          }
+        }
+      },
+      "PortalHomeLayout": {
+        "type": "object",
+        "required": [
+          "sections"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "example": 1
+          },
+          "sections": {
+            "type": "array",
+            "maxItems": 40,
+            "description": "In page order; at most 10 text blocks",
+            "items": {
+              "$ref": "#/components/schemas/PortalHomeLayoutSection"
+            }
+          }
+        }
+      },
+      "PortalHomeLayoutState": {
+        "type": "object",
+        "properties": {
+          "config_set_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "layout": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PortalHomeLayout"
+              }
+            ],
+            "nullable": true,
+            "description": "The published layout; null means the standard layout"
+          },
+          "effective_layout": {
+            "$ref": "#/components/schemas/PortalHomeLayout"
+          },
+          "is_default": {
+            "type": "boolean"
+          },
+          "draft": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "layout": {
+                "$ref": "#/components/schemas/PortalHomeLayout"
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              },
+              "updated_by": {
+                "type": "integer",
+                "nullable": true
+              }
+            }
+          },
+          "has_unpublished_changes": {
+            "type": "boolean"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "revision": {
+            "type": "string",
+            "description": "Send back as `baseRevision` with your next change"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "integer"
+                },
+                "published_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "published_by": {
+                  "type": "integer",
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "catalog": {
+            "type": "array",
+            "description": "The sections a layout can contain, with their standard order and allowed widths",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        }
+      },
+      "PortalHomeLayoutSummary": {
+        "type": "object",
+        "properties": {
+          "config_set_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "module_id": {
+            "type": "string"
+          },
+          "is_default": {
+            "type": "boolean",
+            "description": "The event's default portal for its module"
+          },
+          "is_default_layout": {
+            "type": "boolean",
+            "description": "True when the portal still uses the standard layout"
+          },
+          "has_unpublished_changes": {
+            "type": "boolean"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         }
       },
