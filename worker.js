@@ -18,6 +18,7 @@ import { isSignedInOnlyPath, isStaffOnlyHref, isStaffOnlyPath, setPreviewSuites 
 import { apiProductForPath } from './src/lib/api-docs/products.mjs';
 import apiProducts from './src/data/api/products.json';
 import mintlifyRedirects from './src/data/api/mintlify-redirects.json';
+import { withSecurityHeaders } from './src/lib/security-headers.mjs';
 import { retiredApiDocsTarget } from './src/lib/api-docs/retired-host.mjs';
 import { academyRedirect } from './src/lib/academy.mjs';
 import { ACCOUNT_PREFIX, accountResponse, isAccountRequest, isSignedInRequest, isStaffRequest, recheckStaff } from './src/lib/account-session.mjs';
@@ -440,8 +441,7 @@ function textResponse(body) {
   });
 }
 
-export default {
-  async fetch(request, env) {
+async function handleRequest(request, env) {
     // A local preview (wrangler dev with SB_PREVIEW_SUITES) treats the suites it names as
     // public, matching its build; production has no such var (src/lib/staff-only.mjs).
     setPreviewSuites(env?.SB_PREVIEW_SUITES);
@@ -675,5 +675,10 @@ export default {
       return new Response(response.body, { status: response.status, headers });
     }
     return response;
+}
+
+export default {
+  async fetch(request, env) {
+    return withSecurityHeaders(await handleRequest(request, env));
   },
 };
