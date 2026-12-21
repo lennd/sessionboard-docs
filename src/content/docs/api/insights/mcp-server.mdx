@@ -499,6 +499,21 @@ Put a contract you signed in another tool on a person or group, privately. It sh
 
 Try: *"File this signed talent agreement on Dana Lee for Northwind Health Summit 2027."*
 
+### Applications and Application Review (6 tools)
+
+List application forms and applications, read one application's Review scores, record decisions and send decision emails. Reads need `read:sessions`, writes `write:sessions`. The Review tools (`get_application`, `decide_application`, `send_application_decisions`) work only when the event has Application Review turned on. Applications never appear in session lists. The same calls are the [Applications API](/api/reference/applications/list-application-forms).
+
+| Tool | Scope | Description |
+| --- | --- | --- |
+| `list_application_forms` | `read:sessions` | The event's application forms with `target` (`contact` or `attendee`), open or closed, submission and pending counts, and whether each has a Review plan and a follow-up form. Calls `GET /v1/event/{eventId}/applications/forms`. |
+| `manage_application_form` | `write:sessions` | Create a form (`title`, `target`; the target is fixed after create), or update its title, close date, lock and follow-up form (`followup_form_id`: a Contact follow-up form of the same event, Contact forms only, `null` clears it). Calls `POST`, `GET` and `PUT` on `/v1/event/{eventId}/applications/forms`. |
+| `list_applications` | `read:sessions` | A form's applications with status, amount awarded, Review round and score, filtered by `status`, up to 100 a page. No answers. Calls `GET .../forms/{formId}/submissions`. |
+| `get_application` | `read:sessions` | One application's Review rounds, score and decision. Answers are returned only when the plan's AI review is on and the organization allows AI, and never include sensitive fields. Calls `GET .../submissions/{submissionId}`. |
+| `decide_application` | `write:sessions` | Accept or decline (moves the application to the Accept Queue or Decline Queue, nothing is emailed), or set a status directly, with the amount awarded, currency and full or partial funding. Calls `PATCH .../submissions/{submissionId}/decision`. |
+| `send_application_decisions` | `write:sessions` | Email queued applicants and move them to Accepted or Declined. Run it with `dry_run: true` first to see who would be emailed; emails can't be unsent. Accepted applicants on a Contact form with a follow-up form also get that form. Calls `POST .../submissions/send-decision-emails`. |
+
+Try: *"Which Northwind Community Travel Fund applications are in the Accept Queue, and who would get an email if I sent decisions now?"*
+
 ### Paid on-demand libraries (3 tools)
 
 Sell access to a content gallery: a price for the whole library or one item, a member price, free access for SSO members, and who bought. See [Sell access to a content gallery](/site/paid-libraries).
