@@ -3670,7 +3670,7 @@
     "/v1/organization/{orgId}/learning/workspace/courses/{lessonId}/completion-watch": {
       "put": {
         "operationId": "learning-set-completion-watch",
-        "summary": "Require watching before completion",
+        "summary": "Set how learners must watch a course's videos",
         "description": "How much of each video a learner must play before its step can be marked done, 10–100. `null` turns it off, which is the default: marking a video done is then the learner's say-so. Sessionboard counts the unique seconds it saw played, so skipping ahead doesn't count. Steps marked attestation-only and videos Sessionboard can't follow (an embed, a link) are never held to it. Separate from the share to watch for credit. A connected assistant's change waits for a person's OK (`202 needs_approval`). Requires `write:learning`. Also at `PUT /v1/learning/workspace/courses/{lessonId}/completion-watch`.",
         "tags": [
           "Learning workspace"
@@ -3690,9 +3690,7 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "percent"
-                ],
+                "minProperties": 1,
                 "properties": {
                   "percent": {
                     "type": [
@@ -3701,7 +3699,40 @@
                     ],
                     "minimum": 10,
                     "maximum": 100,
-                    "description": "Minimum watched, 10–100 (e.g. 80). null = off (the default)."
+                    "description": "Minimum watched, 10–100 (e.g. 80). null = off (the default). Leave out to keep it."
+                  },
+                  "watch_rules": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "description": "No skipping ahead and a speed cap on every video. null = the accreditation default. Leave out to keep it.",
+                    "additionalProperties": false,
+                    "required": [
+                      "no_skip",
+                      "max_speed"
+                    ],
+                    "properties": {
+                      "no_skip": {
+                        "type": "boolean",
+                        "description": "true: learners cannot skip ahead past the furthest point they have played."
+                      },
+                      "max_speed": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "enum": [
+                          1,
+                          1.25,
+                          1.5,
+                          1.75,
+                          2,
+                          null
+                        ],
+                        "description": "Fastest playback allowed; null = no cap."
+                      }
+                    }
                   }
                 }
               }
@@ -3735,6 +3766,47 @@
                                 "null"
                               ],
                               "description": "null = off."
+                            },
+                            "watch_rules": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "description": "The course's own rules; null = follows the accreditation profile.",
+                              "properties": {
+                                "no_skip": {
+                                  "type": "boolean"
+                                },
+                                "max_speed": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              }
+                            },
+                            "watch_rules_effective": {
+                              "type": "object",
+                              "description": "The rules learners get, and where they come from.",
+                              "properties": {
+                                "no_skip": {
+                                  "type": "boolean"
+                                },
+                                "max_speed": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "course",
+                                    "accreditation",
+                                    "none"
+                                  ]
+                                }
+                              }
                             }
                           }
                         }
@@ -3747,7 +3819,16 @@
                     "course": {
                       "id": "3f1c2a9e-0000-4000-8000-000000000001",
                       "title": "AI governance essentials",
-                      "completion_watch_pct": 80
+                      "completion_watch_pct": 80,
+                      "watch_rules": {
+                        "no_skip": true,
+                        "max_speed": 1.25
+                      },
+                      "watch_rules_effective": {
+                        "no_skip": true,
+                        "max_speed": 1.25,
+                        "source": "course"
+                      }
                     }
                   }
                 }
