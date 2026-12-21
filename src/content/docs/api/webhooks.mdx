@@ -30,10 +30,10 @@ Subscribe an endpoint to any of these event types. Leave every type clear to rec
     | `contact.deleted` | A contact was deleted from the organization. |
     | `contact.merged` (organization endpoints only) | Duplicate contacts were merged into this contact. `data.id` is the contact that was kept; the contacts in `data.mergedRecordIds` no longer exist. |
     | `contact.restored` (organization endpoints only) | A deleted contact was restored from Trash. |
-    | `contact.event.associated` | A contact was associated with an event. |
+    | `contact.event.associated` | A contact joined an event: added from the event, added to it from the organization's contacts (**Add to Event**), or re-linked to it when the contact was restored from Trash. |
     | `contact.event.disassociated` | A contact was removed from an event. |
 
-    `contact.merged` and `contact.restored` are sent to organization endpoints only. Event endpoints are not notified when contacts are merged or restored, so use an organization endpoint to track them. On a merge, an organization endpoint receives `contact.deleted` for each contact that was merged away and one `contact.merged` for the contact that was kept.
+    `contact.merged` and `contact.restored` are sent to organization endpoints only. An event endpoint cannot subscribe to them: saving one with either type is refused. When a contact is restored, each event it is re-linked to receives `contact.event.associated` instead, the counterpart of the `contact.event.disassociated` it received when the contact was deleted. To track merges, use an organization endpoint. On a merge, an organization endpoint receives `contact.deleted` for each contact that was merged away and one `contact.merged` for the contact that was kept.
   </Accordion>
   <Accordion title="Sessions">
     | Event | Description |
@@ -42,7 +42,7 @@ Subscribe an endpoint to any of these event types. Leave every type clear to rec
     | `session.updated` | A session's details were updated. |
     | `session.deleted` | A session was deleted. |
     | `session.restored` | A deleted session was restored from Trash. |
-    | `session.speaker.attached` | A speaker was attached to a session. |
+    | `session.speaker.attached` | A speaker was attached to a session. Sent once, when the participant is added. Changing their status, the primary star, visibility or order sends `session.updated` (and `session.speaker.status.changed` for a status), not `session.speaker.attached` again. |
     | `session.speaker.detached` | A speaker was detached from a session. |
     | `session.status.changed` | A session's status or custom status changed, for example to accepted or declined. `data` carries `status`, `previousStatus`, `customStatusId` and `previousCustomStatusId`. |
     | `session.schedule.changed` | A session's start time, end time or room was set, moved or cleared. `data` carries `startsAt`, `endsAt`, `roomId` and their `previous…` values. |
@@ -166,7 +166,7 @@ Every delivery is a JSON body with two keys. `data` identifies the record that c
     ![The Webhooks screen with one endpoint listed](/images/api/webhooks-endpoints-list.png)
   </Step>
   <Step title="Add the endpoint">
-    Click **Add endpoint** and enter your receiver's URL. It must be a public `https` address; private and internal addresses are refused. Optionally add a description, choose event types, set a rate limit, and add custom headers.
+    Click **Add endpoint** and enter your receiver's URL. It must be a public `https` address; private and internal addresses are refused. Optionally add a description, choose event types, set a rate limit, and add custom headers. An event endpoint can't subscribe to the organization-only types; the API answers `400` if you send them.
 
     ![The Add endpoint form with the URL, description, enabled switch and event types](/images/api/webhooks-add-endpoint.png)
   </Step>
