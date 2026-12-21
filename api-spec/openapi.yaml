@@ -5579,19 +5579,73 @@ paths:
                   type: boolean
                   default: false
                   description: Set to `true` to mask personal-data fields (such as emails and phone numbers) in the results. Results are not masked unless you send `true`.
+                format:
+                  type: string
+                  enum:
+                    - json
+                    - csv
+                    - xlsx
+                  default: json
+                  description: Output format. `csv` and `xlsx` return a file download of every matching row instead of JSON.
                 page:
                   type: integer
+                  minimum: 1
+                  default: 1
+                  description: Page number for paginated results.
                 limit:
                   type: integer
+                  minimum: 1
+                  maximum: 10000
+                  default: 50
+                  description: Rows per page.
+                search:
+                  type: string
+                  description: Full-text search within results.
+                sortBy:
+                  type: string
+                  description: Column name to sort results by.
+                sortDirection:
+                  type: string
+                  enum:
+                    - asc
+                    - desc
+                  default: asc
+                  description: Sort direction.
+                groupBy:
+                  type: array
+                  maxItems: 2
+                  items:
+                    type: string
+                  description: Up to two column names to group results by. Grouped results come back under `payload.groups` instead of `payload.rows`.
+                pivot:
+                  description: >-
+                    Fan a related list out into numbered columns, one row per record (for example
+                    `Speaker 1: Name`, `Speaker 2: Name`). Send one pivot object, or an array of them to
+                    put several related lists side by side (reviews, speakers and tags, for example);
+                    they are applied in order.
+                  oneOf:
+                    - $ref: '#/components/schemas/SbqlPivot'
+                    - type: array
+                      items:
+                        $ref: '#/components/schemas/SbqlPivot'
       responses:
         '200':
           description: >-
             Same response as `POST /v1/insights/execute`. Check `payload.success`: when it is
-            `false` the payload carries `error_type` and `errors` instead of rows.
+            `false` the payload carries `error_type` and `errors` instead of rows. With `format` set to `csv` or
+            `xlsx` the body is the file (`text/csv` or an Excel workbook) with every matching row.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/SbqlExecuteResponse'
+            text/csv:
+              schema:
+                type: string
+                format: binary
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
         '400':
           description: The request body is invalid, or it names a different event.
         '401':
@@ -10043,7 +10097,8 @@ paths:
         '200':
           description: >-
             The query ran, or it could not run. Check `payload.success`: when it is `false` the
-            payload carries `error_type` and `errors` instead of rows.
+            payload carries `error_type` and `errors` instead of rows. With `format` set to `csv` or `xlsx`
+            the body is the file (`text/csv` or an Excel workbook) with every matching row.
           content:
             application/json:
               schema:
@@ -10078,6 +10133,14 @@ paths:
                       errors:
                         - type: unknown_field
                           message: Unknown field "nonexistent_field_xyz" on Session.
+            text/csv:
+              schema:
+                type: string
+                format: binary
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
         '400':
           description: The request body is invalid (for example a missing `query`, or a `limit` over 10000).
         '401':
