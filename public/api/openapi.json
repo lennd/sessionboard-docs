@@ -7540,11 +7540,67 @@
                     "default": false,
                     "description": "Set to `true` to mask personal-data fields (such as emails and phone numbers) in the results. Results are not masked unless you send `true`."
                   },
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "json",
+                      "csv",
+                      "xlsx"
+                    ],
+                    "default": "json",
+                    "description": "Output format. `csv` and `xlsx` return a file download of every matching row instead of JSON."
+                  },
                   "page": {
-                    "type": "integer"
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 1,
+                    "description": "Page number for paginated results."
                   },
                   "limit": {
-                    "type": "integer"
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000,
+                    "default": 50,
+                    "description": "Rows per page."
+                  },
+                  "search": {
+                    "type": "string",
+                    "description": "Full-text search within results."
+                  },
+                  "sortBy": {
+                    "type": "string",
+                    "description": "Column name to sort results by."
+                  },
+                  "sortDirection": {
+                    "type": "string",
+                    "enum": [
+                      "asc",
+                      "desc"
+                    ],
+                    "default": "asc",
+                    "description": "Sort direction."
+                  },
+                  "groupBy": {
+                    "type": "array",
+                    "maxItems": 2,
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Up to two column names to group results by. Grouped results come back under `payload.groups` instead of `payload.rows`."
+                  },
+                  "pivot": {
+                    "description": "Fan a related list out into numbered columns, one row per record (for example `Speaker 1: Name`, `Speaker 2: Name`). Send one pivot object, or an array of them to put several related lists side by side (reviews, speakers and tags, for example); they are applied in order.",
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/SbqlPivot"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/components/schemas/SbqlPivot"
+                        }
+                      }
+                    ]
                   }
                 }
               }
@@ -7553,28 +7609,29 @@
         },
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "Same response as `POST /v1/insights/execute`. Check `payload.success`: when it is `false` the payload carries `error_type` and `errors` instead of rows. With `format` set to `csv` or `xlsx` the body is the file (`text/csv` or an Excel workbook) with every matching row.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {
-                        "type": "object"
-                      }
-                    },
-                    "pagination": {
-                      "$ref": "#/components/schemas/Pagination"
-                    }
-                  }
+                  "$ref": "#/components/schemas/SbqlExecuteResponse"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid query"
+            "description": "The request body is invalid, or it names a different event."
           },
           "401": {
             "description": "Unauthorized"
@@ -10165,7 +10222,7 @@
       "post": {
         "operationId": "execute-query",
         "summary": "Execute a SbQL query",
-        "description": "Execute a SbQL query against event data and return results. Requires the `read:insights` scope.",
+        "description": "Execute a SbQL query against event data and return results. Requires the `read:insights` scope.\n\nA successful call answers `200` with `{ \"success\": true, \"payload\": { ... } }`. A query that cannot run (a syntax error, an unknown field, a bad pivot) also answers `200` with `success: true`, and `payload.success` is `false` with `error_type` and `errors`; check `payload.success` before you read `payload.rows`. With `format` set to `csv` or `xlsx` the response is the file itself (every matching row, no pagination).",
         "tags": [
           "Insights"
         ],
@@ -10188,7 +10245,7 @@
                     "type": "string",
                     "description": "The SbQL query string to execute.",
                     "examples": [
-                      "SELECT sessions.title, sessions.status FROM sessions"
+                      "FIND Session INCLUDE title, status WHERE status = 'accepted'"
                     ]
                   },
                   "eventId": {
@@ -10209,15 +10266,26 @@
                   },
                   "format": {
                     "type": "string",
-                    "description": "Output format for results."
+                    "enum": [
+                      "json",
+                      "csv",
+                      "xlsx"
+                    ],
+                    "default": "json",
+                    "description": "Output format. `csv` and `xlsx` return a file download of every matching row instead of JSON."
                   },
                   "page": {
                     "type": "integer",
+                    "minimum": 1,
+                    "default": 1,
                     "description": "Page number for paginated results."
                   },
                   "limit": {
                     "type": "integer",
-                    "description": "Maximum number of rows to return."
+                    "minimum": 1,
+                    "maximum": 10000,
+                    "default": 50,
+                    "description": "Rows per page."
                   },
                   "search": {
                     "type": "string",
@@ -10233,15 +10301,50 @@
                       "asc",
                       "desc"
                     ],
+                    "default": "asc",
                     "description": "Sort direction."
                   },
                   "groupBy": {
-                    "type": "string",
-                    "description": "Column name to group results by."
+                    "type": "array",
+                    "maxItems": 2,
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Up to two column names to group results by. Grouped results come back under `payload.groups` instead of `payload.rows`."
                   },
                   "pivot": {
-                    "type": "string",
-                    "description": "Column name to pivot results on."
+                    "description": "Fan a related list out into numbered columns, one row per record (for example `Speaker 1: Name`, `Speaker 2: Name`). Send one pivot object, or an array of them to put several related lists side by side (reviews, speakers and tags, for example); they are applied in order.",
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/SbqlPivot"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/components/schemas/SbqlPivot"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "examples": {
+                "pivot": {
+                  "summary": "Speakers side by side, one row per session",
+                  "value": {
+                    "query": "FIND Session INCLUDE title, speakers.first_name, speakers.last_name",
+                    "eventId": 6106,
+                    "pivot": [
+                      {
+                        "relationship": "speakers",
+                        "prefix": "Speaker",
+                        "pivotFields": [
+                          "first_name",
+                          "last_name"
+                        ],
+                        "maxSlots": 3
+                      }
+                    ]
                   }
                 }
               }
@@ -10250,34 +10353,80 @@
         },
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "The query ran, or it could not run. Check `payload.success`: when it is `false` the payload carries `error_type` and `errors` instead of rows. With `format` set to `csv` or `xlsx` the body is the file (`text/csv` or an Excel workbook) with every matching row.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {
-                        "type": "object"
+                  "$ref": "#/components/schemas/SbqlExecuteResponse"
+                },
+                "examples": {
+                  "rows": {
+                    "summary": "Rows",
+                    "value": {
+                      "success": true,
+                      "payload": {
+                        "trace_id": "8f0c2a8e-4c1b-4d0e-9a51-6f1f2b9c3d10",
+                        "rows": [
+                          {
+                            "title": "Opening keynote",
+                            "status": "accepted"
+                          }
+                        ],
+                        "row_count": 1,
+                        "truncated": false,
+                        "pagination": {
+                          "page": 1,
+                          "limit": 50,
+                          "total": 1,
+                          "total_pages": 1
+                        },
+                        "timing": {
+                          "total_ms": 412
+                        }
                       }
-                    },
-                    "pagination": {
-                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  },
+                  "queryError": {
+                    "summary": "A query that cannot run",
+                    "value": {
+                      "success": true,
+                      "payload": {
+                        "success": false,
+                        "trace_id": "1d2e3f40-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+                        "error_type": "validation_error",
+                        "errors": [
+                          {
+                            "type": "unknown_field",
+                            "message": "Unknown field \"nonexistent_field_xyz\" on Session."
+                          }
+                        ]
+                      }
                     }
                   }
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid query"
+            "description": "The request body is invalid (for example a missing `query`, or a `limit` over 10000)."
           },
           "401": {
             "description": "Unauthorized"
           },
           "403": {
-            "description": "Insufficient scope"
+            "description": "Insufficient scope, or a role limited to part of the event used a query it may not run."
           }
         }
       }
@@ -28819,6 +28968,165 @@
               "enum": [
                 "translated_fields"
               ]
+            }
+          }
+        }
+      },
+      "SbqlPivot": {
+        "type": "object",
+        "description": "One pivot layer for `POST /v1/insights/execute`.",
+        "required": [
+          "pivotFields"
+        ],
+        "properties": {
+          "relationship": {
+            "type": "string",
+            "description": "The relationship the pivot fields come from, such as `speakers`, `reviews_v2` or `tags`."
+          },
+          "prefix": {
+            "type": "string",
+            "description": "Column prefix for each slot, such as `Speaker` (columns `Speaker 1: Name`, `Speaker 2: Name`)."
+          },
+          "pivotFields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Result columns to fan out into numbered slots."
+          },
+          "fieldLabels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Optional label per pivot field, such as `{ \"first_name\": \"First name\" }`."
+          },
+          "identityField": {
+            "type": "string",
+            "description": "The pivot field that tells related records apart (default the first of `pivotFields`). Rows where it is empty take no slot."
+          },
+          "maxSlots": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Most slots to return. `0` or omitted returns every slot the data has."
+          }
+        }
+      },
+      "SbqlPagination": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer",
+            "description": "Matching rows (or groups) after `search`."
+          },
+          "total_pages": {
+            "type": "integer"
+          }
+        }
+      },
+      "SbqlExecuteResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Always `true` when the request was accepted. Whether the query ran is `payload.success`."
+          },
+          "payload": {
+            "type": "object",
+            "properties": {
+              "success": {
+                "type": "boolean",
+                "description": "Present and `false` only when the query could not run."
+              },
+              "trace_id": {
+                "type": "string",
+                "description": "Quote it to support about this run."
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                },
+                "description": "One object per result row, keyed by column name. Absent when `groupBy` is set."
+              },
+              "groups": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                },
+                "description": "Grouped results, when `groupBy` is set."
+              },
+              "group_count": {
+                "type": "integer"
+              },
+              "row_count": {
+                "type": "integer"
+              },
+              "truncated": {
+                "type": "boolean",
+                "description": "`true` when the query hit the row cap and more rows exist."
+              },
+              "pagination": {
+                "$ref": "#/components/schemas/SbqlPagination"
+              },
+              "pivot": {
+                "type": "object",
+                "description": "Present when `pivot` was sent: `prefix`, `max_slots`, `max_detected`, `dropped_slots`, `columns` and `warnings` (several pivot layers come back as `layers`, plus the final `columns` and all `warnings`)."
+              },
+              "restricted_fields": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Columns your role may not read; they come back empty."
+              },
+              "timing": {
+                "type": "object",
+                "description": "Server timings in milliseconds."
+              },
+              "error_type": {
+                "type": "string",
+                "enum": [
+                  "parse_error",
+                  "validation_error",
+                  "pivot_error",
+                  "timeout",
+                  "execution_error"
+                ],
+                "description": "Why the query could not run. Present only when `payload.success` is `false`."
+              },
+              "errors": {
+                "type": "array",
+                "description": "What is wrong with the query. Present only when `payload.success` is `false`.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "location": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "Where in the query text the problem is, when known."
+                    }
+                  }
+                }
+              },
+              "suggested_query": {
+                "type": "string",
+                "description": "A corrected query, when one could be suggested."
+              }
             }
           }
         }
