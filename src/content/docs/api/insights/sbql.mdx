@@ -147,9 +147,12 @@ WHERE title NOT CONTAINS 'Workshop'
   AND LENGTH(title) > 10
 ```
 
-- **Bare `BLANK`**: an empty placeholder column without `AS`. Unnamed blanks are called `Blank 1`, `Blank 2`, and so on. `BLANK` is never a field name.
+- **Bare `BLANK`**: an empty placeholder column without `AS`. `AS` is optional on any `BLANK`. Unnamed blanks are called `Blank 1`, `Blank 2`, and so on, counting unnamed blanks only: in the example above, `BLANK AS "Notes", BLANK` returns the columns `Notes` and `Blank 1`. `BLANK` is never a field name.
 - **`NOT CONTAINS`**: also written `CONTAINS_NOT` or `NOT_CONTAINS`. It keeps rows whose value does not contain the text.
 - **Format functions in `WHERE`**: `DATE`, `TIME`, `MONTH`, `YEAR`, `DAY_OF_WEEK`, `FORMAT_DATE`, `ROUND`, `UPPER`, `LOWER` and `LENGTH` work on the left of a condition, for example `YEAR(created_at) = 2026`.
+- **`MONTH(field)` in `WHERE`**: compares the month number in the event timezone. Write a number from 1 to 12 or an English month name: `MONTH(starts_at) = 9`, `MONTH(starts_at) = 'September'` and `MONTH(starts_at) IN (9, 10)` all work, and `>`, `<`, `BETWEEN` compare by month order. Any other value is a query error. `CONTAINS` still matches the month's name, for example `MONTH(starts_at) CONTAINS 'Sep'`.
+- **Yes/no fields**: compare a boolean field with `true` or `false` using `=`, `!=` or `IN`, for example `is_featured = true`. Any other value, such as `is_featured = 'Featured'`, and any ordering comparison (`>`, `<`, `BETWEEN`, `AFTER`, `BEFORE`) returns a query error that names the field. `IS EMPTY` and `IS NOT EMPTY` still work.
+- **Rich text fields**: `CONTAINS`, `STARTS WITH` and `ENDS WITH` on a rich text field match the text as you read it, without its formatting, including `&`, `<` and `>`, for example `description STARTS WITH 'AT&T'`.
 - **`LENGTH(field)`**: the number of characters in a text field, in `INCLUDE` and `WHERE`.
 - **`COUNT(DISTINCT field)`** and **`LIST(DISTINCT field)`**: count or list each value once. `COUNT_DISTINCT` is the same as `COUNT(DISTINCT …)`.
 - **Multi-field `LIST`**: `LIST(field1, field2)` puts several fields in one cell.
