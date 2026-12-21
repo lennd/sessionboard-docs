@@ -14386,7 +14386,10 @@ paths:
         Adds a task to the library. It reaches nobody until you assign it
         (`POST /v1/portal-tasks/assignments`). `completion_method` says how it
         is completed: `click` (the person marks it done, the default),
-        `manual` (an admin marks it done) or `form` (submitting `form_id`).
+        `manual` (an admin marks it done), `form` (submitting `form_id`) or
+        `contract` (signing a contract from `contract_template_id`, a
+        published people template; needs the organization's Contracts
+        feature). A contract task completes itself when the person signs.
         Needs `write:tasks`.
       tags:
         - Portal Tasks
@@ -14408,12 +14411,21 @@ paths:
                   format: date-time
                 completion_method:
                   type: string
-                  enum: [click, manual, form]
+                  enum: [click, manual, form, contract]
                   default: click
                 form_id:
                   type: [string, 'null']
                   format: uuid
                   description: Required when `completion_method` is `form`.
+                contract_template_id:
+                  type: [string, 'null']
+                  maxLength: 255
+                  description: Required when `completion_method` is `contract`. A published contract template for people.
+                contract_provider:
+                  type: string
+                  enum: [native, docusign]
+                  default: native
+                  description: Who sends the contract. `native` is Sessionboard e-sign.
                 url:
                   type: [string, 'null']
                   format: uri
@@ -38619,10 +38631,15 @@ components:
           format: date-time
         completion_method:
           type: string
-          enum: [click, manual, form]
+          enum: [click, manual, form, contract]
         form_id:
           type: [string, 'null']
           format: uuid
+        contract_template_id:
+          type: [string, 'null']
+        contract_provider:
+          type: [string, 'null']
+          enum: [native, docusign, null]
         url:
           type: [string, 'null']
         order:
