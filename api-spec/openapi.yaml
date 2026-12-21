@@ -23426,6 +23426,214 @@ paths:
   # ──────────────────────────────────────────────
   # Learning (read:learning / write:learning, preview)
   # ──────────────────────────────────────────────
+  /v1/organization/{orgId}/awards/programs/{programId}/ceremony-session:
+    parameters:
+      - $ref: '#/components/parameters/AwardsOrgId'
+      - $ref: '#/components/parameters/AwardsProgramId'
+    get:
+      operationId: get-awards-ceremony-session
+      summary: Get the Ceremony session
+      description: >-
+        The event session where this program's winners are honored, or `null` when it is off, and for each winner
+        whether they are on it as an Honoree. A winner counts as on the session only while their row is still on
+        that session in the Honoree role. Requires `read:awards`.
+      tags:
+        - Awards
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      ceremony_session:
+                        type:
+                          - object
+                          - 'null'
+                        properties:
+                          id:
+                            type: string
+                            format: uuid
+                          title:
+                            type:
+                              - string
+                              - 'null'
+                          event_id:
+                            type: integer
+                          event_name:
+                            type:
+                              - string
+                              - 'null'
+                          available:
+                            type: boolean
+                            description: False when the session was deleted or its event left Sessions 2.0
+                      honorees:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            winner_id:
+                              type: string
+                              format: uuid
+                            submission_id:
+                              type: string
+                              format: uuid
+                            winner_type_id:
+                              type: string
+                              format: uuid
+                            citation:
+                              type:
+                                - string
+                                - 'null'
+                            participant_id:
+                              type:
+                                - string
+                                - 'null'
+                              format: uuid
+                            contact_id:
+                              type:
+                                - string
+                                - 'null'
+                              format: uuid
+                            on_session:
+                              type: boolean
+        '401':
+          description: Missing or invalid token
+        '404':
+          description: Program not found, or it belongs to another organization
+    put:
+      operationId: set-awards-ceremony-session
+      summary: Set or clear the Ceremony session
+      description: >-
+        Sets the event session where winners are honored. Every current winner is added to it as an Honoree, with
+        their award and citation; winners picked later are added when they are picked, and removed when they are
+        un-picked. Finalists and winners with no nominee email are skipped and listed. Changing the session moves
+        the Honorees this setting added; `null` turns it off and removes them. People added to the session by hand
+        are never changed, and two awards for the same person share one Honoree row. The session must be a
+        top-level session in an event of this organization on Sessions 2.0, and the caller needs to be able to edit
+        sessions in that event (and in the previous one). Off by default. Requires `write:awards`.
+      tags:
+        - Awards
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - session_id
+              properties:
+                session_id:
+                  type:
+                    - string
+                    - 'null'
+                  format: uuid
+                  description: The ceremony session, or null to turn this off
+            example:
+              session_id: 3f2a8c1e-5b7d-4e2a-9c1f-7a8b9c0d1e2f
+      responses:
+        '200':
+          description: >-
+            The new setting, with one outcome per winner. `status` is `added`, `shared` (same person as another
+            award), `skipped` (with `reason`: `finalist`, `no_nominee_email` or `already_honoree`), `removed` or
+            `kept` (another award still holds the row).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      ceremony_session_id:
+                        type:
+                          - string
+                          - 'null'
+                        format: uuid
+                      added:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/AwardsCeremonyOutcome'
+                      removed:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/AwardsCeremonyOutcome'
+        '400':
+          description: Invalid session id, a sub-session, or an event not on Sessions 2.0
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Token lacks `write:awards`, or the caller cannot edit sessions in that event
+        '404':
+          description: Program or session not found in this organization
+  /v1/organization/{orgId}/awards/programs/{programId}/winners/{winnerId}/citation:
+    parameters:
+      - $ref: '#/components/parameters/AwardsOrgId'
+      - $ref: '#/components/parameters/AwardsProgramId'
+      - name: winnerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: set-awards-winner-citation
+      summary: Set a winner's citation
+      description: >-
+        The text read for the winner at the ceremony. When the winner is an Honoree on the Ceremony session, the
+        session's Citation is updated too, unless it was edited there by hand (`ceremony.status` is then `skipped`
+        with `reason: edited_on_session`). An empty string clears it. Requires `write:awards`.
+      tags:
+        - Awards
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - citation
+              properties:
+                citation:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 10000
+            example:
+              citation: For ten years of building the regional health network.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      winner:
+                        type: object
+                        additionalProperties: true
+                      ceremony:
+                        type: object
+                        properties:
+                          status:
+                            type: string
+                            enum:
+                              - updated
+                              - skipped
+                              - not_linked
+                          reason:
+                            type: string
+        '401':
+          description: Missing or invalid token
+        '404':
+          description: Program or winner not found
   /v1/organization/{orgId}/awards/programs/{programId}/recognition:
     parameters:
       - $ref: '#/components/parameters/AwardsOrgId'
@@ -37566,6 +37774,28 @@ components:
         format: uuid
       description: The version's `id` from List a Site's versions.
   schemas:
+    AwardsCeremonyOutcome:
+      type: object
+      properties:
+        winner_id:
+          type: string
+          format: uuid
+        contact_id:
+          type: string
+          format: uuid
+        participant_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - added
+            - shared
+            - skipped
+            - removed
+            - kept
+        reason:
+          type: string
     LivestreamChannel:
       type: object
       description: A Livestream channel. Never the stream key.
