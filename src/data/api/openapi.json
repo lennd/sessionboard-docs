@@ -21023,6 +21023,169 @@
         }
       }
     },
+    "/v1/event/{eventId}/forms/{formId}/membership-rules/run-logs": {
+      "get": {
+        "operationId": "list-form-participant-validation-runs",
+        "summary": "List participant validation activity",
+        "description": "Each external lookup a session form's Membership & Access rules made\nfor a participant when the form was submitted, newest first: matched,\ncreated in your CRM (create on no match), not found, create failed, or\na lookup error, with the vendor's message.\n\n`detail` holds the lookup request, the response and any created record.\nTokens, client secrets, API keys, authorization headers and secret\nquery values are replaced with `[REDACTED]`; member details such as\nnames and emails are kept. For that reason the key's user must belong\nto the event **and** hold the organization's settings permission.\nNeeds `read:events`. Read-only.\n",
+        "tags": [
+          "Sessions"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "name": "formId",
+            "in": "path",
+            "required": true,
+            "description": "The session form's id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Only rows with this status. `failed` returns every row except `success` and `created`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "failed",
+                "success",
+                "created",
+                "create_failed",
+                "insufficient_results",
+                "http_error",
+                "auth_error",
+                "network_error",
+                "missing_template_params",
+                "assertion_failed"
+              ]
+            }
+          },
+          {
+            "name": "ruleId",
+            "in": "query",
+            "required": false,
+            "description": "Only one participant validation rule.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Rows per page, 1 to 200 (default 50).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Rows to skip (default 0).",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "integer",
+                      "description": "Rows matching the filters."
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    },
+                    "logs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "participant_index": {
+                            "type": "integer",
+                            "description": "The participant's row on the submission, counted from 0."
+                          },
+                          "session_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "nullable": true
+                          },
+                          "participant_validation_rule_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "nullable": true
+                          },
+                          "rule_type": {
+                            "type": "string",
+                            "example": "external_http_search"
+                          },
+                          "rule_label": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Host of the rule's lookup URL; `null` when the rule was since removed.",
+                            "example": "crm.example.org"
+                          },
+                          "status": {
+                            "type": "string",
+                            "example": "create_failed"
+                          },
+                          "error_message": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "detail": {
+                            "type": "object",
+                            "nullable": true,
+                            "additionalProperties": true,
+                            "description": "Request, response and created record, secrets redacted."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key lacks `read:events`, or its user lacks event access or the organization settings permission."
+          },
+          "404": {
+            "description": "The event or form was not found."
+          }
+        }
+      }
+    },
     "/v1/event/{eventId}/portal-progress": {
       "get": {
         "operationId": "get-event-portal-progress",
