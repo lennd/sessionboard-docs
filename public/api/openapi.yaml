@@ -122,6 +122,10 @@
       "description": "Create, update, and delete session metadata (rooms, tracks, tags, formats, levels, languages, statuses). Requires the `write:metadata` scope."
     },
     {
+      "name": "Reviews",
+      "description": "Review fairness for an event Review Plan round, and which Review feedback each participant portal shows. Reads need `read:sessions` (fairness) or `read:events`; writes need `write:events`."
+    },
+    {
       "name": "Agenda Planning",
       "description": "Manage agenda drafts, draft sessions, scheduling rules, and evaluation personas. Requires the `write:events` scope."
     },
@@ -5873,6 +5877,267 @@
           },
           "403": {
             "description": "Missing write:events scope"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/evaluation-plans/{planId}/rounds/{roundId}/fairness": {
+      "get": {
+        "operationId": "get-review-plan-round-fairness",
+        "summary": "Get review fairness for a Review Plan round",
+        "description": "One event Review Plan round's raw and reviewer-normalized scores, reviewer disagreement and calibration, and ranks, in the same shape as the Awards round read. Read only. Requires the `read:sessions` scope; the token's user needs to be able to read the Review Plan.\n\nOnly complete reviews with a numeric score count. Abstentions (including conflicts of interest), incomplete and unscored reviews are left out of every number and counted separately.",
+        "tags": [
+          "Reviews"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "name": "planId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The Review Plan ID."
+          },
+          {
+            "name": "roundId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The round ID."
+          },
+          {
+            "name": "threshold",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 15
+            },
+            "description": "Score spread (population standard deviation, in the round's score units) at or above which a submission is flagged for reviewer disagreement."
+          },
+          {
+            "name": "min_reviews",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 3
+            },
+            "description": "Counted reviews a reviewer needs before their scores are normalized. Reviewers with fewer, or who gave every submission the same score, keep their raw scores."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewFairness"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `read:sessions`, or the user can't read this Review Plan"
+          },
+          "404": {
+            "description": "Event, plan or round not found"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/portal-feedback/review-display": {
+      "get": {
+        "operationId": "get-portal-review-display",
+        "summary": "Get Review feedback shown in each participant portal",
+        "description": "The event's participant portals, the Review items that can be shown (reviewer score, reviewer notes, and each question from the Review Plans shared in Attendee feedback), the rounds, and what each portal shows. A portal whose display is `null` shows the event's default: the reviewer score and notes as set in Attendee feedback. Requires the `read:events` scope; the token's user needs permission to update the event's settings, and Attendee feedback must be available to the organization.",
+        "tags": [
+          "Reviews"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "name": "planIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comma-separated Review Plan IDs to build `catalog` from instead of the plans saved in Attendee feedback."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "portals": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ParticipantPortal"
+                      }
+                    },
+                    "catalog": {
+                      "$ref": "#/components/schemas/PortalReviewCatalog"
+                    },
+                    "displays": {
+                      "type": "object",
+                      "description": "Each portal's display, keyed by portal ID. `null` means the event default.",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/PortalReviewDisplay"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `read:events`, the user can't update event settings, or Attendee feedback is not available"
+          }
+        }
+      },
+      "put": {
+        "operationId": "set-portal-review-display",
+        "summary": "Set Review feedback shown in participant portals",
+        "description": "Saves one display to one or more participant portals of the event in a single call. `display: null` puts those portals back on the event default. Other portals and every other Attendee feedback setting are left as they are. The change is recorded in the event's History. Requires the `write:events` scope; the token's user needs permission to update the event's settings.",
+        "tags": [
+          "Reviews"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "portalIds",
+                  "display"
+                ],
+                "properties": {
+                  "portalIds": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "description": "Participant portal IDs from the GET response."
+                  },
+                  "display": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/PortalReviewDisplay"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "example": {
+                "portalIds": [
+                  "5b0c1d2e-3f40-4a5b-8c6d-7e8f9a0b1c2d"
+                ],
+                "display": {
+                  "items": [
+                    {
+                      "key": "score",
+                      "visible": true
+                    },
+                    {
+                      "key": "field:9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+                      "visible": true
+                    },
+                    {
+                      "key": "notes",
+                      "visible": false
+                    }
+                  ],
+                  "roundIds": null
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "updated_portal_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "displays": {
+                      "type": "object",
+                      "description": "Every portal's display after the change, keyed by portal ID.",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/PortalReviewDisplay"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A portal ID is not a participant portal of this event, or the body is invalid"
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `write:events`, the user can't update event settings, or Attendee feedback is not available"
           }
         }
       }
@@ -19705,6 +19970,101 @@
         }
       }
     },
+    "/v1/organization/{orgId}/awards/programs/{programId}/rounds/{roundId}/fairness": {
+      "get": {
+        "operationId": "get-awards-round-fairness",
+        "summary": "Get review fairness for a round",
+        "description": "One round's raw and reviewer-normalized scores, reviewer disagreement and calibration, and ranks. Read only. Requires the `read:awards` scope.\n\nOnly complete reviews with a numeric score count. Abstentions (including conflicts of interest), incomplete and unscored reviews are left out of every number and counted separately in `summary` and on each row. Normalization is a per-reviewer z-score mapped back onto the panel's scale, so a normalized score reads in the same units as a raw one. Ranks are competition ranks: tied values share a rank and the next rank skips.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          },
+          {
+            "name": "roundId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The round ID."
+          },
+          {
+            "name": "threshold",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 15
+            },
+            "description": "Score spread (population standard deviation, in the round's score units) at or above which a submission is flagged for reviewer disagreement."
+          },
+          {
+            "name": "min_reviews",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 3
+            },
+            "description": "Counted reviews a reviewer needs before their scores are normalized. Reviewers with fewer, or who gave every submission the same score, keep their raw scores."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewFairness"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `read:awards`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "SCOPE_REQUIRED",
+                  "message": "Token missing required scope: read:awards"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — also returned for any id belonging to another organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "NOT_FOUND",
+                  "message": "Not found"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/organization/{orgId}/awards/programs/{programId}/promo-codes": {
       "get": {
         "operationId": "list-awards-promo-codes",
@@ -27841,6 +28201,455 @@
           }
         }
       },
+      "ReviewFairness": {
+        "type": "object",
+        "description": "Review fairness for one round. Awards rounds return `subject_type` `awards_submission` with `program_id`; event Review Plan rounds return `session` with `plan_id`.",
+        "properties": {
+          "subject_type": {
+            "type": "string",
+            "enum": [
+              "awards_submission",
+              "session"
+            ]
+          },
+          "program_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plan_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "round_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scoring_mode": {
+            "type": "string",
+            "enum": [
+              "percentage",
+              "points"
+            ]
+          },
+          "settings": {
+            "type": "object",
+            "properties": {
+              "min_reviews": {
+                "type": "integer"
+              },
+              "disagreement_threshold": {
+                "type": "number"
+              },
+              "normalization": {
+                "type": "string",
+                "enum": [
+                  "reviewer_z_score"
+                ]
+              },
+              "rank_order": {
+                "type": "string",
+                "enum": [
+                  "normalized_average"
+                ]
+              }
+            }
+          },
+          "panel": {
+            "type": "object",
+            "properties": {
+              "reviews_counted": {
+                "type": "integer"
+              },
+              "mean": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "stdev": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "submissions": {
+                "type": "integer"
+              },
+              "submissions_ranked": {
+                "type": "integer"
+              },
+              "submissions_flagged": {
+                "type": "integer",
+                "description": "Submissions whose score spread is at or above the threshold."
+              },
+              "reviewers": {
+                "type": "integer"
+              },
+              "reviewers_normalized": {
+                "type": "integer"
+              },
+              "reviews_counted": {
+                "type": "integer"
+              },
+              "reviews_abstained": {
+                "type": "integer"
+              },
+              "reviews_incomplete": {
+                "type": "integer"
+              },
+              "reviews_unscored": {
+                "type": "integer"
+              }
+            }
+          },
+          "submissions": {
+            "type": "array",
+            "description": "Sorted by `normalized_rank`; unranked submissions last.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "subject_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Nominee name or session title."
+                },
+                "reviews_counted": {
+                  "type": "integer"
+                },
+                "reviews_abstained": {
+                  "type": "integer"
+                },
+                "reviews_incomplete": {
+                  "type": "integer"
+                },
+                "reviews_unscored": {
+                  "type": "integer"
+                },
+                "raw_total": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "raw_average": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "normalized_average": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "spread": {
+                  "type": "object",
+                  "properties": {
+                    "stdev": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "min": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "max": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "range": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "disagreement": {
+                  "type": "boolean"
+                },
+                "scores": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "reviewer_id": {
+                        "type": "string"
+                      },
+                      "reviewer_name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "raw": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "normalized": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "z": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "normalized_used": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                },
+                "rank": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "Rank by raw average."
+                },
+                "rank_tied": {
+                  "type": "boolean"
+                },
+                "normalized_rank": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "normalized_rank_tied": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "reviewers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "reviewer_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reviews_counted": {
+                  "type": "integer"
+                },
+                "reviews_abstained": {
+                  "type": "integer"
+                },
+                "reviews_incomplete": {
+                  "type": "integer"
+                },
+                "mean": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "stdev": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "mean_vs_panel": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "stdev_vs_panel": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "normalized": {
+                  "type": "boolean"
+                },
+                "calibration": {
+                  "type": "string",
+                  "enum": [
+                    "lenient",
+                    "harsh",
+                    "in_line",
+                    "too_few_reviews"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "ParticipantPortal": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_default": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PortalReviewCatalog": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "What a portal can show. `score` is the reviewer score, `notes` the reviewer notes, and `field:<id>` a Review Plan question.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "example": "field:9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "score",
+                    "notes",
+                    "question"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "plan_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "plan_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "round_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "round_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "rounds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "plan_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "plan_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sort_order": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "PortalReviewDisplay": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 300,
+            "description": "Items in the order the portal shows them. Leave an item out, or set `visible` to false, to hide it.",
+            "items": {
+              "type": "object",
+              "required": [
+                "key",
+                "visible"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "visible": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "roundIds": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "maxItems": 200,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Rounds whose score and questions show. `null` shows every round."
+          }
+        }
+      },
       "AwardsReview": {
         "type": "object",
         "properties": {
@@ -27866,7 +28675,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "The reviewer's reason. When the round asks for an option and free text, it reads `Option — detail`, or just the option when no detail was added."
           },
           "scores": {
             "type": "array",
