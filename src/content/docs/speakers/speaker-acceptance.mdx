@@ -2,7 +2,7 @@
 title: "Participant acceptance"
 description: "Let participants accept or decline each role they hold on a session or abstract, send invitations with accept-by deadlines and reminders, and control who sees invitations in My Participation."
 features: ["sessions"]
-reviewed: "2026-12-20"
+reviewed: "2026-12-21"
 ---
 
 import { Note, Tip, Steps, Step, Accordion, AccordionGroup, TrainingVideo, Gallery } from '@compat';
@@ -174,6 +174,72 @@ A participant with no answer yet reads as **Pending**. You can also set statuses
 
 The **Confirmed** count in step 1 is grouped by session and matches the denominator in the Responses view. An event-level headshot replaces the organization photo on session participants and on portal identity cards.
 
+## Backup speakers
+
+Keep a ranked list of backups on a session, and when someone declines their role, Sessionboard offers the slot to the first backup by email. If they decline or don't answer in time, the offer moves to the next backup, until someone accepts or the list runs out. Your team doesn't have to chase anyone to fill the gap.
+
+Backup speakers are off by default and work only on Sessions 2.0 events.
+
+### Turn on backup speakers
+
+<Steps>
+  <Step title="Open Invitations and deadlines">In **Settings → Record Settings**, under **Participant Acceptance**, find the **Invitations and deadlines** panel.</Step>
+  <Step title="Turn it on">Under **Backup speakers**, turn on **Offer a canceled slot to the session's backup list**.</Step>
+  <Step title="Set the answer window">In **Hours each backup has to answer**, enter a whole number from 1 to 720. The default is 72 hours.</Step>
+  <Step title="Save">Click **Save backup settings**.</Step>
+</Steps>
+
+{/* screenshot-needed: Settings → Record Settings → Participant Acceptance → Invitations and deadlines, the Backup speakers block switched on with "Hours each backup has to answer" set to 72 (Northwind Health Summit 2027). Save as /images/kb/acceptance-backup-settings.png */}
+
+### Add backups to a session
+
+<Steps>
+  <Step title="Open the session">In **Program → Sessions**, click **Edit** on the session, for example *Town Hall: Strategic Plan Listening Session*.</Step>
+  <Step title="Find the Backups card">Below the participants, the **Backups** card lists the session's backups in offer order. It appears only once backup speakers are on for the event.</Step>
+  <Step title="Add a backup">Click **Add backup** and choose a contact. Someone already on the session or already on the list can't be added twice. Adding a backup sends nothing.</Step>
+  <Step title="Set the order">Use the move up and move down buttons on each row. The first waiting backup is offered the slot first.</Step>
+</Steps>
+
+{/* screenshot-needed: the Backups card on the Town Hall: Strategic Plan Listening Session (Northwind Health Summit 2027), with Garret O'Connell "Offered until …" and "Replacing Aiden Feil as Speaker", Kade Spencer "Waiting" below, and the Add backup and Offer the slot now buttons. Save as /images/kb/acceptance-backups-card.png */}
+
+Each row shows the backup's status:
+
+| Status | What it means |
+| --- | --- |
+| **Waiting** | On the list, not offered a slot yet. |
+| **Offered** | Has an open offer, with the date it expires and whose slot it is, for example *Replacing Aiden Feil as Speaker*. |
+| **Accepted** | Took the slot and was added to the session. |
+| **Declined** | Said no to the offer. |
+| **Expired** | Didn't answer before the deadline. |
+| **Withdrawn** | Was removed from the list while their offer was open. |
+
+To take someone off the list, click **Remove** on their row and confirm. If they hold an open offer, the offer is withdrawn, their link stops working, and the offer is **not** passed on to the next backup. Use **Offer the slot now** to start it again.
+
+### How offers work
+
+An offer starts on its own when a participant's acceptance status for a role becomes **Declined**, however it happened: they declined in their portal, an admin set their chip to **Declined**, someone used the bulk action in **Responses**, or the change came through Ask or the API.
+
+- **Withdrawing a whole session doesn't start offers.** Only a declined role does.
+- **One open offer per declined role.** If two people decline, two slots are filled, one after the other.
+- **Decline or no answer moves the offer on.** When a backup declines, or the answer window passes (checked every 10 minutes), the next waiting backup gets the offer. Their older link stops working once the offer has moved on.
+- **The first to accept gets the slot.** They're added to the session in the same role as the person who declined, with their status already **Accepted**.
+
+To start an offer yourself, for example when a speaker tells you by phone they can't come, click **Offer the slot now** on the **Backups** card, choose the **Role to offer** and click **Send offer**. The first waiting backup gets the email.
+
+### What the backup sees
+
+The backup gets an email with a personal link. No sign-in is needed. The page shows the session, the role, the time and room, and the deadline to answer. They click **Accept** or **Decline**, and can add a reason when they decline. Your team sees that reason on the **Backups** card.
+
+{/* screenshot-needed: the backup offer page a backup opens from the email, for Kade Spencer on Town Hall: Strategic Plan Listening Session (Northwind Health Summit 2027): session, role, time, room, deadline, and the Accept and Decline buttons. Save as /images/kb/acceptance-backup-offer-page.png */}
+
+### What your team is told
+
+Event admins get an in-app notification when a backup accepts, for example: *Garret O'Connell accepted the slot Aiden Feil left on Town Hall: Strategic Plan Listening Session. They were added to the session in the same role.*
+
+If Sessionboard can't add them, for example because the session has reached its speaker limit, the notification says so and asks you to add them by hand. If every backup declines or lets the offer expire, admins get a notification that no backup accepted, so you can find someone yourself.
+
+You can also manage backups through the [Public API](/api) (`/v1/event/{eventId}/sessions/{sessionId}/backups`) and the Sessionboard MCP server's `manage_session_backups` tool.
+
 ## Confirm participation as a participant
 
 <Note>Participants can only confirm for **Accepted** sessions, and for accepted abstracts when **Enable Participant Acceptance for Abstracts** is on.</Note>
@@ -244,4 +310,8 @@ Every portal shows a participant's submissions in one **My Participation** card 
   </Accordion>
   <Accordion title="Can participants edit co-presenters?">Yes, if the portal setting **Manage Related Submissions and Participants** is enabled (disabled by default). It also lets them edit session details and answer for the other participants in the Confirm Acceptance dialog.</Accordion>
   <Accordion title="Do only accepted participants sync to native integrations?">For scheduled and full syncs, yes — only participants with an *Accepted* status on an accepted session sync to native [integration partners](/integrations/overview). An admin can still push specific people ahead of acceptance by selecting them and using the integration's **Sync** bulk action — see [Visit](/apps/visit-integration) for an example.</Accordion>
+  <Accordion title="Who gets offered a slot when a speaker declines?">The first **Waiting** backup on that session's **Backups** card, if backup speakers are on for the event. If they decline or don't answer within the answer window, the next waiting backup gets the offer. See [Backup speakers](#backup-speakers).</Accordion>
+  <Accordion title="Does withdrawing a session offer it to the backups?">No. Offers start only when a participant's status for a role becomes **Declined**. A withdrawn session doesn't need a replacement speaker.</Accordion>
+  <Accordion title="Do backups need to sign in to accept?">No. The offer email has a personal link that works without signing in. It stops working once the offer moves to the next backup or is withdrawn.</Accordion>
+  <Accordion title="Can I change how long a backup has to answer?">Yes. Under **Backup speakers** in **Invitations and deadlines**, set **Hours each backup has to answer** to any whole number from 1 to 720, then click **Save backup settings**.</Accordion>
 </AccordionGroup>
