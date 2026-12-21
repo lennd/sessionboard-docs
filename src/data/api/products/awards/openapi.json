@@ -1156,6 +1156,180 @@
         }
       }
     },
+    "/v1/organization/{orgId}/awards/workspace/programs/{programId}/eligibility-rules": {
+      "get": {
+        "operationId": "awards-workspace-get-eligibility-rules",
+        "summary": "Read a program's eligibility rules",
+        "description": "Returns the program's eligibility rules in the order they run, a `revision` to send back when you save, and `capabilities` (the rule types, outcomes, operators and lookup tokens the API accepts). Each rule checks one answer on the nomination form (`field_value`) or asks a member directory (`external_lookup`), and says what happens to a nomination that does not meet it: `block`, `flag` or `route`. A program with no rules checks nothing. A lookup's OAuth client credentials come back as `[redacted]`. Requires `read:awards`. Refused for a key restricted to particular events. Also at `GET /v1/awards/workspace/programs/{programId}/eligibility-rules`.",
+        "tags": [
+          "Awards workspace"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsWorkspaceEligibilityRules"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AwardsWorkspaceUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/AwardsWorkspaceReadForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/AwardsWorkspaceProgramNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/AwardsWorkspaceTooManyRequests"
+          }
+        }
+      },
+      "put": {
+        "operationId": "awards-workspace-set-eligibility-rules",
+        "summary": "Set a program's eligibility rules",
+        "description": "Replaces the program's full list of eligibility rules, in the order they should run; an empty list turns eligibility checks off. A program takes at most 20 rules. Rules run when a nomination is submitted and when its submitter edits it, not on nominations already in. `block` refuses the nomination with the rule's `message`; `flag` lets it in, marked for staff with the reason; `route` moves it to `routeCategoryId` when that category is open and the nomination passes its required questions and form rules, and otherwise flags it with the reason. A lookup that cannot reach its service flags the nomination and never blocks it. Send the `revision` from your read to refuse a save over rules someone else changed since (`409`). To keep a lookup's stored OAuth credentials, send the rule back with its `id` and the `[redacted]` values as you read them. Requires `write:awards`; the token's user needs the Awards update permission and access to the program. Refused for a key restricted to particular events. Also at `PUT /v1/awards/workspace/programs/{programId}/eligibility-rules`.",
+        "tags": [
+          "Awards workspace"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "eligibilityRules"
+                ],
+                "properties": {
+                  "eligibilityRules": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "description": "The full list of rules, in the order they run. `[]` turns eligibility checks off.",
+                    "items": {
+                      "$ref": "#/components/schemas/AwardsWorkspaceEligibilityRuleInput"
+                    }
+                  },
+                  "revision": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "description": "The `revision` from your last read. When the rules changed since, nothing is saved and the answer is `409`. Leave it out to save regardless."
+                  }
+                }
+              },
+              "example": {
+                "revision": "3f9a1c0b7d2e4a11",
+                "eligibilityRules": [
+                  {
+                    "name": "Members only",
+                    "ruleType": "field_value",
+                    "ruleConfig": {
+                      "field_id": "5b0e2d7a-1c3f-4e8a-9b6d-2f4a7c1e9d30",
+                      "operator": "equals",
+                      "value": "Active"
+                    },
+                    "outcome": "block",
+                    "message": "Nominations are open to Northwind Health Alliance members."
+                  },
+                  {
+                    "name": "Students to the Student Award",
+                    "ruleType": "field_value",
+                    "ruleConfig": {
+                      "field_id": "8c2d4e6f-0a1b-4c3d-9e5f-7a8b9c0d1e2f",
+                      "operator": "not_equals",
+                      "value": "Student"
+                    },
+                    "outcome": "route",
+                    "routeCategoryId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                    "categoryIds": [
+                      "1f2e3d4c-5b6a-4978-8a9b-0c1d2e3f4a5b"
+                    ],
+                    "message": "Students are reviewed in the Student Award category."
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved. The body is the same as the read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsWorkspaceEligibilityRules"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDATION_ERROR`: the body does not match the schema, or a rule is not valid (more than 20 rules, a question or category that is not in this program, a `route` rule with no `routeCategoryId`, a lookup URL that does not start with `https://`, or a lookup placeholder that is neither a form question nor a known token). Nothing was saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsWorkspaceError"
+                },
+                "example": {
+                  "error": "VALIDATION_ERROR",
+                  "message": "Eligibility rule 2: pick the category to route entries to."
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AwardsWorkspaceUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/AwardsWorkspaceWriteForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/AwardsWorkspaceProgramNotFound"
+          },
+          "409": {
+            "description": "`CONFLICT` with `code: eligibility_rules_changed`: the rules changed since the `revision` you sent. Read them again and redo your change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsWorkspaceError"
+                },
+                "example": {
+                  "error": "CONFLICT",
+                  "code": "eligibility_rules_changed",
+                  "message": "The eligibility rules changed since you loaded them. Load them again and redo your change."
+                }
+              }
+            }
+          },
+          "423": {
+            "$ref": "#/components/responses/AwardsWorkspacePaused"
+          },
+          "429": {
+            "$ref": "#/components/responses/AwardsWorkspaceTooManyRequests"
+          }
+        }
+      }
+    },
     "/v1/organization/{orgId}/awards/workspace/programs/{programId}/open": {
       "post": {
         "operationId": "awards-workspace-open-nominations",
@@ -3745,7 +3919,7 @@
           },
           "code": {
             "type": "string",
-            "description": "A more specific reason, when there is one (`trial_ended`, `plan_ended`)."
+            "description": "A more specific reason, when there is one (`trial_ended`, `plan_ended`, `eligibility_rules_changed`)."
           }
         }
       },
@@ -4175,6 +4349,355 @@
                 }
               }
             }
+          }
+        }
+      },
+      "AwardsWorkspaceEligibilityFieldValueConfig": {
+        "type": "object",
+        "description": "`ruleConfig` for a `field_value` rule: the condition an eligible nomination meets. Matching ignores case, and a dropdown answer matches by its value or its label.",
+        "required": [
+          "field_id",
+          "operator"
+        ],
+        "properties": {
+          "field_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A question on this program's nomination form."
+          },
+          "operator": {
+            "type": "string",
+            "enum": [
+              "equals",
+              "not_equals",
+              "in",
+              "not_in",
+              "is_empty",
+              "is_not_empty",
+              "gte",
+              "lte"
+            ],
+            "description": "`gte` and `lte` compare numbers. `is_empty` and `is_not_empty` take no value."
+          },
+          "value": {
+            "type": "string",
+            "description": "The value to compare against."
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Several values, for `in` and `not_in`."
+          }
+        }
+      },
+      "AwardsWorkspaceEligibilityLookupConfig": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "`ruleConfig` for an `external_lookup` rule: a GET to a member directory over HTTPS that passes when it finds a match. Set these up with your Sessionboard team. Each lookup has 15 seconds, and all lookups on one nomination share 40 seconds. Every lookup is logged, with the URL's key removed.",
+        "required": [
+          "url_template"
+        ],
+        "properties": {
+          "url_template": {
+            "type": "string",
+            "description": "The directory URL, starting with `https://`, with `{{placeholder}}` for each value to send.",
+            "example": "https://members.example.org/api/people?email={{email}}"
+          },
+          "query_param_map": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Placeholder name to what fills it: a question id on this program's form, or one of `submitter_email`, `submitter_first_name`, `submitter_last_name`, `nominee_email`, `nominee_name`.",
+            "example": {
+              "email": "submitter_email"
+            }
+          },
+          "results_count_path": {
+            "type": "string",
+            "description": "Where the number of matches is in the response."
+          },
+          "min_results": {
+            "type": "integer",
+            "description": "How many matches count as found."
+          },
+          "response_record_path": {
+            "type": "string",
+            "description": "Where the matching record is in the response, for `response_assertions`."
+          },
+          "response_assertions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "description": "Further checks on the matching record."
+          },
+          "error_message": {
+            "type": "string",
+            "description": "The reason used when the lookup finds no match and the rule has no `message`."
+          },
+          "auth": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "OAuth client credentials for the directory. Secrets are returned as `[redacted]`."
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AwardsWorkspaceEligibilityRuleInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ruleType",
+          "ruleConfig",
+          "outcome"
+        ],
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The rule's id from a read. Send it to keep a lookup's stored credentials."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255,
+            "description": "Short name staff see, such as *Members only*."
+          },
+          "ruleType": {
+            "type": "string",
+            "enum": [
+              "field_value",
+              "external_lookup"
+            ]
+          },
+          "ruleConfig": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AwardsWorkspaceEligibilityFieldValueConfig"
+              },
+              {
+                "$ref": "#/components/schemas/AwardsWorkspaceEligibilityLookupConfig"
+              }
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "block",
+              "flag",
+              "route"
+            ],
+            "description": "What happens when the rule is not met: `block` refuses the nomination with `message`; `flag` lets it in, marked for staff; `route` moves it to `routeCategoryId`."
+          },
+          "routeCategoryId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Required for `route`. A category in this program."
+          },
+          "categoryIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The categories the rule applies to. Empty or left out means every category."
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000,
+            "description": "What the nominator sees on a block, or the reason staff see on a flag or route."
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "`false` keeps the rule but does not run it."
+          }
+        }
+      },
+      "AwardsWorkspaceEligibilityRule": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rule_type": {
+            "type": "string",
+            "enum": [
+              "field_value",
+              "external_lookup"
+            ]
+          },
+          "rule_config": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AwardsWorkspaceEligibilityFieldValueConfig"
+              },
+              {
+                "$ref": "#/components/schemas/AwardsWorkspaceEligibilityLookupConfig"
+              }
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "block",
+              "flag",
+              "route"
+            ]
+          },
+          "route_category_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "category_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "sort_order": {
+            "type": "integer"
+          }
+        }
+      },
+      "AwardsWorkspaceEligibilityRules": {
+        "type": "object",
+        "properties": {
+          "eligibility_rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AwardsWorkspaceEligibilityRule"
+            }
+          },
+          "revision": {
+            "type": "string",
+            "description": "The version of this list. Send it back on `PUT`; `none` when the program has no rules."
+          },
+          "capabilities": {
+            "type": "object",
+            "description": "What the API accepts.",
+            "properties": {
+              "rule_types": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "outcomes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "operators": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "lookup_tokens": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "presets": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "example": {
+          "eligibility_rules": [
+            {
+              "id": "2c4e6a8b-0d1f-4a3b-8c5d-7e9f1a2b3c4d",
+              "name": "Members only",
+              "rule_type": "field_value",
+              "rule_config": {
+                "field_id": "5b0e2d7a-1c3f-4e8a-9b6d-2f4a7c1e9d30",
+                "operator": "equals",
+                "value": "Active"
+              },
+              "outcome": "block",
+              "route_category_id": null,
+              "category_ids": [],
+              "message": "Nominations are open to Northwind Health Alliance members.",
+              "enabled": true,
+              "sort_order": 0
+            }
+          ],
+          "revision": "3f9a1c0b7d2e4a11",
+          "capabilities": {
+            "rule_types": [
+              "field_value",
+              "external_lookup"
+            ],
+            "outcomes": [
+              "block",
+              "flag",
+              "route"
+            ],
+            "operators": [
+              "equals",
+              "not_equals",
+              "in",
+              "not_in",
+              "is_empty",
+              "is_not_empty",
+              "gte",
+              "lte"
+            ],
+            "lookup_tokens": [
+              "submitter_email",
+              "submitter_first_name",
+              "submitter_last_name",
+              "nominee_email",
+              "nominee_name"
+            ],
+            "presets": []
           }
         }
       },
