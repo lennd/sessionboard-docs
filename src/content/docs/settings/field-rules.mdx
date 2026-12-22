@@ -1,14 +1,14 @@
 ---
 title: "Create a field rule"
-description: "Format text, calculate a number, or assign fixed values to other fields on the same record when a saved value matches."
-reviewed: "2026-10-07"
+description: "Format text, calculate a number, build text from other fields, or assign fixed values to other fields on the same record when a saved value matches."
+reviewed: "2026-12-21"
 features: ["field_rules"]
 ---
 
 import { Note, Tip, Steps, Step, TrainingVideo } from '@compat';
 import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-**Field Rules** run when someone saves a field value — on a record, a form, an import, bulk edit, or the public API. Use them to change case, write a calculated number into an ordinary field, or set other fields when conditions match. Every change is recorded in the rule log.
+**Field Rules** run when someone saves a field value — on a record, a form, an import, bulk edit, or the public API. Use them to change case, write a calculated number into an ordinary field, build a text value such as a placeholder email from other fields, or set other fields when conditions match. Every change is recorded in the rule log.
 
 {/* training-video:start 28-fields */}
 <TrainingVideo id="training-28-fields" title={"Fields: organization and event"} summary={"The two levels of fields, organization fields every event shares and event fields for one event, where each lives under Settings, Library, Fields, the Contact, Group and Submission tabs with their Profile, Communication, Attribute, Custom and Hidden Fields sub-tabs, standard fields with the lock against custom fields, Add Field with the full type list, Field Level and Contains Personal Data, Copy from another event, the edit sidebar with rename, options, colors and Language variants, the row menu with Edit, Archive and Delete and the Hidden Fields tab, the organization Fields page with Field Rules and the Formatting, Calculation and Assignment rule types, and a custom field turning up as a column in the Contacts directory."} src="https://static.sessionboard.com/training/videos/28-fields/v2026-09-30-e139e009/28-fields.mp4" poster="https://static.sessionboard.com/training/videos/28-fields/v2026-09-30-e139e009/poster.jpg" captions="https://static.sessionboard.com/training/videos/28-fields/v2026-09-30-e139e009/28-fields.vtt" duration={336} chapters={[{"start_s":2.6,"title":"Two levels of fields"},{"start_s":40.1,"title":"Contact, Group and Submission"},{"start_s":79.6,"title":"Add a custom field"},{"start_s":122.5,"title":"Copy fields from another event"},{"start_s":153.7,"title":"Edit a field"},{"start_s":189,"title":"Hide a standard field"},{"start_s":222.4,"title":"Organization fields"},{"start_s":263.2,"title":"Field Rules"},{"start_s":300.3,"title":"A field in the directory"}]} start={263.2}>
@@ -41,6 +41,7 @@ Click **Add Rule**, enter a **Rule name**, and choose a **Rule type**.
 | --- | --- |
 | **Formatting** | Changes case when a text field is written. |
 | **Calculation** | Writes a number from other fields on the same record (for example Fee − Paid). |
+| **Text concatenation** | Builds a text or email field from other fields on the same record plus fixed text (for example First Name + Last Name + "@" + Domain). |
 | **Assignment** | Sets other fields on the same record when every condition matches. An assignment can also set the record's owners — assigned owners appear in the **Submitters** row on the contact or session profile (full page and slide-over) and on the module dashboard. |
 
 Turn a rule off with its switch if you want to keep it without applying it. Open the history icon for the **Rule Log** — each entry links the record that changed (a record that has since been deleted shows as plain text marked **(deleted)**), shows who made the change, and lists the before and after values. If a rule's write is refused — for example a Max Participants below the session's role minimums — the log shows **Not applied** with the reason, the value is left unchanged, and the person saving sees a warning. The newest changes load first; **Load older changes** at the bottom pages back through the rest of the history. Deleting a rule asks for confirmation first, because the rule's log is deleted with it.
@@ -90,6 +91,50 @@ Admins can still edit the target. The next source-field save overwrites it.
 Sessionboard leaves the previous target value in place when a source is blank, a source field has been deleted, the expression divides by zero, or the result is not a finite number.
 
 If someone edits the calculation target in the same save as a source field, Sessionboard keeps the number they typed.
+
+## Create a Text concatenation rule
+
+Use a text concatenation when a value is made from other fields, such as a placeholder email for contacts who have none: **First Name** + **Last Name** + "@" + **Domain** writes `JessicaGrisa@tahaluf.com`.
+
+<Steps>
+
+<Step title="Build the value">
+
+Under **Build the value from**, add parts in the order they should appear. **Add field** reads a text, text area, email, URL or phone field on the same record. **Add fixed text** adds characters you type, such as `@`, `.` or `-`. Parts are joined with nothing in between, so add a space or a dot as fixed text where you want one. Use the arrows to reorder parts. **Result** shows the pattern as you build it.
+
+</Step>
+
+<Step title="Write the result to">
+
+Pick a text, text area or email field on the same module. It cannot also be one of the parts.
+
+</Step>
+
+<Step title="Clean up the result">
+
+Optionally turn on **Make it lowercase**, **Remove spaces**, and **Remove accents (é becomes e)**. With all three on, "Jéssica" and "De Souza" become `jessicadesouza`.
+
+</Step>
+
+<Step title="Choose what happens when a field is empty">
+
+**Leave that part out** joins the parts that have a value. **Don't fill in the field** writes nothing until every field part has a value. If every field part is empty, the rule writes nothing either way.
+
+</Step>
+
+<Step title="Choose when to fill it in">
+
+**Only when it is empty** fills the field once and never overwrites a value, including one someone typed. **Every time one of the fields changes** rewrites the field whenever a part is saved with a new value.
+
+</Step>
+
+</Steps>
+
+The rule runs when one of its fields is saved, from a record, a form, an import, bulk edit or the public API, and reads the other parts already stored on the record. If someone types the result field in the same save, Sessionboard keeps what they typed. Each value the rule writes appears in the **Rule Log**.
+
+<Note>
+Text concatenation does not generate random values or IDs. To format the result's case another way, use the clean-ups here; Formatting rules apply to values people type, not to values a rule writes.
+</Note>
 
 ## Create an Assignment rule
 
@@ -182,10 +227,11 @@ An Assignment rule sets fixed values; it cannot copy one field's value into anot
 | Someone edits a calculation target in the same save as a source | The number they typed |
 | Someone edits an assignment target in the same save as a condition | The assignment value |
 | Two matching Assignment rules write the same field | The newer rule |
+| Someone edits a text concatenation target in the same save as one of its parts | The value they typed |
 
 ## See which rules use a field
 
-Open an existing field. If it is part of a Field Rule, a **Field Rules** section appears on the sidebar with the rule name, type (Formatting, Calculation, or Assignment), and this field's role (source, target, attached, condition, or sets value). The section is hidden when the field is not involved.
+Open an existing field. If it is part of a Field Rule, a **Field Rules** section appears on the sidebar with the rule name, type (Formatting, Calculation, Text concatenation, or Assignment), and this field's role (source, target, attached, condition, or sets value). The section is hidden when the field is not involved.
 
 The same sidebar shows **Used in formulas** when a formula field on this module reads the field.
 
