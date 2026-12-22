@@ -51,18 +51,23 @@ These wait for a person to approve them in Sessionboard, even after you say yes 
 - `find_crm_contacts`: Find Contacts (reads)
 - `get_podcast_stats`: Podcast downloads (reads)
 - `get_show`: Get a show (reads)
+- `get_show_feed`: Get a show's episode feed (reads)
 - `get_site_diff`: What would change (reads)
 - `import_recording`: Import a recording (changes data)
 - `list_content`: List content (reads)
 - `list_podcasts`: List podcasts (reads)
 - `list_recordings`: List recordings (reads)
 - `list_shows`: List shows (reads)
+- `make_clips`: Make show clips (changes data)
+- `make_episode_render`: Render a show episode (changes data)
 - `publish_site`: Publish Site (changes data)
 - `run_show_episode`: Run a show episode (changes data)
 - `schedule_newsletter_issue`: Send a newsletter issue (changes data)
 - `send_content_kits`: Send presenters their kits (changes data)
 - `set_podcast_episode_status`: Set podcast episode status (changes data)
+- `suggest_clips`: Suggest show clips (changes data)
 - `update_show`: Update a show (changes data)
+- `update_show_clip`: Update a show clip (changes data)
 - `update_show_episode`: Update a show episode (changes data)
 
 ## What it does not do yet
@@ -98,7 +103,11 @@ around each episode; the hosts pick guests, record, approve and post.
 1. **Find or make the show.** `list_shows`. No show yet? Create one as a draft
    with `create_show` (name, cadence, usual weekday and time, hosts). It needs
    a podcast feed for episodes: `list_podcasts`, or `create_podcast` for a feed
-   of its own, then `update_show { podcast_show_id }`.
+   of its own, then `update_show { podcast_show_id }`. A co-host without a
+   Sessionboard account goes in `external_hosts` (name, title, LinkedIn,
+   headshot): they get their own posts and their voice is named. Set the
+   show's look with `brand_kit_id`, and its posting defaults with
+   `default_hashtags`, `company_name` and `tagline`.
 2. **Plan the episode.** `get_show` shows every episode and its status
    (idea → booked → recorded → produced → published → shared). Add the next
    one with `create_show_episode` (topic, guests as CRM contacts from
@@ -111,6 +120,12 @@ around each episode; the hosts pick guests, record, approve and post.
    issue, a guest kit dry run and the page section. Content renders in the
    background: check `list_content { run_id }`, then run `run_show_episode`
    again to refresh the guest kit (finished steps answer `done`).
+   **Branded show clips:** `suggest_clips` (call again after a minute) gives
+   10–20 ranked candidates with hook, opening line, type and format. Show
+   them to the hosts; `make_clips { clips: [{ candidate_id, position }] }`
+   renders the approved ones with the show's clip template and bumpers (each
+   gets its own /clips/<slug> page; `update_show_clip { position }` reorders).
+   `make_episode_render` makes the branded full episode for the episode page.
 5. **Review with the hosts.** Show them what was drafted: the podcast episode
    title, the clips, the newsletter issue, who the guest kit goes to.
 6. **Guest review.** On the hosts' OK, `send_content_kits` with confirm sends
@@ -123,7 +138,9 @@ around each episode; the hosts pick guests, record, approve and post.
    `get_site_diff`, then `publish_site`. Mark the episode
    `update_show_episode { status: "published" }` only once those tools report
    it done (not on `needs_approval`, and not before a scheduled send goes
-   out), and `shared` once the posts are out.
+   out), and `shared` once the posts are out. Moving it to `published` lists it on the
+   show's public feed (`get_show_feed`); sites built from the feed pick it up on
+   their next refresh, so there is nothing to post by hand.
 8. **Results.** A week later, `get_podcast_stats` and `list_content`; keep the
    numbers with `update_show_episode { results }` (they merge).
 
@@ -158,18 +175,23 @@ around each episode; the hosts pick guests, record, approve and post.
 - `find_crm_contacts` — Find CRM contacts (read)
 - `get_podcast_stats` — Podcast downloads (read)
 - `get_show` — Get a show (read)
+- `get_show_feed` — Get a show's episode feed (read)
 - `get_site_diff` — What changed on a Site (read)
 - `import_recording` — Import a recording (write)
 - `list_content` — List content (read)
 - `list_podcasts` — List podcasts (read)
 - `list_recordings` — List recordings (read)
 - `list_shows` — List shows (read)
+- `make_clips` — Make show clips (write)
+- `make_episode_render` — Render a show episode (write)
 - `publish_site` — Publish a Site (write)
 - `run_show_episode` — Run a show episode (write)
 - `schedule_newsletter_issue` — Schedule a newsletter issue (write)
 - `send_content_kits` — Send presenters their kits (write)
 - `set_podcast_episode_status` — Set podcast episode status (write)
+- `suggest_clips` — Suggest show clips (write)
 - `update_show` — Update a show (write)
+- `update_show_clip` — Update a show clip (write)
 - `update_show_episode` — Update a show episode (write)
 ~~~~
 
