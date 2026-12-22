@@ -23740,6 +23740,114 @@ paths:
               example:
                 error: CONFLICT
                 message: Category has 2 subcategories; send cascade=true to delete them too
+  /v1/organization/{orgId}/awards/programs/{programId}/certificates:
+    get:
+      operationId: get-awards-certificates
+      summary: Get winner certificates
+      description: >-
+        The certificate designs the organization has (the Learning certificate designs), the design set on each
+        winner type (`null` = no certificate) and the issued certificates, newest first. Each certificate has a public
+        `verify_url`, an "Add to LinkedIn" `linkedin_url` (active certificates only) and an Open Badges 2.0
+        `open_badge_url`. Requires the `read:awards` scope.
+      tags:
+        - Awards
+      parameters:
+        - $ref: '#/components/parameters/AwardsOrgId'
+        - $ref: '#/components/parameters/AwardsProgramId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/AwardsCertificates'
+        '401':
+          description: Missing or invalid token
+        '404':
+          description: Not found — also returned for any id belonging to another organization
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsError'
+              example:
+                error: NOT_FOUND
+                message: Not found
+    put:
+      operationId: set-awards-certificates
+      summary: Set winner certificate designs
+      description: >-
+        Sets the certificate design for one or more winner types. A design issues certificates to that type's
+        current winners right away and to every winner tagged later; `null` stops new certificates (issued ones
+        stay valid). Removing a win revokes its certificate. Requires the `write:awards` scope.
+      tags:
+        - Awards
+      parameters:
+        - $ref: '#/components/parameters/AwardsOrgId'
+        - $ref: '#/components/parameters/AwardsProgramId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [winner_types]
+              properties:
+                winner_types:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: object
+                    required: [id, certificate_template_id]
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        description: Winner type id.
+                      certificate_template_id:
+                        type: string
+                        nullable: true
+                        description: A design id from `templates` (e.g. `builtin:modern`), or `null` for no certificate.
+            example:
+              winner_types:
+                - id: 223f3e95-eef0-48f0-b3c9-77e2254b4864
+                  certificate_template_id: builtin:modern
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      updated_count:
+                        type: integer
+                      issued_count:
+                        type: integer
+                        description: Certificates issued to current winners by this change.
+        '400':
+          description: Unknown design, duplicate winner type, or a winner type from another program
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsError'
+        '401':
+          description: Missing or invalid token
+        '404':
+          description: Not found — also returned for any id belonging to another organization
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsError'
+              example:
+                error: NOT_FOUND
+                message: Not found
   /v1/organization/{orgId}/awards/programs/{programId}/rounds:
     get:
       operationId: list-awards-rounds
@@ -43946,6 +44054,49 @@ components:
             type: string
         order:
           type: integer
+    AwardsCertificates:
+      type: object
+      properties:
+        templates:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, example: 'builtin:classic' }
+              name: { type: string }
+              design: { type: string }
+              accent_color: { type: string, nullable: true }
+              builtin: { type: boolean }
+              is_default: { type: boolean }
+        winner_types:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              kind: { type: string, enum: [winner, finalist, honorable] }
+              certificate_template_id: { type: string, nullable: true }
+        certificates:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              kind: { type: string, example: awards }
+              holder_name: { type: string }
+              holder_email: { type: string, nullable: true }
+              certification_name: { type: string, example: 'Winner — Distinguished Service' }
+              certification_summary: { type: string, description: Program name }
+              status: { type: string, enum: [active, revoked] }
+              verify_code: { type: string, example: TA8V-FXNG-B9D8 }
+              verify_url: { type: string, format: uri }
+              linkedin_url: { type: string, format: uri, nullable: true }
+              open_badge_url: { type: string, format: uri }
+              awarded_at: { type: string, format: date-time }
+              revoked_at: { type: string, format: date-time, nullable: true }
+              submission_id: { type: string, format: uuid }
+              winner_type_id: { type: string, format: uuid }
     AwardsRound:
       type: object
       properties:
