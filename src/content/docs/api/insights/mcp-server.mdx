@@ -274,7 +274,7 @@ Each `manage_*` tool handles all operations for an entity — create, update, de
 | `manage_contact` | `create`, `update`, `restore` | `write:contacts` | Contact CRUD (find-or-create by email) |
 | `manage_exhibitor` | `create`, `update`, `restore` | `write:exhibitors` | Exhibitor CRUD |
 | `manage_sponsor` | `create`, `update`, `restore` | `write:sponsors` | Sponsor CRUD |
-| `manage_agenda_draft` | `list`, `get`, `create`, `update`, `delete`, `get_changes`, `commit` | `write:events` | Agenda draft lifecycle |
+| `manage_agenda_draft` | `list`, `get`, `create`, `update`, `delete`, `get_changes`, `commit`, `read_brief` | `write:events` | Agenda draft lifecycle. `time_blocks` on create/update sets draft blocks (lunch, breaks, room holds) the Scheduler never places a session on; they stay on the draft and are never committed. `read_brief` reads a short brief into draft settings and blocks as lines; send the lines back with `apply: true` to save the ones you keep. |
 | `manage_draft_sessions` | `list`, `create`, `update`, `delete`, `bulk` | `write:events` | Session placements in drafts |
 | `manage_event_rules` | `list`, `get`, `create`, `update`, `delete` | `write:events` | Scheduling rules and constraints |
 | `manage_personas` | `list`, `get`, `create`, `update`, `delete` | `write:events` | Evaluation personas |
@@ -439,6 +439,18 @@ Live session steps in a course: the Sessionboard stream, or a webinar on Zoom, W
 
 Try: *"Give credit for our Zoom webinar Opioid stewardship in the Pharmacy Law course."*
 
+### Awards: program templates (3 tools)
+
+Start a new Awards program from a template instead of building it step by step: your organization's own templates (saved from its programs) or Sessionboard's starters (Fellow, Scholarship, Best Paper, Volunteer and Member Service, Section of the Year, Student Award). A template carries the form, categories, Review rounds and scorecards, notifications and winner types, never submissions, reviewers, managers, fees, dates or the Site. The same steps are the `program-templates` and `save-as-template` endpoints in the Awards API reference. See [Start from a template](/awards/getting-started#start-from-a-template).
+
+| Tool | Scope | Description |
+| --- | --- | --- |
+| `list_awards_program_templates` | `read:awards` | The template library: `organization` (your own templates) and `starter`, each with `id`, `version` and `includes` (counts of questions, categories, Review rounds, scorecard questions, notifications and winner types, with names). Pass `template_id` (a `starter-<slug>` id or an organization template's UUID) for one template's `preview`: its questions, categories, rounds with their scorecards, and winner types. Calls `GET /v1/organization/{orgId}/awards/program-templates` or `…/program-templates/{templateId}`. |
+| `create_awards_program_from_template` | `write:awards` | Create a new **draft** program from `template_id`, with an optional `name` (defaults to the template's name). The program is independent of the template and has no dates, reviewers, submissions or fees yet; nothing is public or emailed until a person opens nominations. Counts against the plan's Awards program limit. Returns the program with the `template` id, source and version it came from. Calls `POST …/program-templates/{templateId}/programs`. |
+| `save_awards_program_as_template` | `write:awards` | Save a program's setup (`program_id`, optional `name` and `description`) as one of the organization's templates. With `template_id`, replaces that organization template with this program's setup and raises its version by one; the assistant asks first, and programs already created from it don't change. Starter templates can't be replaced. Calls `POST …/programs/{programId}/save-as-template`. |
+
+Try: *"Start our 2027 Fellows program from the Fellow starter."* or *"Save the Northwind Section of the Year program as a template."*
+
 ### Awards: category dates (2 tools)
 
 Separate nomination and Review dates for each category in an Awards program. A category's dates only narrow its round's, an empty date inherits, a subcategory inherits from its parent category, and the program's status still closes everything. The same dates are available as the `category-dates` endpoints in the Awards API reference.
@@ -499,6 +511,17 @@ Put a contract you signed in another tool on a person or group, privately. It sh
 | `add_signed_contract` | `write:contracts` | Attach the uploaded PDF to a person (`contact`) or group (`account`) as a signed contract, with `title`, `signed_at` and optional signer, dates, `event_id` / `session_id`, notes and `external_reference`. A known `external_reference` returns the stored contract, so a retry is safe; an `upload_id` makes at most one contract. Calls `POST /v1/organization/{orgId}/contracts`. Reading it back with `get_crm_contract` needs `read:crm`, voiding with `void_crm_contract` needs `write:crm`. |
 
 Try: *"File this signed talent agreement on Dana Lee for Northwind Health Summit 2027."*
+
+### Contracts: counts and sending to many (2 tools)
+
+See where contracts stand, and send one template to many people of an event. Both need an organization-wide key and Contracts turned on.
+
+| Tool | Scope | Description |
+| --- | --- | --- |
+| `get_contract_stats` | `read:contracts` | Counts per status, missing signatures (sent, not signed), overdue (sent more than `overdue_days` ago, default 14), and the top events and templates. Filters: `event_id` (or `none`), `status`, `missing_signature`, `template_id`, `subject_type`. Calls `GET /v1/organization/{orgId}/contracts/stats`. |
+| `bulk_send_contracts` | `write:contracts` | Send a published Sessionboard e-sign template to `recipients` or to everyone in a speaker `pipeline_stage_id` for an event (up to 500). Runs as a dry run by default and shows the count and who is skipped; a real send needs `dry_run: false` and `confirmed: true` after the person says yes. People who already have the contract are never sent it twice. Calls `POST /v1/organization/{orgId}/contracts/bulk-send`. |
+
+Try: *"How many speaker agreements are still unsigned for Northwind Health Summit 2027? Send the agreement to everyone in the Confirmed stage."*
 
 ### Paid on-demand libraries (3 tools)
 
