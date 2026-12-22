@@ -19,6 +19,37 @@ The Sessionboard public API lets you read and write event data programmatically.
 
 ## December 2026
 
+### December 21 — Sponsors: clearing a tier keeps the company tier
+
+**Fixed.**
+- Sponsors and Exhibitors: `PUT …/sponsors/{id}` (or `…/exhibitors/{id}`) with `"tier": null`, and **Clear** on the Tier cell in the admin Sponsors grid, clear only the tier on that event. The record keeps its company-level tier, and `tier` returns it (`{ id, name, order }`) when no tier is set on the event. Before, clearing an event tier also removed the company-level tier, so `tier` came back `null`.
+- The create, update and restore responses return the same `tier` as search and get: the event tier, else the company-level tier, else `null`.
+
+### December 21 — Shows: upload straight into an episode, publish when the render is ready
+
+- MCP: `complete_media_upload` and `import_recording` take `show_id` (and optionally `episode_id`). The recording becomes that show's next episode, or the episode you name, and the episode runs on autopilot.
+- MCP: `update_show_episode` takes `wait_for_render`. When you publish while the branded render (`make_episode_render`) is still running, the publish is refused unless you send `wait_for_render: true`. The episode then publishes by itself once the render is ready, and the response lists what it is `waiting_for`.
+- MCP: `get_render` reports `progress.percent` while a render runs. Once the render is ready it returns a download URL that works for 6 hours.
+
+### December 21 — SbQL: MONTH numbers, yes/no fields and rich text filters
+
+- `MONTH(field)` in `WHERE` compares the month number: `MONTH(starts_at) = 9` or `= 'September'`, with `IN`, `BETWEEN`, `>` and `<`. Before, a number never matched. A value that is not a month is now a query error.
+- A boolean field compared with a value that isn't true or false, or with `>`, `<`, `BETWEEN`, `AFTER` or `BEFORE`, now returns a query error that names the field.
+- `CONTAINS`, `STARTS WITH` and `ENDS WITH` on rich text fields match the visible text (without formatting), including `&`, `<` and `>`.
+- Unnamed `BLANK` columns are numbered among unnamed blanks only (`BLANK AS "Notes", BLANK` returns `Notes`, `Blank 1`). This is how queries already ran; the docs now say so.
+
+See [SbQL reference](/api/insights/sbql).
+
+### December 21 — Webhooks: speaker, contact and session event fixes
+
+**Fixed.**
+- `session.speaker.attached` is sent once, when a participant is added to a session. Changing a participant's status, primary star, visibility or order no longer sends it again; those changes send `session.updated` (plus `session.speaker.status.changed` for a status change). If you read `isPrimary` or `isPublic` from repeated attach messages, read the session from the Public API when `session.updated` arrives instead.
+- `session.created` for a session with no speakers carries `"session_speakers": []` again, the same shape as a session with speakers.
+- `contact.event.associated` is now also sent when contacts are added to an event from the organization's contacts (**Add to Event**), and for each event a contact is re-linked to when it is restored from Trash.
+
+**Changed.**
+- Creating or updating an event endpoint with an organization-only event type (`contact.merged`, `contact.restored`, Interest Form, Awards and Awards Call for Reviewers types) now returns `400` instead of saving a subscription that could never be delivered. Organization endpoints are unchanged. See [Webhooks](/api/webhooks).
+
 ### December 19 — Sharing campaigns through the API and MCP
 
 **Added.**
