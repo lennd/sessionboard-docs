@@ -46,6 +46,29 @@ The Sessionboard public API lets you read and write event data programmatically.
 
 See [Refresh an event's website embeds](/api/reference/session-writes/refresh-an-events-website-embeds).
 
+### December 21 — Contracts: counts and sending to many
+
+**Added.**
+- `GET /v1/organization/{orgId}/contracts/stats` (`read:contracts`) returns counts per status, missing signatures, overdue contracts, and the top events and templates. It takes the same filters as the contracts list, so the counts match the list.
+- `POST /v1/organization/{orgId}/contracts/bulk-send` (`write:contracts`) sends one Sessionboard e-sign template to many people of an event, or to everyone in a speaker pipeline stage. Use `dry_run: true` to preview. Anyone who already has the contract is skipped.
+- MCP: `get_contract_stats` and `bulk_send_contracts`.
+
+See [MCP server](/api/insights/mcp-server).
+
+### December 21 — Participant validation activity for session forms
+
+**Added.**
+- `GET /v1/event/{eventId}/forms/{formId}/membership-rules/run-logs` lists each external lookup a session form's Membership & Access rules made for a participant at submit, newest first: matched, created in your CRM, not found, create failed or a lookup error, with the vendor's message. Filter by `status` (`failed` for every problem) or `ruleId`, and page with `limit` and `offset`. Secrets are redacted; member details are kept, so the key's user also needs the organization's settings permission. Needs `read:events`.
+- The MCP server has a matching read-only tool, `read_form_validation_activity`.
+
+### December 21 — Agenda drafts: blocks and briefs
+
+- Agenda drafts take `time_blocks`: named time the Scheduler must leave free (lunch, breaks, a held room), each on one room (`room_id`) or every room (`room_id: null`), with `starts_at` and `ends_at`. Set them with `PUT /v1/event/{eventId}/agenda-drafts/{draftId}`; `GET` returns them. A malformed block, or one on a room outside the event, returns `400 VALIDATION_ERROR`. Blocks stay on the draft: committing a draft never adds them to the live agenda.
+- New `POST /v1/event/{eventId}/agenda-drafts/{draftId}/brief` reads a short brief ("nine to five, lunch at noon in every room") into draft settings and blocks, returned as lines you can switch off. Send `lines` with `apply: true` to save the lines you keep.
+- MCP: `manage_agenda_draft` takes `time_blocks` and a `read_brief` action.
+
+See [Build a draft agenda with the Scheduler agent](/agents/scheduler#block-time-the-scheduler-must-leave-free) and [MCP server](/api/insights/mcp-server).
+
 ### December 21 — Site checks and analytics
 
 **Added**
