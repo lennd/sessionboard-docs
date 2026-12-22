@@ -30,11 +30,90 @@ The Sessionboard public API lets you read and write event data programmatically.
 - Sponsors and Exhibitors: `PUT …/sponsors/{id}` (or `…/exhibitors/{id}`) with `"tier": null`, and **Clear** on the Tier cell in the admin Sponsors grid, clear only the tier on that event. The record keeps its company-level tier, and `tier` returns it (`{ id, name, order }`) when no tier is set on the event. Before, clearing an event tier also removed the company-level tier, so `tier` came back `null`.
 - The create, update and restore responses return the same `tier` as search and get: the event tier, else the company-level tier, else `null`.
 
+### December 21 — Portal home page layout
+
+- **Added:** arrange what people see first on a portal's home page. `GET /v1/event/{eventId}/portals/home-layout` lists every portal's layout state. Under `/v1/event/{eventId}/portals/{configSetId}/home-layout`, read the layout (`GET`), save a draft (`PUT /draft`), and `POST` to `/publish`, `/discard`, `/restore` a published version or `/reset` to the standard layout. Sections can be reordered, hidden, renamed and given intro text; Tasks can list My tasks first; text blocks can be added. Every change sends the `revision` you read and returns 409 if someone else changed the layout first. Reading needs `read:events`, changes need `write:events`.
+- **Added:** MCP tools `get_portal_home_layout` and `manage_portal_home_layout` (publish asks for the person's OK first).
+
+### December 21 — Backup speakers
+
+**Added.** Keep a ranked list of backups on a session and offer a declined participant's slot to them, one at a time. All additive; nothing existing changes.
+- `GET /v1/event/{eventId}/sessions/{sessionId}/backups` lists the backups with each one's status (`waiting`, `offered`, `accepted`, `declined`, `expired`, `withdrawn`) and open offer, plus whether backups are on for the event and the answer window in hours. Scope `read:sessions`.
+- `POST …/backups` adds a contact, `PUT …/backups/order` sets the offer order of the waiting backups, `DELETE …/backups/{backupId}` removes one (withdrawing any open offer), and `POST …/backups/offer` emails the first waiting backup an offer for a role. Scope `write:sessions`.
+- `GET` and `PUT /v1/event/{eventId}/participant-acceptance/settings` read and change the event's Participant Acceptance settings. `PUT` takes `enableBackupSpeakers` and `backupOfferHours` (1–720, default 72) alongside the existing acceptance level and reminder fields.
+- MCP: `manage_session_backups` (`list`, `add`, `reorder`, `remove`, `offer`, `settings`). `offer` returns a preview first and sends only with `confirm: true` and `expected_backup_id`.
+
+See [Backup speakers](/speakers/speaker-acceptance#backup-speakers) and the [MCP server](/api/insights/mcp-server#available-tools).
+
 ### December 21 — Shows: upload straight into an episode, publish when the render is ready
 
 - MCP: `complete_media_upload` and `import_recording` take `show_id` (and optionally `episode_id`). The recording becomes that show's next episode, or the episode you name, and the episode runs on autopilot.
 - MCP: `update_show_episode` takes `wait_for_render`. When you publish while the branded render (`make_episode_render`) is still running, the publish is refused unless you send `wait_for_render: true`. The episode then publishes by itself once the render is ready, and the response lists what it is `waiting_for`.
 - MCP: `get_render` reports `progress.percent` while a render runs. Once the render is ready it returns a download URL that works for 6 hours.
+
+### Embeds refresh after edits, and on demand
+
+**Added.**
+- `POST /v1/event/{eventId}/embeds/refresh` and `POST /v1/event/{eventId}/embeds/{embedId}/refresh` (scope `write:sessions`) make an event's website embeds rebuild from the latest data on their next view. They answer `202`.
+
+**Changed.**
+- Creating, updating or deleting sessions, and updating contacts, fields or assignments through the API, now refresh the event's embeds on their own. Changes appear on the next view once the embed's rebuild finishes, usually within a minute; a large program keeps showing its last copy while it rebuilds. Before, JSON, XML and text embeds could show the old data for up to an hour.
+
+See [Refresh an event's website embeds](/api/reference/session-writes/refresh-an-events-website-embeds).
+
+### December 21 — Contracts: counts and sending to many
+
+**Added.**
+- `GET /v1/organization/{orgId}/contracts/stats` (`read:contracts`) returns counts per status, missing signatures, overdue contracts, and the top events and templates. It takes the same filters as the contracts list, so the counts match the list.
+- `POST /v1/organization/{orgId}/contracts/bulk-send` (`write:contracts`) sends one Sessionboard e-sign template to many people of an event, or to everyone in a speaker pipeline stage. Use `dry_run: true` to preview. Anyone who already has the contract is skipped.
+- MCP: `get_contract_stats` and `bulk_send_contracts`.
+
+See [MCP server](/api/insights/mcp-server).
+
+### December 21 — Participant validation activity for session forms
+
+**Added.**
+- `GET /v1/event/{eventId}/forms/{formId}/membership-rules/run-logs` lists each external lookup a session form's Membership & Access rules made for a participant at submit, newest first: matched, created in your CRM, not found, create failed or a lookup error, with the vendor's message. Filter by `status` (`failed` for every problem) or `ruleId`, and page with `limit` and `offset`. Secrets are redacted; member details are kept, so the key's user also needs the organization's settings permission. Needs `read:events`.
+- The MCP server has a matching read-only tool, `read_form_validation_activity`.
+
+### December 21 — Agenda drafts: blocks and briefs
+
+- Agenda drafts take `time_blocks`: named time the Scheduler must leave free (lunch, breaks, a held room), each on one room (`room_id`) or every room (`room_id: null`), with `starts_at` and `ends_at`. Set them with `PUT /v1/event/{eventId}/agenda-drafts/{draftId}`; `GET` returns them. A malformed block, or one on a room outside the event, returns `400 VALIDATION_ERROR`. Blocks stay on the draft: committing a draft never adds them to the live agenda.
+- New `POST /v1/event/{eventId}/agenda-drafts/{draftId}/brief` reads a short brief ("nine to five, lunch at noon in every room") into draft settings and blocks, returned as lines you can switch off. Send `lines` with `apply: true` to save the lines you keep.
+- MCP: `manage_agenda_draft` takes `time_blocks` and a `read_brief` action.
+
+See [Build a draft agenda with the Scheduler agent](/agents/scheduler#block-time-the-scheduler-must-leave-free) and [MCP server](/api/insights/mcp-server).
+
+### December 21 — Site checks and analytics
+
+**Added**
+
+- `GET /v1/sites/{siteId}/audit/{kind}` scores a Site out of 100 for `seo`, `accessibility` (WCAG 2.2 AA content checks) or `speed`, and lists findings with `check`, `severity`, `what`, `why`, `fix` and the page. On `speed`, `lighthouse=true` adds PageSpeed Insights scores for a public Site that search engines may index.
+- `GET /v1/sites/{siteId}/analytics?days=30&audience=` returns the Site's built-in, cookieless analytics: views, visitors, the sign-in and form funnels, top pages, referrers, UTM campaigns, devices, countries, audiences, 404s and restricted-page hits.
+- Both need `read:sites` or the Site's product scope, and are also served under `/v1/organization/{orgId}/sites/...`.
+
+### December 21 — Portal tasks: contract tasks
+
+**Added.**
+- `POST /v1/portal-tasks` accepts `completion_method: "contract"` with `contract_template_id` (a published contract template for people) and an optional `contract_provider` (`native`, the default, or `docusign`). The organization needs the Contracts feature. A contract task completes itself when the person signs; the Site shows their contract with **Sign now**. Responses include `contract_template_id` and `contract_provider`. Nothing changes for existing tasks.
+
+### December 21 — Awards: program templates
+
+**Added.**
+- `GET /v1/organization/{orgId}/awards/program-templates` lists the organization's own templates and Sessionboard's starter templates (`starter-fellow`, `starter-scholarship` and more), each with its `version` and `includes` (counts of questions, categories, Review rounds, scorecard questions, notifications and winner types). `GET …/program-templates/{templateId}` adds a `preview` of one template's content.
+- `POST …/program-templates/{templateId}/programs` creates a draft program from a template (optional `name`). Submissions, reviewers, managers, fees, dates and the Site are never copied. On a self-serve Awards plan, a template with more than one Review round or conditional questions returns `403` with `code: enterprise_only` and the `upgrade` it needs.
+- `POST /v1/organization/{orgId}/awards/programs/{programId}/save-as-template` saves a program's setup as a template (`name`, `description`). Send `template_id` to replace one of the organization's templates; its `version` goes up by one.
+- `DELETE …/program-templates/{templateId}` removes one of the organization's templates (`204`). Programs created from it keep everything.
+- Reads need `read:awards`, writes `write:awards`. The same steps are available to AI assistants as three MCP tools; see [MCP server](/api/insights/mcp-server#awards-program-templates-3-tools).
+
+### December 21 — Review fairness and per-portal Review feedback
+
+**Added.**
+- `GET /v1/organization/{orgId}/awards/programs/{programId}/rounds/{roundId}/fairness` (`read:awards`) and `GET /v1/event/{eventId}/evaluation-plans/{planId}/rounds/{roundId}/fairness` (`read:sessions`) return one round's raw and reviewer-normalized scores, reviewer disagreement and calibration, and ranks. Optional `threshold` (default 15) sets the score spread that flags a submission; `min_reviews` (default 3) sets how many counted reviews a reviewer needs before their scores are normalized. Abstentions, incomplete and unscored reviews never count and are reported separately.
+- `GET /v1/event/{eventId}/portal-feedback/review-display` (`read:events`) lists the event's participant portals, the Review items and rounds they can show, and each portal's display. `PUT` on the same path (`write:events`) saves one display to one or more portals; `display: null` puts them back on the event default.
+
+**Changed.**
+- An Awards review's `abstain_reason` reads `Option — detail` when the round asks for an option and free text. Other rounds are unchanged.
 
 ### December 21 — SbQL: MONTH numbers, yes/no fields and rich text filters
 
