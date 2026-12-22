@@ -30,6 +30,11 @@ The Sessionboard public API lets you read and write event data programmatically.
 - Sponsors and Exhibitors: `PUT …/sponsors/{id}` (or `…/exhibitors/{id}`) with `"tier": null`, and **Clear** on the Tier cell in the admin Sponsors grid, clear only the tier on that event. The record keeps its company-level tier, and `tier` returns it (`{ id, name, order }`) when no tier is set on the event. Before, clearing an event tier also removed the company-level tier, so `tier` came back `null`.
 - The create, update and restore responses return the same `tier` as search and get: the event tier, else the company-level tier, else `null`.
 
+### December 21 — Portal home page layout
+
+- **Added:** arrange what people see first on a portal's home page. `GET /v1/event/{eventId}/portals/home-layout` lists every portal's layout state. Under `/v1/event/{eventId}/portals/{configSetId}/home-layout`, read the layout (`GET`), save a draft (`PUT /draft`), and `POST` to `/publish`, `/discard`, `/restore` a published version or `/reset` to the standard layout. Sections can be reordered, hidden, renamed and given intro text; Tasks can list My tasks first; text blocks can be added. Every change sends the `revision` you read and returns 409 if someone else changed the layout first. Reading needs `read:events`, changes need `write:events`.
+- **Added:** MCP tools `get_portal_home_layout` and `manage_portal_home_layout` (publish asks for the person's OK first).
+
 ### December 21 — Applications and Application Review (Added)
 
 - New **Applications** endpoints: list, create, read and update application forms (`target` is `contact` or `attendee` and is fixed after create; `followup_form_id` sets the follow-up form accepted applicants get on Contact forms), list a form's applications, read one application's Review rounds and score, record a decision, and send decision emails (with `dry_run`). Reads need `read:sessions`, writes `write:sessions`. The Review routes answer `404` unless the event has Application Review turned on.
@@ -83,6 +88,29 @@ See [Build a draft agenda with the Scheduler agent](/agents/scheduler#block-time
 - `GET /v1/sites/{siteId}/audit/{kind}` scores a Site out of 100 for `seo`, `accessibility` (WCAG 2.2 AA content checks) or `speed`, and lists findings with `check`, `severity`, `what`, `why`, `fix` and the page. On `speed`, `lighthouse=true` adds PageSpeed Insights scores for a public Site that search engines may index.
 - `GET /v1/sites/{siteId}/analytics?days=30&audience=` returns the Site's built-in, cookieless analytics: views, visitors, the sign-in and form funnels, top pages, referrers, UTM campaigns, devices, countries, audiences, 404s and restricted-page hits.
 - Both need `read:sites` or the Site's product scope, and are also served under `/v1/organization/{orgId}/sites/...`.
+
+### December 21 — Portal tasks: contract tasks
+
+**Added.**
+- `POST /v1/portal-tasks` accepts `completion_method: "contract"` with `contract_template_id` (a published contract template for people) and an optional `contract_provider` (`native`, the default, or `docusign`). The organization needs the Contracts feature. A contract task completes itself when the person signs; the Site shows their contract with **Sign now**. Responses include `contract_template_id` and `contract_provider`. Nothing changes for existing tasks.
+
+### December 21 — Awards: program templates
+
+**Added.**
+- `GET /v1/organization/{orgId}/awards/program-templates` lists the organization's own templates and Sessionboard's starter templates (`starter-fellow`, `starter-scholarship` and more), each with its `version` and `includes` (counts of questions, categories, Review rounds, scorecard questions, notifications and winner types). `GET …/program-templates/{templateId}` adds a `preview` of one template's content.
+- `POST …/program-templates/{templateId}/programs` creates a draft program from a template (optional `name`). Submissions, reviewers, managers, fees, dates and the Site are never copied. On a self-serve Awards plan, a template with more than one Review round or conditional questions returns `403` with `code: enterprise_only` and the `upgrade` it needs.
+- `POST /v1/organization/{orgId}/awards/programs/{programId}/save-as-template` saves a program's setup as a template (`name`, `description`). Send `template_id` to replace one of the organization's templates; its `version` goes up by one.
+- `DELETE …/program-templates/{templateId}` removes one of the organization's templates (`204`). Programs created from it keep everything.
+- Reads need `read:awards`, writes `write:awards`. The same steps are available to AI assistants as three MCP tools; see [MCP server](/api/insights/mcp-server#awards-program-templates-3-tools).
+
+### December 21 — Review fairness and per-portal Review feedback
+
+**Added.**
+- `GET /v1/organization/{orgId}/awards/programs/{programId}/rounds/{roundId}/fairness` (`read:awards`) and `GET /v1/event/{eventId}/evaluation-plans/{planId}/rounds/{roundId}/fairness` (`read:sessions`) return one round's raw and reviewer-normalized scores, reviewer disagreement and calibration, and ranks. Optional `threshold` (default 15) sets the score spread that flags a submission; `min_reviews` (default 3) sets how many counted reviews a reviewer needs before their scores are normalized. Abstentions, incomplete and unscored reviews never count and are reported separately.
+- `GET /v1/event/{eventId}/portal-feedback/review-display` (`read:events`) lists the event's participant portals, the Review items and rounds they can show, and each portal's display. `PUT` on the same path (`write:events`) saves one display to one or more portals; `display: null` puts them back on the event default.
+
+**Changed.**
+- An Awards review's `abstain_reason` reads `Option — detail` when the round asks for an option and free text. Other rounds are unchanged.
 
 ### December 21 — SbQL: MONTH numbers, yes/no fields and rich text filters
 

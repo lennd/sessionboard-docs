@@ -74,6 +74,8 @@ tags:
     description: An in-person event's or webinar's lifecycle emails (confirmation, reminders, replay) for your own tools and AI assistants. Reads need `read:events`. Designs an assistant proposes wait for a person to accept them in Sessionboard.
   - name: Metadata Writes
     description: Create, update, and delete session metadata (rooms, tracks, tags, formats, levels, languages, statuses). Requires the `write:metadata` scope.
+  - name: Reviews
+    description: Review fairness for an event Review Plan round, and which Review feedback each participant portal shows. Reads need `read:sessions` (fairness) or `read:events`; writes need `write:events`.
   - name: Agenda Planning
     description: Manage agenda drafts, draft sessions, scheduling rules, and evaluation personas. Requires the `write:events` scope.
   - name: Dashboards & Widgets
@@ -149,7 +151,8 @@ tags:
   - name: Awards
     description: >-
       Read and manage Awards programs and their categories, rounds, promo codes, submissions and
-      reviews. Organization-level: paths start at `/v1/organization/{orgId}/awards`. Requires
+      reviews, and program templates (start a program from a starter or saved template, or save a
+      program's setup as one). Organization-level: paths start at `/v1/organization/{orgId}/awards`. Requires
       `read:awards` / `write:awards` scopes.
   - name: Registration
     description: |
@@ -4554,6 +4557,176 @@ paths:
           description: Unauthorized
         '403':
           description: Missing write:events scope
+
+  # ──────────────────────────────────────────────
+  # Reviews
+  # ──────────────────────────────────────────────
+  /v1/event/{eventId}/evaluation-plans/{planId}/rounds/{roundId}/fairness:
+    get:
+      operationId: get-review-plan-round-fairness
+      summary: Get review fairness for a Review Plan round
+      description: |-
+        One event Review Plan round's raw and reviewer-normalized scores, reviewer disagreement and calibration, and ranks, in the same shape as the Awards round read. Read only. Requires the `read:sessions` scope; the token's user needs to be able to read the Review Plan.
+
+        Only complete reviews with a numeric score count. Abstentions (including conflicts of interest), incomplete and unscored reviews are left out of every number and counted separately.
+      tags:
+        - Reviews
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - name: planId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: The Review Plan ID.
+        - name: roundId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: The round ID.
+        - name: threshold
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 10000
+            default: 15
+          description: Score spread (population standard deviation, in the round's score units) at or above which a submission is flagged for reviewer disagreement.
+        - name: min_reviews
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 3
+          description: Counted reviews a reviewer needs before their scores are normalized. Reviewers with fewer, or who gave every submission the same score, keep their raw scores.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewFairness'
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Token lacks `read:sessions`, or the user can't read this Review Plan
+        '404':
+          description: Event, plan or round not found
+  /v1/event/{eventId}/portal-feedback/review-display:
+    get:
+      operationId: get-portal-review-display
+      summary: Get Review feedback shown in each participant portal
+      description: |-
+        The event's participant portals, the Review items that can be shown (reviewer score, reviewer notes, and each question from the Review Plans shared in Attendee feedback), the rounds, and what each portal shows. A portal whose display is `null` shows the event's default: the reviewer score and notes as set in Attendee feedback. Requires the `read:events` scope; the token's user needs permission to update the event's settings, and Attendee feedback must be available to the organization.
+      tags:
+        - Reviews
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - name: planIds
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Comma-separated Review Plan IDs to build `catalog` from instead of the plans saved in Attendee feedback.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  portals:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ParticipantPortal'
+                  catalog:
+                    $ref: '#/components/schemas/PortalReviewCatalog'
+                  displays:
+                    type: object
+                    description: Each portal's display, keyed by portal ID. `null` means the event default.
+                    additionalProperties:
+                      oneOf:
+                        - $ref: '#/components/schemas/PortalReviewDisplay'
+                        - type: 'null'
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Token lacks `read:events`, the user can't update event settings, or Attendee feedback is not available
+    put:
+      operationId: set-portal-review-display
+      summary: Set Review feedback shown in participant portals
+      description: |-
+        Saves one display to one or more participant portals of the event in a single call. `display: null` puts those portals back on the event default. Other portals and every other Attendee feedback setting are left as they are. The change is recorded in the event's History. Requires the `write:events` scope; the token's user needs permission to update the event's settings.
+      tags:
+        - Reviews
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - portalIds
+                - display
+              properties:
+                portalIds:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: string
+                    format: uuid
+                  description: Participant portal IDs from the GET response.
+                display:
+                  oneOf:
+                    - $ref: '#/components/schemas/PortalReviewDisplay'
+                    - type: 'null'
+            example:
+              portalIds:
+                - 5b0c1d2e-3f40-4a5b-8c6d-7e8f9a0b1c2d
+              display:
+                items:
+                  - key: score
+                    visible: true
+                  - key: field:9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+                    visible: true
+                  - key: notes
+                    visible: false
+                roundIds: null
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  updated_portal_ids:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
+                  displays:
+                    type: object
+                    description: Every portal's display after the change, keyed by portal ID.
+                    additionalProperties:
+                      oneOf:
+                        - $ref: '#/components/schemas/PortalReviewDisplay'
+                        - type: 'null'
+        '400':
+          description: A portal ID is not a participant portal of this event, or the body is invalid
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Token lacks `write:events`, the user can't update event settings, or Attendee feedback is not available
 
   # ──────────────────────────────────────────────
   # Personas
@@ -14866,7 +15039,10 @@ paths:
         Adds a task to the library. It reaches nobody until you assign it
         (`POST /v1/portal-tasks/assignments`). `completion_method` says how it
         is completed: `click` (the person marks it done, the default),
-        `manual` (an admin marks it done) or `form` (submitting `form_id`).
+        `manual` (an admin marks it done), `form` (submitting `form_id`) or
+        `contract` (signing a contract from `contract_template_id`, a
+        published people template; needs the organization's Contracts
+        feature). A contract task completes itself when the person signs.
         Needs `write:tasks`.
       tags:
         - Portal Tasks
@@ -14888,12 +15064,21 @@ paths:
                   format: date-time
                 completion_method:
                   type: string
-                  enum: [click, manual, form]
+                  enum: [click, manual, form, contract]
                   default: click
                 form_id:
                   type: [string, 'null']
                   format: uuid
                   description: Required when `completion_method` is `form`.
+                contract_template_id:
+                  type: [string, 'null']
+                  maxLength: 255
+                  description: Required when `completion_method` is `contract`. A published contract template for people.
+                contract_provider:
+                  type: string
+                  enum: [native, docusign]
+                  default: native
+                  description: Who sends the contract. `native` is Sessionboard e-sign.
                 url:
                   type: [string, 'null']
                   format: uri
@@ -15663,6 +15848,250 @@ paths:
         '404':
           description: Event not found
 
+  /v1/event/{eventId}/portals/home-layout:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      operationId: list-portal-home-layouts
+      summary: List portal home layouts
+      description: |
+        Every portal in the event and the state of its home page layout:
+        whether it still uses the standard layout, whether it has unpublished
+        changes, and when it was last published. Needs `read:events` and
+        permission to read the event's portals.
+      tags:
+        - Portal Tasks
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PortalHomeLayoutSummary'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Insufficient scope, or the key's user cannot read this event's portals.
+        '404':
+          description: Event not found
+  /v1/event/{eventId}/portals/{configSetId}/home-layout:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+      - $ref: '#/components/parameters/PortalConfigSetId'
+    get:
+      operationId: get-portal-home-layout
+      summary: Get a portal's home layout
+      description: |
+        The home page layout portal users see now (`effective_layout`; the
+        standard layout when `is_default` is true), the unpublished `draft`,
+        the `revision` to send back with your next change, the last 10
+        published `versions` and the section `catalog`. Needs `read:events`.
+      tags:
+        - Portal Tasks
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalHomeLayoutState'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Insufficient scope, or the key's user cannot read this event's portals.
+        '404':
+          description: Event or portal not found (a portal from another event is also 404)
+  /v1/event/{eventId}/portals/{configSetId}/home-layout/draft:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+      - $ref: '#/components/parameters/PortalConfigSetId'
+    put:
+      operationId: save-portal-home-layout-draft
+      summary: Save a home layout draft
+      description: |
+        Saves the whole ordered list of sections as the draft. Portal users
+        keep seeing the published layout until you publish. Sections you
+        leave out come back, shown, at their standard position. Send the
+        `revision` you read as `baseRevision`; if someone changed the layout
+        since, the call returns 409 instead of overwriting their work. Needs
+        `write:events` and permission to update the event's portals.
+      tags:
+        - Portal Tasks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - layout
+              properties:
+                layout:
+                  $ref: '#/components/schemas/PortalHomeLayout'
+                baseRevision:
+                  type: string
+                  nullable: true
+      responses:
+        '200':
+          description: The new state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalHomeLayoutState'
+        '400':
+          description: Invalid layout (unknown or repeated section, too many text blocks, half width where it is not allowed)
+        '401':
+          description: Unauthorized
+        '403':
+          description: Insufficient scope or permission
+        '404':
+          description: Event or portal not found
+        '409':
+          description: The layout changed since `baseRevision` (`SITE_DRAFT_STALE`); read it again and re-apply your change
+  /v1/event/{eventId}/portals/{configSetId}/home-layout/publish:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+      - $ref: '#/components/parameters/PortalConfigSetId'
+    post:
+      operationId: publish-portal-home-layout
+      summary: Publish the home layout
+      description: |
+        Publishes the draft, or `layout` when you send one (save and publish
+        in one call). Everyone in the portal sees it on their next visit. The
+        previous layout is kept as a version you can restore. Needs
+        `write:events`.
+      tags:
+        - Portal Tasks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                baseRevision:
+                  type: string
+                  nullable: true
+                layout:
+                  $ref: '#/components/schemas/PortalHomeLayout'
+      responses:
+        '200':
+          description: The new state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalHomeLayoutState'
+        '400':
+          description: Nothing to publish, or an invalid layout
+        '403':
+          description: Insufficient scope or permission
+        '404':
+          description: Event or portal not found
+        '409':
+          description: The layout changed since `baseRevision`
+  /v1/event/{eventId}/portals/{configSetId}/home-layout/discard:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+      - $ref: '#/components/parameters/PortalConfigSetId'
+    post:
+      operationId: discard-portal-home-layout-draft
+      summary: Discard the home layout draft
+      description: Drops the unpublished draft. The published layout is unchanged. Needs `write:events`.
+      tags:
+        - Portal Tasks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                baseRevision:
+                  type: string
+                  nullable: true
+      responses:
+        '200':
+          description: The new state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalHomeLayoutState'
+        '403':
+          description: Insufficient scope or permission
+        '404':
+          description: Event or portal not found
+        '409':
+          description: The layout changed since `baseRevision`
+  /v1/event/{eventId}/portals/{configSetId}/home-layout/restore:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+      - $ref: '#/components/parameters/PortalConfigSetId'
+    post:
+      operationId: restore-portal-home-layout-version
+      summary: Restore a published version into the draft
+      description: Copies a published version into the draft; publish it to make it live. Needs `write:events`.
+      tags:
+        - Portal Tasks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - version
+              properties:
+                version:
+                  type: integer
+                  minimum: 1
+                baseRevision:
+                  type: string
+                  nullable: true
+      responses:
+        '200':
+          description: The new state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalHomeLayoutState'
+        '403':
+          description: Insufficient scope or permission
+        '404':
+          description: Event, portal or version not found
+        '409':
+          description: The layout changed since `baseRevision`
+  /v1/event/{eventId}/portals/{configSetId}/home-layout/reset:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+      - $ref: '#/components/parameters/PortalConfigSetId'
+    post:
+      operationId: reset-portal-home-layout
+      summary: Reset the draft to the standard layout
+      description: Makes the draft the standard layout (today's order, nothing hidden or renamed). Publish it to make it live. Needs `write:events`.
+      tags:
+        - Portal Tasks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                baseRevision:
+                  type: string
+                  nullable: true
+      responses:
+        '200':
+          description: The new state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalHomeLayoutState'
+        '403':
+          description: Insufficient scope or permission
+        '404':
+          description: Event or portal not found
+        '409':
+          description: The layout changed since `baseRevision`
   /v1/event/{eventId}/portal-progress/notifications:
     parameters:
       - $ref: '#/components/parameters/EventId'
@@ -22129,6 +22558,391 @@ paths:
               example:
                 error: CONFLICT
                 message: Program has 12 submissions; send force=true to delete it
+  /v1/organization/{orgId}/awards/programs/{programId}/save-as-template:
+    post:
+      operationId: save-awards-program-as-template
+      summary: Save a program as a template
+      description: >-
+        Saves the program's setup to the organization's template library: program settings, form sections,
+        questions and rules, categories, Review rounds and scorecards, notifications and winner types. Never
+        submissions, reviewers, managers, fees, dates or the Site. Send `template_id` to replace one of the
+        organization's own templates with this program's setup instead; its `version` goes up by one. `name`
+        defaults to the program's name. Requires the `write:awards` scope.
+      tags:
+        - Awards
+      parameters:
+        - $ref: '#/components/parameters/AwardsOrgId'
+        - $ref: '#/components/parameters/AwardsProgramId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  description: The template's name. Defaults to the program's name for a new template.
+                description:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 2000
+                template_id:
+                  type: string
+                  format: uuid
+                  description: >-
+                    Replace this organization template with the program's current setup and bump its version.
+                    Omit to save a new template.
+            examples:
+              new:
+                summary: Save a new template
+                value:
+                  name: Northwind Fellows
+                  description: Our yearly Fellow program, two Review rounds.
+              replace:
+                summary: Replace an existing template (version goes up by one)
+                value:
+                  template_id: 6f1c2d3e-4a5b-4c6d-8e7f-901a2b3c4d5e
+      responses:
+        '201':
+          description: Template saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/AwardsProgramTemplate'
+        '400':
+          description: Invalid body or id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsError'
+              example:
+                error: VALIDATION_ERROR
+                message: '"template_id" must be a valid GUID'
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Token lacks `write:awards`, or the token's user can't access the program
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsError'
+              example:
+                error: SCOPE_REQUIRED
+                message: 'Token missing required scope: write:awards'
+        '404':
+          description: Program or template not found — also returned for any id belonging to another organization
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsError'
+              example:
+                error: NOT_FOUND
+                message: Not found
+  /v1/organization/{orgId}/awards/program-templates:
+    get:
+      operationId: list-awards-program-templates
+      summary: List program templates
+      description: >-
+        The template library for new Awards programs: the organization's own templates (`organization`, most
+        recently updated first) and Sessionboard's starter templates (`starter`: Fellow, Scholarship, Best Paper,
+        Volunteer and Member Service, Section of the Year, Student Award). Each template carries its `version` and
+        `includes`, a count of what a program made from it gets (questions, categories, Review rounds, scorecard
+        questions, notifications, winner types). Reads only. Requires the `read:awards` scope.
+      tags:
+        - Awards
+      parameters:
+        - $ref: '#/components/parameters/AwardsOrgId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      organization:
+                        type: array
+                        description: The organization's own templates, saved from its programs.
+                        items:
+                          $ref: '#/components/schemas/AwardsProgramTemplate'
+                      starter:
+                        type: array
+                        description: Sessionboard's starter templates, available to every organization.
+                        items:
+                          $ref: '#/components/schemas/AwardsProgramTemplate'
+              example:
+                data:
+                  organization:
+                    - id: 6f1c2d3e-4a5b-4c6d-8e7f-901a2b3c4d5e
+                      source: organization
+                      name: Northwind Fellows
+                      description: Our yearly Fellow program, two Review rounds.
+                      nomenclature: awards
+                      version: 3
+                      includes:
+                        sections: 3
+                        questions: 14
+                        form_rules: 1
+                        categories: 2
+                        category_names: [Clinical Practice, Research]
+                        rounds: 2
+                        round_names: [Screening, Final Review]
+                        scorecard_questions: 6
+                        notifications: 4
+                        winner_types: 1
+                        winner_type_names: [Fellow]
+                      source_program_id: 0b9e8d7c-6a5b-4c3d-9e2f-1a0b9c8d7e6f
+                      updated_at: '2026-12-18T16:04:00.000Z'
+                  starter:
+                    - id: starter-fellow
+                      source: starter
+                      name: Fellow
+                      description: Recognize members for sustained contribution to the field.
+                      nomenclature: awards
+                      version: 1
+                      includes:
+                        sections: 3
+                        questions: 10
+                        form_rules: 0
+                        categories: 1
+                        category_names: [Fellow]
+                        rounds: 2
+                        round_names: [Committee Review, Board Approval]
+                        scorecard_questions: 4
+                        notifications: 3
+                        winner_types: 1
+                        winner_type_names: [Fellow]
+                      updated_at: null
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Token lacks `read:awards`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsError'
+              example:
+                error: SCOPE_REQUIRED
+                message: 'Token missing required scope: read:awards'
+        '404':
+          description: Not found — also returned for any id belonging to another organization
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsError'
+              example:
+                error: NOT_FOUND
+                message: Not found
+  /v1/organization/{orgId}/awards/program-templates/{templateId}:
+    get:
+      operationId: get-awards-program-template
+      summary: Get a program template
+      description: >-
+        One template with what it includes, plus a `preview` of its form sections, questions, categories, Review
+        rounds with their scorecards, and winner types, so you can show it before creating a program from it.
+        Reads only. Requires the `read:awards` scope.
+      tags:
+        - Awards
+      parameters:
+        - $ref: '#/components/parameters/AwardsOrgId'
+        - $ref: '#/components/parameters/AwardsProgramTemplateId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/AwardsProgramTemplate'
+                      - type: object
+                        properties:
+                          preview:
+                            $ref: '#/components/schemas/AwardsProgramTemplatePreview'
+        '400':
+          description: Invalid id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsError'
+              example:
+                error: VALIDATION_ERROR
+                message: '"templateId" does not match any of the allowed types'
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Token lacks `read:awards`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsError'
+              example:
+                error: SCOPE_REQUIRED
+                message: 'Token missing required scope: read:awards'
+        '404':
+          description: Not found — also returned for another organization's template
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsError'
+              example:
+                error: NOT_FOUND
+                message: Template not found
+    delete:
+      operationId: delete-awards-program-template
+      summary: Delete a program template
+      description: >-
+        Removes one of the organization's own templates from the library. Programs already created from it are
+        independent and keep everything. Starter templates can't be deleted (their `starter-` ids return `400`).
+        Requires the `write:awards` scope.
+      tags:
+        - Awards
+      parameters:
+        - $ref: '#/components/parameters/AwardsOrgId'
+        - name: templateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: The ID of one of the organization's own templates.
+      responses:
+        '204':
+          description: Template deleted
+        '400':
+          description: Invalid id (a starter template id is refused here)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsError'
+              example:
+                error: VALIDATION_ERROR
+                message: '"templateId" must be a valid GUID'
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Token lacks `write:awards`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsError'
+              example:
+                error: SCOPE_REQUIRED
+                message: 'Token missing required scope: write:awards'
+        '404':
+          description: Not found — also returned for another organization's template
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsError'
+              example:
+                error: NOT_FOUND
+                message: Template not found
+  /v1/organization/{orgId}/awards/program-templates/{templateId}/programs:
+    post:
+      operationId: create-awards-program-from-template
+      summary: Create a program from a template
+      description: >-
+        Creates a new draft program from a starter or organization template: its form, categories, Review rounds
+        and scorecards, notifications and winner types. Submissions, reviewers, managers, fees, dates and the Site
+        are never copied. The program shares nothing with the template, so later changes to either don't affect
+        the other. `name` defaults to the template's name. Counts against the plan's Awards program limit.
+        Requires the `write:awards` scope.
+      tags:
+        - Awards
+      parameters:
+        - $ref: '#/components/parameters/AwardsOrgId'
+        - $ref: '#/components/parameters/AwardsProgramTemplateId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  description: The new program's name. Defaults to the template's name.
+            example:
+              name: 2027 Fellows
+      responses:
+        '201':
+          description: Program created as a draft
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/AwardsProgram'
+                      - type: object
+                        properties:
+                          template:
+                            type: object
+                            description: The template the program was created from, at the version used.
+                            properties:
+                              id:
+                                type: string
+                                examples:
+                                  - starter-fellow
+                              source:
+                                type: string
+                                enum:
+                                  - organization
+                                  - starter
+                              version:
+                                type: integer
+        '400':
+          description: Invalid body or id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsError'
+              example:
+                error: VALIDATION_ERROR
+                message: '"name" is not allowed to be empty'
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: >-
+            The plan's Awards program limit is reached, the token lacks `write:awards`, or (self-serve plans only)
+            the template has more than one Review round or conditional questions, which returns
+            `code: enterprise_only` with the `upgrade` it needs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsError'
+              example:
+                error: FORBIDDEN
+                code: enterprise_only
+                upgrade: review_rounds
+                message: Self-serve Awards has one review pass per program. More Rounds and Review plans are part of Enterprise Awards.
+        '404':
+          description: Not found — also returned for another organization's template
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsError'
+              example:
+                error: NOT_FOUND
+                message: Template not found
   /v1/organization/{orgId}/awards/programs/{programId}/categories:
     get:
       operationId: list-awards-categorys
@@ -22803,6 +23617,71 @@ paths:
               example:
                 error: VALIDATION_ERROR
                 message: The default round cannot be deleted
+  /v1/organization/{orgId}/awards/programs/{programId}/rounds/{roundId}/fairness:
+    get:
+      operationId: get-awards-round-fairness
+      summary: Get review fairness for a round
+      description: |-
+        One round's raw and reviewer-normalized scores, reviewer disagreement and calibration, and ranks. Read only. Requires the `read:awards` scope.
+
+        Only complete reviews with a numeric score count. Abstentions (including conflicts of interest), incomplete and unscored reviews are left out of every number and counted separately in `summary` and on each row. Normalization is a per-reviewer z-score mapped back onto the panel's scale, so a normalized score reads in the same units as a raw one. Ranks are competition ranks: tied values share a rank and the next rank skips.
+      tags:
+        - Awards
+      parameters:
+        - $ref: '#/components/parameters/AwardsOrgId'
+        - $ref: '#/components/parameters/AwardsProgramId'
+        - name: roundId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: The round ID.
+        - name: threshold
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 10000
+            default: 15
+          description: Score spread (population standard deviation, in the round's score units) at or above which a submission is flagged for reviewer disagreement.
+        - name: min_reviews
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 3
+          description: Counted reviews a reviewer needs before their scores are normalized. Reviewers with fewer, or who gave every submission the same score, keep their raw scores.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewFairness'
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Token lacks `read:awards`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsError'
+              example:
+                error: SCOPE_REQUIRED
+                message: 'Token missing required scope: read:awards'
+        '404':
+          description: Not found — also returned for any id belonging to another organization
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsError'
+              example:
+                error: NOT_FOUND
+                message: Not found
   /v1/organization/{orgId}/awards/programs/{programId}/promo-codes:
     get:
       operationId: list-awards-promo-codes
@@ -24034,6 +24913,214 @@ paths:
   # ──────────────────────────────────────────────
   # Learning (read:learning / write:learning, preview)
   # ──────────────────────────────────────────────
+  /v1/organization/{orgId}/awards/programs/{programId}/ceremony-session:
+    parameters:
+      - $ref: '#/components/parameters/AwardsOrgId'
+      - $ref: '#/components/parameters/AwardsProgramId'
+    get:
+      operationId: get-awards-ceremony-session
+      summary: Get the Ceremony session
+      description: >-
+        The event session where this program's winners are honored, or `null` when it is off, and for each winner
+        whether they are on it as an Honoree. A winner counts as on the session only while their row is still on
+        that session in the Honoree role. Requires `read:awards`.
+      tags:
+        - Awards
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      ceremony_session:
+                        type:
+                          - object
+                          - 'null'
+                        properties:
+                          id:
+                            type: string
+                            format: uuid
+                          title:
+                            type:
+                              - string
+                              - 'null'
+                          event_id:
+                            type: integer
+                          event_name:
+                            type:
+                              - string
+                              - 'null'
+                          available:
+                            type: boolean
+                            description: False when the session was deleted or its event left Sessions 2.0
+                      honorees:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            winner_id:
+                              type: string
+                              format: uuid
+                            submission_id:
+                              type: string
+                              format: uuid
+                            winner_type_id:
+                              type: string
+                              format: uuid
+                            citation:
+                              type:
+                                - string
+                                - 'null'
+                            participant_id:
+                              type:
+                                - string
+                                - 'null'
+                              format: uuid
+                            contact_id:
+                              type:
+                                - string
+                                - 'null'
+                              format: uuid
+                            on_session:
+                              type: boolean
+        '401':
+          description: Missing or invalid token
+        '404':
+          description: Program not found, or it belongs to another organization
+    put:
+      operationId: set-awards-ceremony-session
+      summary: Set or clear the Ceremony session
+      description: >-
+        Sets the event session where winners are honored. Every current winner is added to it as an Honoree, with
+        their award and citation; winners picked later are added when they are picked, and removed when they are
+        un-picked. Finalists and winners with no nominee email are skipped and listed. Changing the session moves
+        the Honorees this setting added; `null` turns it off and removes them. People added to the session by hand
+        are never changed, and two awards for the same person share one Honoree row. The session must be a
+        top-level session in an event of this organization on Sessions 2.0, and the caller needs to be able to edit
+        sessions in that event (and in the previous one). Off by default. Requires `write:awards`.
+      tags:
+        - Awards
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - session_id
+              properties:
+                session_id:
+                  type:
+                    - string
+                    - 'null'
+                  format: uuid
+                  description: The ceremony session, or null to turn this off
+            example:
+              session_id: 3f2a8c1e-5b7d-4e2a-9c1f-7a8b9c0d1e2f
+      responses:
+        '200':
+          description: >-
+            The new setting, with one outcome per winner. `status` is `added`, `shared` (same person as another
+            award), `skipped` (with `reason`: `finalist`, `no_nominee_email` or `already_honoree`), `removed` or
+            `kept` (another award still holds the row).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      ceremony_session_id:
+                        type:
+                          - string
+                          - 'null'
+                        format: uuid
+                      added:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/AwardsCeremonyOutcome'
+                      removed:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/AwardsCeremonyOutcome'
+        '400':
+          description: Invalid session id, a sub-session, or an event not on Sessions 2.0
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Token lacks `write:awards`, or the caller cannot edit sessions in that event
+        '404':
+          description: Program or session not found in this organization
+  /v1/organization/{orgId}/awards/programs/{programId}/winners/{winnerId}/citation:
+    parameters:
+      - $ref: '#/components/parameters/AwardsOrgId'
+      - $ref: '#/components/parameters/AwardsProgramId'
+      - name: winnerId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: set-awards-winner-citation
+      summary: Set a winner's citation
+      description: >-
+        The text read for the winner at the ceremony. When the winner is an Honoree on the Ceremony session, the
+        session's Citation is updated too, unless it was edited there by hand (`ceremony.status` is then `skipped`
+        with `reason: edited_on_session`). An empty string clears it. Requires `write:awards`.
+      tags:
+        - Awards
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - citation
+              properties:
+                citation:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 10000
+            example:
+              citation: For ten years of building the regional health network.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      winner:
+                        type: object
+                        additionalProperties: true
+                      ceremony:
+                        type: object
+                        properties:
+                          status:
+                            type: string
+                            enum:
+                              - updated
+                              - skipped
+                              - not_linked
+                          reason:
+                            type: string
+        '401':
+          description: Missing or invalid token
+        '404':
+          description: Program or winner not found
   /v1/organization/{orgId}/awards/programs/{programId}/recognition:
     parameters:
       - $ref: '#/components/parameters/AwardsOrgId'
@@ -38567,6 +39654,17 @@ components:
         type: string
         format: uuid
       description: The Awards program ID.
+    AwardsProgramTemplateId:
+      name: templateId
+      in: path
+      required: true
+      schema:
+        type: string
+        examples:
+          - starter-fellow
+      description: >-
+        A template ID: a starter template's `starter-<slug>` id (such as `starter-fellow`) or the UUID of one of
+        the organization's own templates.
     AwardsSubmissionId:
       name: submissionId
       in: path
@@ -38629,6 +39727,14 @@ components:
         maximum: 1000
         default: 500
       description: Events per page.
+    PortalConfigSetId:
+      name: configSetId
+      in: path
+      required: true
+      description: Portal id (`config_set_id` from List portal home layouts)
+      schema:
+        type: string
+        format: uuid
     EventId:
       name: eventId
       in: path
@@ -38960,6 +40066,28 @@ components:
         answers_note:
           type: string
           nullable: true
+    AwardsCeremonyOutcome:
+      type: object
+      properties:
+        winner_id:
+          type: string
+          format: uuid
+        contact_id:
+          type: string
+          format: uuid
+        participant_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - added
+            - shared
+            - skipped
+            - removed
+            - kept
+        reason:
+          type: string
     LivestreamChannel:
       type: object
       description: A Livestream channel. Never the stream key.
@@ -40012,6 +41140,140 @@ components:
                 type: string
               label:
                 type: string
+    PortalHomeLayoutSection:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          description: |
+            A section (`quick_links`, `community_hub`, `advocacy`, `share_cards`,
+            `participation`, `profile`, `clips`, `tasks`, `contracts`,
+            `resources`, `files`, `calendar`) or a text block id
+            (`text_` + 6 to 32 lowercase letters or digits).
+        type:
+          type: string
+          enum: [section, text]
+        visible:
+          type: boolean
+          default: true
+        title:
+          type: string
+          nullable: true
+          maxLength: 120
+          description: Heading shown instead of the default (plain text)
+        intro:
+          type: string
+          nullable: true
+          maxLength: 500
+          description: Short text above the section (plain text)
+        width:
+          type: string
+          enum: [full, half]
+          description: '`half` is allowed for participation, profile, resources, files, calendar and text blocks'
+        task_group_order:
+          type: array
+          items:
+            type: string
+            enum: [submission, my]
+          description: Tasks only. `["my", "submission"]` shows My tasks first.
+        body_html:
+          type: string
+          maxLength: 20000
+          description: Text blocks only; sanitized HTML
+    PortalHomeLayout:
+      type: object
+      required:
+        - sections
+      properties:
+        version:
+          type: integer
+          example: 1
+        sections:
+          type: array
+          maxItems: 40
+          description: In page order; at most 10 text blocks
+          items:
+            $ref: '#/components/schemas/PortalHomeLayoutSection'
+    PortalHomeLayoutState:
+      type: object
+      properties:
+        config_set_id:
+          type: string
+          format: uuid
+        layout:
+          allOf:
+            - $ref: '#/components/schemas/PortalHomeLayout'
+          nullable: true
+          description: The published layout; null means the standard layout
+        effective_layout:
+          $ref: '#/components/schemas/PortalHomeLayout'
+        is_default:
+          type: boolean
+        draft:
+          type: object
+          nullable: true
+          properties:
+            layout:
+              $ref: '#/components/schemas/PortalHomeLayout'
+            updated_at:
+              type: string
+              format: date-time
+              nullable: true
+            updated_by:
+              type: integer
+              nullable: true
+        has_unpublished_changes:
+          type: boolean
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+        revision:
+          type: string
+          description: Send back as `baseRevision` with your next change
+        versions:
+          type: array
+          items:
+            type: object
+            properties:
+              version:
+                type: integer
+              published_at:
+                type: string
+                format: date-time
+              published_by:
+                type: integer
+                nullable: true
+        catalog:
+          type: array
+          description: The sections a layout can contain, with their standard order and allowed widths
+          items:
+            type: object
+            additionalProperties: true
+    PortalHomeLayoutSummary:
+      type: object
+      properties:
+        config_set_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        module_id:
+          type: string
+        is_default:
+          type: boolean
+          description: The event's default portal for its module
+        is_default_layout:
+          type: boolean
+          description: True when the portal still uses the standard layout
+        has_unpublished_changes:
+          type: boolean
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
     PortalProgressNotifications:
       type: object
       properties:
@@ -40065,10 +41327,15 @@ components:
           format: date-time
         completion_method:
           type: string
-          enum: [click, manual, form]
+          enum: [click, manual, form, contract]
         form_id:
           type: [string, 'null']
           format: uuid
+        contract_template_id:
+          type: [string, 'null']
+        contract_provider:
+          type: [string, 'null']
+          enum: [native, docusign, null]
         url:
           type: [string, 'null']
         order:
@@ -41972,6 +43239,153 @@ components:
             - CONFLICT
         message:
           type: string
+        code:
+          type: string
+          description: >-
+            A machine-readable reason, when there is one. `enterprise_only` means the request needs Enterprise
+            Awards; `upgrade` names what.
+          examples:
+            - enterprise_only
+        upgrade:
+          type: string
+          description: 'With `code: enterprise_only`, the Enterprise feature the request needs.'
+          examples:
+            - review_rounds
+            - conditional_questions
+    AwardsProgramTemplate:
+      type: object
+      description: >-
+        A reusable setup for new Awards programs. `source` is `starter` for Sessionboard's starter templates and
+        `organization` for templates saved from the organization's own programs.
+      properties:
+        id:
+          type: string
+          description: '`starter-<slug>` for a starter template, a UUID for an organization template.'
+          examples:
+            - starter-fellow
+        source:
+          type: string
+          enum:
+            - organization
+            - starter
+        name:
+          type: string
+        description:
+          type:
+            - string
+            - 'null'
+        nomenclature:
+          type:
+            - string
+            - 'null'
+          enum:
+            - awards
+            - grants
+            - scholarships
+            - null
+        version:
+          type: integer
+          description: Starts at 1 and goes up by one each time the template is replaced.
+        includes:
+          $ref: '#/components/schemas/AwardsProgramTemplateIncludes'
+        source_program_id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: The program it was last saved from. Organization templates only.
+        updated_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: '`null` for starter templates.'
+    AwardsProgramTemplateIncludes:
+      type: object
+      description: What a program created from the template gets.
+      properties:
+        sections:
+          type: integer
+        questions:
+          type: integer
+          description: Form questions, not counting headers and dividers.
+        form_rules:
+          type: integer
+          description: Conditional rules on the form.
+        categories:
+          type: integer
+        category_names:
+          type: array
+          description: Top-level category names.
+          items:
+            type: string
+        rounds:
+          type: integer
+          description: Review rounds.
+        round_names:
+          type: array
+          items:
+            type: string
+        scorecard_questions:
+          type: integer
+        notifications:
+          type: integer
+        winner_types:
+          type: integer
+        winner_type_names:
+          type: array
+          items:
+            type: string
+    AwardsProgramTemplatePreview:
+      type: object
+      description: The template's content, for showing it before you create a program from it.
+      properties:
+        sections:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+        questions:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              type:
+                type: string
+              required:
+                type: boolean
+        categories:
+          type: array
+          items:
+            type: string
+        rounds:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              round_type:
+                type:
+                  - string
+                  - 'null'
+              scorecard:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    label:
+                      type: string
+                    type:
+                      type: string
+        winner_types:
+          type: array
+          items:
+            type: string
     AwardsProgram:
       type: object
       properties:
@@ -42554,6 +43968,243 @@ components:
               pages:
                 type: integer
                 nullable: true
+    ReviewFairness:
+      type: object
+      description: Review fairness for one round. Awards rounds return `subject_type` `awards_submission` with `program_id`; event Review Plan rounds return `session` with `plan_id`.
+      properties:
+        subject_type:
+          type: string
+          enum: [awards_submission, session]
+        program_id:
+          type: string
+          format: uuid
+        plan_id:
+          type: string
+          format: uuid
+        round_id:
+          type: string
+          format: uuid
+        scoring_mode:
+          type: string
+          enum: [percentage, points]
+        settings:
+          type: object
+          properties:
+            min_reviews:
+              type: integer
+            disagreement_threshold:
+              type: number
+            normalization:
+              type: string
+              enum: [reviewer_z_score]
+            rank_order:
+              type: string
+              enum: [normalized_average]
+        panel:
+          type: object
+          properties:
+            reviews_counted:
+              type: integer
+            mean:
+              type: [number, 'null']
+            stdev:
+              type: [number, 'null']
+        summary:
+          type: object
+          properties:
+            submissions:
+              type: integer
+            submissions_ranked:
+              type: integer
+            submissions_flagged:
+              type: integer
+              description: Submissions whose score spread is at or above the threshold.
+            reviewers:
+              type: integer
+            reviewers_normalized:
+              type: integer
+            reviews_counted:
+              type: integer
+            reviews_abstained:
+              type: integer
+            reviews_incomplete:
+              type: integer
+            reviews_unscored:
+              type: integer
+        submissions:
+          type: array
+          description: Sorted by `normalized_rank`; unranked submissions last.
+          items:
+            type: object
+            properties:
+              subject_id:
+                type: string
+              name:
+                type: [string, 'null']
+                description: Nominee name or session title.
+              reviews_counted:
+                type: integer
+              reviews_abstained:
+                type: integer
+              reviews_incomplete:
+                type: integer
+              reviews_unscored:
+                type: integer
+              raw_total:
+                type: [number, 'null']
+              raw_average:
+                type: [number, 'null']
+              normalized_average:
+                type: [number, 'null']
+              spread:
+                type: object
+                properties:
+                  stdev:
+                    type: [number, 'null']
+                  min:
+                    type: [number, 'null']
+                  max:
+                    type: [number, 'null']
+                  range:
+                    type: [number, 'null']
+              disagreement:
+                type: boolean
+              scores:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    reviewer_id:
+                      type: string
+                    reviewer_name:
+                      type: [string, 'null']
+                    raw:
+                      type: [number, 'null']
+                    normalized:
+                      type: [number, 'null']
+                    z:
+                      type: [number, 'null']
+                    normalized_used:
+                      type: boolean
+              rank:
+                type: [integer, 'null']
+                description: Rank by raw average.
+              rank_tied:
+                type: boolean
+              normalized_rank:
+                type: [integer, 'null']
+              normalized_rank_tied:
+                type: boolean
+        reviewers:
+          type: array
+          items:
+            type: object
+            properties:
+              reviewer_id:
+                type: string
+              name:
+                type: [string, 'null']
+              reviews_counted:
+                type: integer
+              reviews_abstained:
+                type: integer
+              reviews_incomplete:
+                type: integer
+              mean:
+                type: [number, 'null']
+              stdev:
+                type: [number, 'null']
+              mean_vs_panel:
+                type: [number, 'null']
+              stdev_vs_panel:
+                type: [number, 'null']
+              normalized:
+                type: boolean
+              calibration:
+                type: string
+                enum: [lenient, harsh, in_line, too_few_reviews]
+    ParticipantPortal:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: [string, 'null']
+        is_default:
+          type: boolean
+    PortalReviewCatalog:
+      type: object
+      properties:
+        items:
+          type: array
+          description: What a portal can show. `score` is the reviewer score, `notes` the reviewer notes, and `field:<id>` a Review Plan question.
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+                example: field:9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+              kind:
+                type: string
+                enum: [score, notes, question]
+              label:
+                type: string
+              type:
+                type: string
+              plan_id:
+                type: string
+                format: uuid
+              plan_name:
+                type: [string, 'null']
+              round_id:
+                type: string
+                format: uuid
+              round_name:
+                type: [string, 'null']
+        rounds:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: [string, 'null']
+              plan_id:
+                type: string
+                format: uuid
+              plan_name:
+                type: [string, 'null']
+              sort_order:
+                type: integer
+    PortalReviewDisplay:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          maxItems: 300
+          description: Items in the order the portal shows them. Leave an item out, or set `visible` to false, to hide it.
+          items:
+            type: object
+            required:
+              - key
+              - visible
+            properties:
+              key:
+                type: string
+              visible:
+                type: boolean
+        roundIds:
+          type: [array, 'null']
+          maxItems: 200
+          items:
+            type: string
+            format: uuid
+          description: Rounds whose score and questions show. `null` shows every round.
     AwardsReview:
       type: object
       properties:
@@ -42574,6 +44225,7 @@ components:
           type:
             - string
             - 'null'
+          description: The reviewer's reason. When the round asks for an option and free text, it reads `Option — detail`, or just the option when no detail was added.
         scores:
           type: array
           items:
