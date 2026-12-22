@@ -13382,6 +13382,224 @@ paths:
           description: Removed
         '404':
           description: The session is not in this event, or the contact does not have this role on it
+  /v1/event/{eventId}/sessions/{sessionId}/backups:
+    get:
+      operationId: list-session-backups
+      summary: List a session's backup speakers
+      description: |
+        The session's ranked backup list, plus whether backup speakers are on
+        for the event (`enabled`), the answer window in hours (`offer_hours`)
+        and whether the event uses Sessions 2.0 (`sessions_v2`; backups work
+        only there). Each backup carries its `status`: `waiting`, `offered`,
+        `accepted`, `declined`, `expired` or `withdrawn`. An `offered` backup
+        has an `offer` naming the role and the person whose slot it is.
+        Requires the `read:sessions` scope.
+      tags: [Session Writes]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          $ref: '#/components/responses/SessionBackupList'
+        '404':
+          description: The session is not in this event
+    post:
+      operationId: add-session-backup
+      summary: Add a backup speaker
+      description: |
+        Adds a contact to the end of the session's backup list with status
+        `waiting`. Nothing is sent. Requires the `write:sessions` scope.
+      tags: [Session Writes]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contact_id]
+              properties:
+                contact_id:
+                  type: string
+                  format: uuid
+                  description: The event contact to add.
+            example:
+              contact_id: 3f6c2d1e-8a4b-4c7d-9e2f-1a2b3c4d5e6f
+      responses:
+        '200':
+          $ref: '#/components/responses/SessionBackupList'
+        '400':
+          description: The contact is already on the session or already on its backup list
+        '404':
+          description: The session or contact is not in this event
+  /v1/event/{eventId}/sessions/{sessionId}/backups/order:
+    put:
+      operationId: reorder-session-backups
+      summary: Reorder backup speakers
+      description: |
+        Sets the order in which backups are offered a slot. Send every
+        backup that is still `waiting`, in the new order (first is offered
+        first). Backups in any other status keep their place. Requires the
+        `write:sessions` scope.
+      tags: [Session Writes]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [backup_ids]
+              properties:
+                backup_ids:
+                  type: array
+                  description: The ids of all waiting backups, in the new order.
+                  items:
+                    type: string
+                    format: uuid
+      responses:
+        '200':
+          $ref: '#/components/responses/SessionBackupList'
+        '400':
+          description: "`backup_ids` is not exactly the set of waiting backups"
+        '404':
+          description: The session is not in this event
+  /v1/event/{eventId}/sessions/{sessionId}/backups/offer:
+    post:
+      operationId: offer-session-backup-slot
+      summary: Offer a slot to the next backup
+      description: |
+        Starts an offer by hand: emails the first `waiting` backup a personal
+        link to accept or decline the slot in `session_role_id`. Pass
+        `vacated_contact_id` to name the person whose slot it is (shown in
+        the email and in the offer). Offers also start on their own when a
+        participant's acceptance status for a role becomes Declined. A
+        decline or no answer within the event's answer window passes the
+        offer to the next waiting backup. Requires the `write:sessions`
+        scope.
+      tags: [Session Writes]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [session_role_id]
+              properties:
+                session_role_id:
+                  type: string
+                  format: uuid
+                  description: The role the backup will take.
+                vacated_contact_id:
+                  type: string
+                  format: uuid
+                  description: The person whose slot is being filled. Optional.
+      responses:
+        '200':
+          $ref: '#/components/responses/SessionBackupList'
+        '400':
+          description: |
+            Backup speakers are off for the event, the event is not on
+            Sessions 2.0, an offer is already open on this session, or no
+            backup is waiting
+        '404':
+          description: The session is not in this event
+  /v1/event/{eventId}/sessions/{sessionId}/backups/{backupId}:
+    delete:
+      operationId: remove-session-backup
+      summary: Remove a backup speaker
+      description: |
+        Takes the backup off the list. If they hold an open offer, the offer
+        is withdrawn (their link stops working) and is not passed on to the
+        next backup. Requires the `write:sessions` scope.
+      tags: [Session Writes]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - $ref: '#/components/parameters/SessionId'
+        - name: backupId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          $ref: '#/components/responses/SessionBackupList'
+        '404':
+          description: The session or backup is not in this event
+  /v1/event/{eventId}/participant-acceptance/settings:
+    get:
+      operationId: get-participant-acceptance-settings
+      summary: Get participant acceptance settings
+      description: |
+        The event's Participant Acceptance settings: the acceptance level,
+        reminders, the overdue status, backup speakers on or off and their
+        answer window, and the acceptance deadline rules. Requires the
+        `read:sessions` scope.
+      tags: [Session Writes]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+      responses:
+        '200':
+          $ref: '#/components/responses/ParticipantAcceptanceSettings'
+    put:
+      operationId: update-participant-acceptance-settings
+      summary: Update participant acceptance settings
+      description: |
+        Changes only the fields you send. `enableBackupSpeakers` turns backup
+        speakers on for the event (Sessions 2.0 events only) and
+        `backupOfferHours` sets how long each backup has to answer an offer.
+        Requires the `write:sessions` scope.
+      tags: [Session Writes]
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                participantAcceptanceLevel:
+                  type: string
+                  enum: [session, subsession, both]
+                  description: Where acceptance is asked when a session has sub-sessions.
+                enableParticipantAcceptanceReminders:
+                  type: boolean
+                participantAcceptanceReminderDays:
+                  type: array
+                  description: Days before the deadline to send reminders.
+                  items:
+                    type: integer
+                    minimum: 1
+                    maximum: 90
+                participantAcceptanceOverdueStatusId:
+                  type: [string, 'null']
+                  format: uuid
+                  description: The custom status set when a deadline passes, or `null`.
+                enableBackupSpeakers:
+                  type: boolean
+                  description: Turn backup speakers on or off for the event.
+                backupOfferHours:
+                  type: integer
+                  minimum: 1
+                  maximum: 720
+                  description: Hours each backup has to answer an offer. Default 72.
+            example:
+              enableBackupSpeakers: true
+              backupOfferHours: 48
+      responses:
+        '200':
+          $ref: '#/components/responses/ParticipantAcceptanceSettings'
+        '400':
+          description: A field is invalid (`VALIDATION_ERROR`)
   /v1/event/{eventId}/assignments:
     get:
       operationId: list-assignments
@@ -39593,6 +39811,64 @@ components:
         format: uuid
       description: The version's `id` from List a Site's versions.
   schemas:
+    SessionBackup:
+      type: object
+      description: One backup speaker on a session's ranked list.
+      properties:
+        id:
+          type: string
+          format: uuid
+        contact_id:
+          type: string
+          format: uuid
+        contact:
+          type: object
+          properties:
+            first_name:
+              type: string
+            last_name:
+              type: string
+            email:
+              type: string
+        position:
+          type: integer
+          description: Place on the list, starting at 1.
+        status:
+          type: string
+          enum: [waiting, offered, accepted, declined, expired, withdrawn]
+        offer:
+          description: The open or last offer, or `null` when none was made.
+          oneOf:
+            - type: 'null'
+            - type: object
+              properties:
+                session_role_id:
+                  type: string
+                  format: uuid
+                session_role_name:
+                  type: string
+                vacated_contact_id:
+                  type: [string, 'null']
+                  format: uuid
+                vacated_contact:
+                  type: [object, 'null']
+                  properties:
+                    first_name:
+                      type: string
+                    last_name:
+                      type: string
+                offered_at:
+                  type: string
+                  format: date-time
+                expires_at:
+                  type: string
+                  format: date-time
+        responded_at:
+          type: [string, 'null']
+          format: date-time
+        decline_reason:
+          type: [string, 'null']
+          description: The reason the backup gave when declining, if any.
     AwardsCeremonyOutcome:
       type: object
       properties:
@@ -54106,6 +54382,127 @@ components:
               type: boolean
               description: False once the draft has changed since it was approved.
   responses:
+    SessionBackupList:
+      description: The session's backup list
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success:
+                type: boolean
+              data:
+                type: object
+                properties:
+                  enabled:
+                    type: boolean
+                    description: Backup speakers are on for the event.
+                  offer_hours:
+                    type: integer
+                    description: Hours each backup has to answer an offer.
+                  sessions_v2:
+                    type: boolean
+                    description: The event uses Sessions 2.0 (required for backups).
+                  backups:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SessionBackup'
+          example:
+            success: true
+            data:
+              enabled: true
+              offer_hours: 72
+              sessions_v2: true
+              backups:
+                - id: 9b1e4c2a-6d3f-4a8b-b2c1-0e9f8d7c6b5a
+                  contact_id: 3f6c2d1e-8a4b-4c7d-9e2f-1a2b3c4d5e6f
+                  contact:
+                    first_name: Garret
+                    last_name: O'Connell
+                    email: garret.oconnell@northwindhealth.example
+                  position: 1
+                  status: offered
+                  offer:
+                    session_role_id: 5c4b3a29-1817-4615-9413-121110090807
+                    session_role_name: Speaker
+                    vacated_contact_id: 7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2d
+                    vacated_contact:
+                      first_name: Aiden
+                      last_name: Feil
+                    offered_at: '2027-02-01T15:00:00Z'
+                    expires_at: '2027-02-04T15:00:00Z'
+                  responded_at: null
+                  decline_reason: null
+                - id: 2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a
+                  contact_id: 8e7d6c5b-4a3f-4e2d-8c1b-0a9f8e7d6c5b
+                  contact:
+                    first_name: Kade
+                    last_name: Spencer
+                    email: kade.spencer@northwindhealth.example
+                  position: 2
+                  status: waiting
+                  offer: null
+                  responded_at: null
+                  decline_reason: null
+    ParticipantAcceptanceSettings:
+      description: The event's participant acceptance settings
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success:
+                type: boolean
+              data:
+                type: object
+                properties:
+                  enable_speaker_acceptance:
+                    type: boolean
+                  participant_acceptance_level:
+                    type: string
+                    enum: [session, subsession, both]
+                  enable_participant_acceptance_reminders:
+                    type: boolean
+                  participant_acceptance_reminder_days:
+                    type: array
+                    items:
+                      type: integer
+                  participant_acceptance_overdue_status_id:
+                    type: [string, 'null']
+                    format: uuid
+                  enable_backup_speakers:
+                    type: boolean
+                  backup_offer_hours:
+                    type: integer
+                    description: Hours each backup has to answer an offer. Default 72.
+                  rules:
+                    type: array
+                    description: Acceptance deadline rules.
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        format_id:
+                          type: [string, 'null']
+                        session_role_id:
+                          type: [string, 'null']
+                        mode:
+                          type: string
+                        deadline_at:
+                          type: [string, 'null']
+                          format: date-time
+                        days_after_invite:
+                          type: [integer, 'null']
+                        grace_days:
+                          type: [integer, 'null']
+                        send_conditions:
+                          type: array
+                          items: {}
+                        updated_at:
+                          type: string
+                          format: date-time
     CreatePostsForbidden:
       description: |
         - `SCOPE_REQUIRED`: the key lacks `read:events` (reads) or `write:events` (writes).
