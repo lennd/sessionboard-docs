@@ -174,6 +174,10 @@
       "description": "Signed contracts held on a person or account, with the signed PDF kept private.\nTeams that sign in another tool (SignWell, PandaDoc, Dropbox Sign) upload the\nsigned PDF and create the contract here, and Sessionboard shows it to that person\nonly, in their portal. Reads need `read:contracts`, writes `write:contracts`. Both\nscopes are opt-in: a token gets them only when an admin ticks them, and a legacy\ntoken with no scopes gets `403`. The organization needs Contracts turned on.\nSee [Delivering signed contracts](/guides/delivering-signed-contracts).\n"
     },
     {
+      "name": "Applications",
+      "description": "Application forms and Application Review: list forms and applications, read one\napplication's Review scores, record decisions and send decision emails. Reads need\n`read:sessions`, writes `write:sessions`. Review routes (an application's detail,\ndecisions and decision emails) answer `404` unless the event has Application Review\nturned on. Applications never appear in session lists or the agenda.\n"
+    },
+    {
       "name": "Log Export",
       "description": "Pull your organization's API request, security and audit logs into a SIEM\nsuch as Splunk, Microsoft Sentinel or Elastic. Requires a dedicated API token\nwith the `read:audit_logs` scope, which can call nothing else.\nSee the [Exporting logs to a SIEM](/guides/exporting-logs-to-a-siem) guide.\n"
     },
@@ -27802,6 +27806,646 @@
           }
         }
       }
+    },
+    "/v1/event/{eventId}/applications/forms": {
+      "get": {
+        "operationId": "list-application-forms",
+        "summary": "List application forms",
+        "description": "The event's application forms, with submission counts and whether each form\nhas a Review plan. Needs `read:sessions`.\n",
+        "tags": [
+          "Applications"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ApplicationFormSummary"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing `read:sessions`, or the key can't reach this event."
+          },
+          "404": {
+            "description": "Event not found."
+          }
+        }
+      },
+      "post": {
+        "operationId": "create-application-form",
+        "summary": "Create an application form",
+        "description": "Creates an application form. `target` decides where answers are saved:\n`contact` (each application creates or updates a contact) or `attendee`\n(answers are saved on the applicant's attendee record for the event; no contact\nis created). `target` is fixed once the form is created. `attendee` needs\nApplication Review on for the event and the organization's Attendees setting.\nNeeds `write:sessions`.\n",
+        "tags": [
+          "Applications"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "title"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "example": "Northwind Community Travel Fund 2027"
+                  },
+                  "target": {
+                    "type": "string",
+                    "enum": [
+                      "contact",
+                      "attendee"
+                    ],
+                    "default": "contact"
+                  }
+                }
+              },
+              "examples": {
+                "travelFund": {
+                  "summary": "An attendee travel fund",
+                  "value": {
+                    "title": "Northwind Community Travel Fund 2027",
+                    "target": "attendee"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ApplicationForm"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing `title`, an unknown `target`, or `attendee` without Application Review and the Attendees setting."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing `write:sessions`, or the key can't reach this event."
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/applications/forms/{formId}": {
+      "get": {
+        "operationId": "get-application-form",
+        "summary": "Get an application form",
+        "description": "One application form, with the number of questions it asks. Needs `read:sessions`.\n",
+        "tags": [
+          "Applications"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "$ref": "#/components/parameters/ApplicationFormId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/ApplicationForm"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "question_count": {
+                              "type": "integer",
+                              "example": 9
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing `read:sessions`, or the key can't reach this event."
+          },
+          "404": {
+            "description": "No form with this id in this event."
+          }
+        }
+      },
+      "put": {
+        "operationId": "update-application-form",
+        "summary": "Update an application form",
+        "description": "Changes a form's title, close date, lock and follow-up form. Send only what\nyou change.\n\n`followup_form_id` sets the follow-up form that accepted applicants get: a\nContact follow-up (portal) form of the same event. It works on Contact forms\nonly. Send `null` to clear it.\n\n`target` can't change after the form is created: sending a different `target`\nreturns `400`. Needs `write:sessions`.\n",
+        "tags": [
+          "Applications"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "$ref": "#/components/parameters/ApplicationFormId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "close_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "nullable": true
+                  },
+                  "is_locked": {
+                    "type": "boolean"
+                  },
+                  "followup_form_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "target": {
+                    "type": "string",
+                    "enum": [
+                      "contact",
+                      "attendee"
+                    ],
+                    "description": "Accepted only when it equals the form's current `target`."
+                  }
+                }
+              },
+              "examples": {
+                "followUp": {
+                  "summary": "Send accepted applicants a travel details form",
+                  "value": {
+                    "followup_form_id": "3f1c2a9e-8b4d-4f61-a2c7-5e9d0b6a7c13"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ApplicationForm"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A change to `target`, a `followup_form_id` that isn't a Contact follow-up form of this event, or a follow-up form on an Attendee form."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing `write:sessions`, or the key can't reach this event."
+          },
+          "404": {
+            "description": "No form with this id in this event."
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/applications/forms/{formId}/submissions": {
+      "get": {
+        "operationId": "list-applications",
+        "summary": "List applications",
+        "description": "The form's submissions with status, decision and Review progress. Answers\nare not included. Needs `read:sessions`.\n",
+        "tags": [
+          "Applications"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "$ref": "#/components/parameters/ApplicationFormId"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ApplicationStatus"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ApplicationSummary"
+                      }
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "limit": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing `read:sessions`, or the key can't reach this event."
+          },
+          "404": {
+            "description": "No form with this id in this event."
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/applications/forms/{formId}/submissions/{submissionId}": {
+      "get": {
+        "operationId": "get-application",
+        "summary": "Get an application",
+        "description": "One application with its Review rounds, scores and decision.\n\n`answers` is `null` unless the form's Review plan has AI review turned on and\nthe organization allows AI features; `answers_note` says why. When answers are\nreturned they never include sensitive fields. Answers stay private by default\nbecause API and MCP calls are often made by AI assistants.\n\nAnswers `404` unless Application Review is on for the event. Needs `read:sessions`.\n",
+        "tags": [
+          "Applications"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "$ref": "#/components/parameters/ApplicationFormId"
+          },
+          {
+            "$ref": "#/components/parameters/ApplicationSubmissionId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ApplicationDetail"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing `read:sessions`, or the key can't reach this event."
+          },
+          "404": {
+            "description": "No such application in this form, or Application Review is off for the event."
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/applications/forms/{formId}/submissions/{submissionId}/decision": {
+      "patch": {
+        "operationId": "decide-application",
+        "summary": "Decide an application",
+        "description": "Records a decision. Send either `decision` or `status`, not both.\n\n- `decision`: `accept` moves the application to the Accept Queue, `decline`\n  to the Decline Queue. Nothing is emailed.\n- `status`: sets any status directly, including `accepted` or `declined`.\n\n`amount_awarded_currency` is a three-letter code and defaults to `USD` when you\nsend an amount. Answers `404` unless Application Review is on for the event.\nNeeds `write:sessions`.\n",
+        "tags": [
+          "Applications"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "$ref": "#/components/parameters/ApplicationFormId"
+          },
+          {
+            "$ref": "#/components/parameters/ApplicationSubmissionId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "accept",
+                      "decline"
+                    ]
+                  },
+                  "status": {
+                    "$ref": "#/components/schemas/ApplicationStatus"
+                  },
+                  "amount_awarded": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "amount_awarded_currency": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 3,
+                    "default": "USD"
+                  },
+                  "funding_kind": {
+                    "type": "string",
+                    "enum": [
+                      "full",
+                      "partial"
+                    ]
+                  }
+                }
+              },
+              "examples": {
+                "partial": {
+                  "summary": "Accept with a partial award",
+                  "value": {
+                    "decision": "accept",
+                    "amount_awarded": 1500,
+                    "amount_awarded_currency": "USD",
+                    "funding_kind": "partial"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "status": {
+                          "$ref": "#/components/schemas/ApplicationStatus"
+                        },
+                        "amountAwarded": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "amountAwardedCurrency": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "fundingKind": {
+                          "type": "string",
+                          "enum": [
+                            "full",
+                            "partial"
+                          ],
+                          "nullable": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Both `decision` and `status` sent, or an invalid value."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing `write:sessions`, or the key can't reach this event."
+          },
+          "404": {
+            "description": "No such application in this form, or Application Review is off for the event."
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/applications/forms/{formId}/submissions/send-decision-emails": {
+      "post": {
+        "operationId": "send-application-decisions",
+        "summary": "Send decision emails",
+        "description": "Emails every application in the Accept Queue and Decline Queue (or only the\n`submission_ids` you send) and moves them to `accepted` or `declined`. One email\nper application. Emails can't be unsent, so call with `dry_run: true` first to\nsee who would get one.\n\nA message you send replaces the standard wording for that group. Accepted\napplicants on a Contact form that has a follow-up form also get that follow-up\nform in their portal. Answers `404` unless Application Review is on for the\nevent. Needs `write:sessions`.\n",
+        "tags": [
+          "Applications"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "$ref": "#/components/parameters/ApplicationFormId"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "submission_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "accepted_message": {
+                    "type": "string"
+                  },
+                  "declined_message": {
+                    "type": "string"
+                  },
+                  "dry_run": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                }
+              },
+              "examples": {
+                "dryRun": {
+                  "summary": "Check who would be emailed",
+                  "value": {
+                    "dry_run": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK. A dry run returns who would be emailed; a real send returns counts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "title": "Dry run",
+                      "properties": {
+                        "dry_run": {
+                          "type": "boolean",
+                          "example": true
+                        },
+                        "would_send": {
+                          "type": "integer"
+                        },
+                        "accepted": {
+                          "type": "integer"
+                        },
+                        "declined": {
+                          "type": "integer"
+                        },
+                        "submission_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "title": "Sent",
+                      "properties": {
+                        "sent": {
+                          "type": "integer"
+                        },
+                        "accepted": {
+                          "type": "integer"
+                        },
+                        "declined": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing `write:sessions`, or the key can't reach this event."
+          },
+          "404": {
+            "description": "No form with this id in this event, or Application Review is off for the event."
+          }
+        }
+      }
     }
   },
   "components": {
@@ -27833,6 +28477,24 @@
       }
     },
     "parameters": {
+      "ApplicationFormId": {
+        "name": "formId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "ApplicationSubmissionId": {
+        "name": "submissionId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
       "CreatePostId": {
         "name": "projectId",
         "in": "path",
@@ -28230,6 +28892,254 @@
       }
     },
     "schemas": {
+      "ApplicationStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "accept_queue",
+          "accepted",
+          "decline_queue",
+          "declined"
+        ]
+      },
+      "ApplicationFormSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "example": "Northwind Community Travel Fund 2027"
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "contact",
+              "attendee"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ]
+          },
+          "close_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "submissions": {
+            "type": "integer"
+          },
+          "pending": {
+            "type": "integer"
+          },
+          "review_plan_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "review_enabled": {
+            "type": "boolean"
+          },
+          "followup_form_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        }
+      },
+      "ApplicationForm": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "contact",
+              "attendee"
+            ]
+          },
+          "close_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "is_locked": {
+            "type": "boolean"
+          },
+          "default_status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ApplicationStatus"
+              }
+            ],
+            "nullable": true
+          },
+          "review_plan_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "review_enabled": {
+            "type": "boolean"
+          },
+          "followup_form_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ApplicationSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "applicant_name": {
+            "type": "string"
+          },
+          "applicant_email": {
+            "type": "string"
+          },
+          "not_registered": {
+            "type": "boolean",
+            "description": "Attendee forms only. True while no attendee record for the event matches the applicant's email."
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApplicationStatus"
+          },
+          "amount_awarded": {
+            "type": "number",
+            "nullable": true
+          },
+          "amount_awarded_currency": {
+            "type": "string",
+            "nullable": true
+          },
+          "funding_kind": {
+            "type": "string",
+            "enum": [
+              "full",
+              "partial"
+            ],
+            "nullable": true
+          },
+          "review_round_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "review_score": {
+            "type": "number",
+            "nullable": true,
+            "description": "Average score in the current Review round."
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ApplicationDetail": {
+        "type": "object",
+        "properties": {
+          "submission_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "shadow_session_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The Review entry for this application. Never appears in session lists."
+          },
+          "review_plan_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "applicant_name": {
+            "type": "string"
+          },
+          "applicant_email": {
+            "type": "string"
+          },
+          "attendee_id": {
+            "nullable": true,
+            "description": "The matched attendee record, for Attendee forms."
+          },
+          "not_registered": {
+            "type": "boolean"
+          },
+          "rounds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "review_round_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "review_score": {
+            "type": "number",
+            "nullable": true
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApplicationStatus"
+          },
+          "amount_awarded": {
+            "type": "number",
+            "nullable": true
+          },
+          "amount_awarded_currency": {
+            "type": "string",
+            "nullable": true
+          },
+          "funding_kind": {
+            "type": "string",
+            "enum": [
+              "full",
+              "partial"
+            ],
+            "nullable": true
+          },
+          "answers": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "object",
+              "properties": {
+                "field_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "value": {}
+              }
+            }
+          },
+          "answers_note": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
       "SessionBackup": {
         "type": "object",
         "description": "One backup speaker on a session's ranked list.",
