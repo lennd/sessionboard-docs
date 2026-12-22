@@ -16058,6 +16058,250 @@ paths:
         '404':
           description: Event not found
 
+  /v1/event/{eventId}/portals/home-layout:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      operationId: list-portal-home-layouts
+      summary: List portal home layouts
+      description: |
+        Every portal in the event and the state of its home page layout:
+        whether it still uses the standard layout, whether it has unpublished
+        changes, and when it was last published. Needs `read:events` and
+        permission to read the event's portals.
+      tags:
+        - Portal Tasks
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PortalHomeLayoutSummary'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Insufficient scope, or the key's user cannot read this event's portals.
+        '404':
+          description: Event not found
+  /v1/event/{eventId}/portals/{configSetId}/home-layout:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+      - $ref: '#/components/parameters/PortalConfigSetId'
+    get:
+      operationId: get-portal-home-layout
+      summary: Get a portal's home layout
+      description: |
+        The home page layout portal users see now (`effective_layout`; the
+        standard layout when `is_default` is true), the unpublished `draft`,
+        the `revision` to send back with your next change, the last 10
+        published `versions` and the section `catalog`. Needs `read:events`.
+      tags:
+        - Portal Tasks
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalHomeLayoutState'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Insufficient scope, or the key's user cannot read this event's portals.
+        '404':
+          description: Event or portal not found (a portal from another event is also 404)
+  /v1/event/{eventId}/portals/{configSetId}/home-layout/draft:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+      - $ref: '#/components/parameters/PortalConfigSetId'
+    put:
+      operationId: save-portal-home-layout-draft
+      summary: Save a home layout draft
+      description: |
+        Saves the whole ordered list of sections as the draft. Portal users
+        keep seeing the published layout until you publish. Sections you
+        leave out come back, shown, at their standard position. Send the
+        `revision` you read as `baseRevision`; if someone changed the layout
+        since, the call returns 409 instead of overwriting their work. Needs
+        `write:events` and permission to update the event's portals.
+      tags:
+        - Portal Tasks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - layout
+              properties:
+                layout:
+                  $ref: '#/components/schemas/PortalHomeLayout'
+                baseRevision:
+                  type: string
+                  nullable: true
+      responses:
+        '200':
+          description: The new state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalHomeLayoutState'
+        '400':
+          description: Invalid layout (unknown or repeated section, too many text blocks, half width where it is not allowed)
+        '401':
+          description: Unauthorized
+        '403':
+          description: Insufficient scope or permission
+        '404':
+          description: Event or portal not found
+        '409':
+          description: The layout changed since `baseRevision` (`SITE_DRAFT_STALE`); read it again and re-apply your change
+  /v1/event/{eventId}/portals/{configSetId}/home-layout/publish:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+      - $ref: '#/components/parameters/PortalConfigSetId'
+    post:
+      operationId: publish-portal-home-layout
+      summary: Publish the home layout
+      description: |
+        Publishes the draft, or `layout` when you send one (save and publish
+        in one call). Everyone in the portal sees it on their next visit. The
+        previous layout is kept as a version you can restore. Needs
+        `write:events`.
+      tags:
+        - Portal Tasks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                baseRevision:
+                  type: string
+                  nullable: true
+                layout:
+                  $ref: '#/components/schemas/PortalHomeLayout'
+      responses:
+        '200':
+          description: The new state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalHomeLayoutState'
+        '400':
+          description: Nothing to publish, or an invalid layout
+        '403':
+          description: Insufficient scope or permission
+        '404':
+          description: Event or portal not found
+        '409':
+          description: The layout changed since `baseRevision`
+  /v1/event/{eventId}/portals/{configSetId}/home-layout/discard:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+      - $ref: '#/components/parameters/PortalConfigSetId'
+    post:
+      operationId: discard-portal-home-layout-draft
+      summary: Discard the home layout draft
+      description: Drops the unpublished draft. The published layout is unchanged. Needs `write:events`.
+      tags:
+        - Portal Tasks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                baseRevision:
+                  type: string
+                  nullable: true
+      responses:
+        '200':
+          description: The new state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalHomeLayoutState'
+        '403':
+          description: Insufficient scope or permission
+        '404':
+          description: Event or portal not found
+        '409':
+          description: The layout changed since `baseRevision`
+  /v1/event/{eventId}/portals/{configSetId}/home-layout/restore:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+      - $ref: '#/components/parameters/PortalConfigSetId'
+    post:
+      operationId: restore-portal-home-layout-version
+      summary: Restore a published version into the draft
+      description: Copies a published version into the draft; publish it to make it live. Needs `write:events`.
+      tags:
+        - Portal Tasks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - version
+              properties:
+                version:
+                  type: integer
+                  minimum: 1
+                baseRevision:
+                  type: string
+                  nullable: true
+      responses:
+        '200':
+          description: The new state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalHomeLayoutState'
+        '403':
+          description: Insufficient scope or permission
+        '404':
+          description: Event, portal or version not found
+        '409':
+          description: The layout changed since `baseRevision`
+  /v1/event/{eventId}/portals/{configSetId}/home-layout/reset:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+      - $ref: '#/components/parameters/PortalConfigSetId'
+    post:
+      operationId: reset-portal-home-layout
+      summary: Reset the draft to the standard layout
+      description: Makes the draft the standard layout (today's order, nothing hidden or renamed). Publish it to make it live. Needs `write:events`.
+      tags:
+        - Portal Tasks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                baseRevision:
+                  type: string
+                  nullable: true
+      responses:
+        '200':
+          description: The new state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalHomeLayoutState'
+        '403':
+          description: Insufficient scope or permission
+        '404':
+          description: Event or portal not found
+        '409':
+          description: The layout changed since `baseRevision`
   /v1/event/{eventId}/portal-progress/notifications:
     parameters:
       - $ref: '#/components/parameters/EventId'
@@ -18370,6 +18614,143 @@ paths:
                       round_bounds:
                         start: '2027-02-01T05:00:00.000Z'
                         end: '2027-03-01T04:59:00.000Z'
+        '423':
+          $ref: '#/components/responses/AwardsWorkspacePaused'
+        '429':
+          $ref: '#/components/responses/AwardsWorkspaceTooManyRequests'
+
+  /v1/organization/{orgId}/awards/workspace/programs/{programId}/eligibility-rules:
+    get:
+      operationId: awards-workspace-get-eligibility-rules
+      summary: Read a program's eligibility rules
+      description: >-
+        Returns the program's eligibility rules in the order they run, a `revision` to send back when you save, and
+        `capabilities` (the rule types, outcomes, operators and lookup tokens the API accepts). Each rule checks one
+        answer on the nomination form (`field_value`) or asks a member directory (`external_lookup`), and says what
+        happens to a nomination that does not meet it: `block`, `flag` or `route`. A program with no rules checks
+        nothing. A lookup's OAuth client credentials come back as `[redacted]`. Requires `read:awards`. Refused for a
+        key restricted to particular events. Also at `GET /v1/awards/workspace/programs/{programId}/eligibility-rules`.
+      tags:
+        - Awards workspace
+      parameters:
+        - $ref: '#/components/parameters/AwardsOrgId'
+        - $ref: '#/components/parameters/AwardsProgramId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsWorkspaceEligibilityRules'
+        '401':
+          $ref: '#/components/responses/AwardsWorkspaceUnauthorized'
+        '403':
+          $ref: '#/components/responses/AwardsWorkspaceReadForbidden'
+        '404':
+          $ref: '#/components/responses/AwardsWorkspaceProgramNotFound'
+        '429':
+          $ref: '#/components/responses/AwardsWorkspaceTooManyRequests'
+    put:
+      operationId: awards-workspace-set-eligibility-rules
+      summary: Set a program's eligibility rules
+      description: >-
+        Replaces the program's full list of eligibility rules, in the order they should run; an empty list turns
+        eligibility checks off. A program takes at most 20 rules. Rules run when a nomination is submitted and when its
+        submitter edits it, not on nominations already in. `block` refuses the nomination with the rule's `message`;
+        `flag` lets it in, marked for staff with the reason; `route` moves it to `routeCategoryId` when that category is
+        open and the nomination passes its required questions and form rules, and otherwise flags it with the reason. A
+        lookup that cannot reach its service flags the nomination and never blocks it. Send the `revision` from your
+        read to refuse a save over rules someone else changed since (`409`). To keep a lookup's stored OAuth
+        credentials, send the rule back with its `id` and the `[redacted]` values as you read them. Requires
+        `write:awards`; the token's user needs the Awards update permission and access to the program. Refused for a
+        key restricted to particular events. Also at `PUT /v1/awards/workspace/programs/{programId}/eligibility-rules`.
+      tags:
+        - Awards workspace
+      parameters:
+        - $ref: '#/components/parameters/AwardsOrgId'
+        - $ref: '#/components/parameters/AwardsProgramId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - eligibilityRules
+              properties:
+                eligibilityRules:
+                  type: array
+                  maxItems: 20
+                  description: The full list of rules, in the order they run. `[]` turns eligibility checks off.
+                  items:
+                    $ref: '#/components/schemas/AwardsWorkspaceEligibilityRuleInput'
+                revision:
+                  type: string
+                  maxLength: 64
+                  description: >-
+                    The `revision` from your last read. When the rules changed since, nothing is saved and the answer
+                    is `409`. Leave it out to save regardless.
+            example:
+              revision: 3f9a1c0b7d2e4a11
+              eligibilityRules:
+                - name: Members only
+                  ruleType: field_value
+                  ruleConfig:
+                    field_id: 5b0e2d7a-1c3f-4e8a-9b6d-2f4a7c1e9d30
+                    operator: equals
+                    value: Active
+                  outcome: block
+                  message: Nominations are open to Northwind Health Alliance members.
+                - name: Students to the Student Award
+                  ruleType: field_value
+                  ruleConfig:
+                    field_id: 8c2d4e6f-0a1b-4c3d-9e5f-7a8b9c0d1e2f
+                    operator: not_equals
+                    value: Student
+                  outcome: route
+                  routeCategoryId: 9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d
+                  categoryIds:
+                    - 1f2e3d4c-5b6a-4978-8a9b-0c1d2e3f4a5b
+                  message: Students are reviewed in the Student Award category.
+      responses:
+        '200':
+          description: Saved. The body is the same as the read.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsWorkspaceEligibilityRules'
+        '400':
+          description: >-
+            `VALIDATION_ERROR`: the body does not match the schema, or a rule is not valid (more than 20 rules, a
+            question or category that is not in this program, a `route` rule with no `routeCategoryId`, a lookup URL
+            that does not start with `https://`, or a lookup placeholder that is neither a form question nor a known
+            token). Nothing was saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsWorkspaceError'
+              example:
+                error: VALIDATION_ERROR
+                message: 'Eligibility rule 2: pick the category to route entries to.'
+        '401':
+          $ref: '#/components/responses/AwardsWorkspaceUnauthorized'
+        '403':
+          $ref: '#/components/responses/AwardsWorkspaceWriteForbidden'
+        '404':
+          $ref: '#/components/responses/AwardsWorkspaceProgramNotFound'
+        '409':
+          description: >-
+            `CONFLICT` with `code: eligibility_rules_changed`: the rules changed since the `revision` you sent. Read
+            them again and redo your change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AwardsWorkspaceError'
+              example:
+                error: CONFLICT
+                code: eligibility_rules_changed
+                message: The eligibility rules changed since you loaded them. Load them again and redo your change.
         '423':
           $ref: '#/components/responses/AwardsWorkspacePaused'
         '429':
@@ -39254,6 +39635,14 @@ components:
         maximum: 1000
         default: 500
       description: Events per page.
+    PortalConfigSetId:
+      name: configSetId
+      in: path
+      required: true
+      description: Portal id (`config_set_id` from List portal home layouts)
+      schema:
+        type: string
+        format: uuid
     EventId:
       name: eventId
       in: path
@@ -40554,6 +40943,140 @@ components:
                 type: string
               label:
                 type: string
+    PortalHomeLayoutSection:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          description: |
+            A section (`quick_links`, `community_hub`, `advocacy`, `share_cards`,
+            `participation`, `profile`, `clips`, `tasks`, `contracts`,
+            `resources`, `files`, `calendar`) or a text block id
+            (`text_` + 6 to 32 lowercase letters or digits).
+        type:
+          type: string
+          enum: [section, text]
+        visible:
+          type: boolean
+          default: true
+        title:
+          type: string
+          nullable: true
+          maxLength: 120
+          description: Heading shown instead of the default (plain text)
+        intro:
+          type: string
+          nullable: true
+          maxLength: 500
+          description: Short text above the section (plain text)
+        width:
+          type: string
+          enum: [full, half]
+          description: '`half` is allowed for participation, profile, resources, files, calendar and text blocks'
+        task_group_order:
+          type: array
+          items:
+            type: string
+            enum: [submission, my]
+          description: Tasks only. `["my", "submission"]` shows My tasks first.
+        body_html:
+          type: string
+          maxLength: 20000
+          description: Text blocks only; sanitized HTML
+    PortalHomeLayout:
+      type: object
+      required:
+        - sections
+      properties:
+        version:
+          type: integer
+          example: 1
+        sections:
+          type: array
+          maxItems: 40
+          description: In page order; at most 10 text blocks
+          items:
+            $ref: '#/components/schemas/PortalHomeLayoutSection'
+    PortalHomeLayoutState:
+      type: object
+      properties:
+        config_set_id:
+          type: string
+          format: uuid
+        layout:
+          allOf:
+            - $ref: '#/components/schemas/PortalHomeLayout'
+          nullable: true
+          description: The published layout; null means the standard layout
+        effective_layout:
+          $ref: '#/components/schemas/PortalHomeLayout'
+        is_default:
+          type: boolean
+        draft:
+          type: object
+          nullable: true
+          properties:
+            layout:
+              $ref: '#/components/schemas/PortalHomeLayout'
+            updated_at:
+              type: string
+              format: date-time
+              nullable: true
+            updated_by:
+              type: integer
+              nullable: true
+        has_unpublished_changes:
+          type: boolean
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+        revision:
+          type: string
+          description: Send back as `baseRevision` with your next change
+        versions:
+          type: array
+          items:
+            type: object
+            properties:
+              version:
+                type: integer
+              published_at:
+                type: string
+                format: date-time
+              published_by:
+                type: integer
+                nullable: true
+        catalog:
+          type: array
+          description: The sections a layout can contain, with their standard order and allowed widths
+          items:
+            type: object
+            additionalProperties: true
+    PortalHomeLayoutSummary:
+      type: object
+      properties:
+        config_set_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        module_id:
+          type: string
+        is_default:
+          type: boolean
+          description: The event's default portal for its module
+        is_default_layout:
+          type: boolean
+          description: True when the portal still uses the standard layout
+        has_unpublished_changes:
+          type: boolean
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
     PortalProgressNotifications:
       type: object
       properties:
@@ -50538,7 +51061,7 @@ components:
           type: string
         code:
           type: string
-          description: A more specific reason, when there is one (`trial_ended`, `plan_ended`).
+          description: A more specific reason, when there is one (`trial_ended`, `plan_ended`, `eligibility_rules_changed`).
     AwardsWorkspaceStatusError:
       type: object
       description: Error body for `423`.
@@ -50814,6 +51337,233 @@ components:
               closes_at:
                 type: [string, 'null']
                 format: date-time
+    AwardsWorkspaceEligibilityFieldValueConfig:
+      type: object
+      description: >-
+        `ruleConfig` for a `field_value` rule: the condition an eligible nomination meets. Matching ignores case, and a
+        dropdown answer matches by its value or its label.
+      required:
+        - field_id
+        - operator
+      properties:
+        field_id:
+          type: string
+          format: uuid
+          description: A question on this program's nomination form.
+        operator:
+          type: string
+          enum:
+            - equals
+            - not_equals
+            - in
+            - not_in
+            - is_empty
+            - is_not_empty
+            - gte
+            - lte
+          description: '`gte` and `lte` compare numbers. `is_empty` and `is_not_empty` take no value.'
+        value:
+          type: string
+          description: The value to compare against.
+        values:
+          type: array
+          items:
+            type: string
+          description: Several values, for `in` and `not_in`.
+    AwardsWorkspaceEligibilityLookupConfig:
+      type: object
+      additionalProperties: true
+      description: >-
+        `ruleConfig` for an `external_lookup` rule: a GET to a member directory over HTTPS that passes when it finds a
+        match. Set these up with your Sessionboard team. Each lookup has 15 seconds, and all lookups on one nomination
+        share 40 seconds. Every lookup is logged, with the URL's key removed.
+      required:
+        - url_template
+      properties:
+        url_template:
+          type: string
+          description: The directory URL, starting with `https://`, with `{{placeholder}}` for each value to send.
+          example: https://members.example.org/api/people?email={{email}}
+        query_param_map:
+          type: object
+          additionalProperties:
+            type: string
+          description: >-
+            Placeholder name to what fills it: a question id on this program's form, or one of `submitter_email`,
+            `submitter_first_name`, `submitter_last_name`, `nominee_email`, `nominee_name`.
+          example:
+            email: submitter_email
+        results_count_path:
+          type: string
+          description: Where the number of matches is in the response.
+        min_results:
+          type: integer
+          description: How many matches count as found.
+        response_record_path:
+          type: string
+          description: Where the matching record is in the response, for `response_assertions`.
+        response_assertions:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+          description: Further checks on the matching record.
+        error_message:
+          type: string
+          description: The reason used when the lookup finds no match and the rule has no `message`.
+        auth:
+          type: object
+          additionalProperties: true
+          description: OAuth client credentials for the directory. Secrets are returned as `[redacted]`.
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+    AwardsWorkspaceEligibilityRuleInput:
+      type: object
+      additionalProperties: false
+      required:
+        - ruleType
+        - ruleConfig
+        - outcome
+      properties:
+        id:
+          type: [string, 'null']
+          format: uuid
+          description: The rule's id from a read. Send it to keep a lookup's stored credentials.
+        name:
+          type: [string, 'null']
+          maxLength: 255
+          description: Short name staff see, such as *Members only*.
+        ruleType:
+          type: string
+          enum:
+            - field_value
+            - external_lookup
+        ruleConfig:
+          oneOf:
+            - $ref: '#/components/schemas/AwardsWorkspaceEligibilityFieldValueConfig'
+            - $ref: '#/components/schemas/AwardsWorkspaceEligibilityLookupConfig'
+        outcome:
+          type: string
+          enum:
+            - block
+            - flag
+            - route
+          description: >-
+            What happens when the rule is not met: `block` refuses the nomination with `message`; `flag` lets it in,
+            marked for staff; `route` moves it to `routeCategoryId`.
+        routeCategoryId:
+          type: [string, 'null']
+          format: uuid
+          description: Required for `route`. A category in this program.
+        categoryIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: The categories the rule applies to. Empty or left out means every category.
+        message:
+          type: [string, 'null']
+          maxLength: 2000
+          description: What the nominator sees on a block, or the reason staff see on a flag or route.
+        enabled:
+          type: boolean
+          default: true
+          description: '`false` keeps the rule but does not run it.'
+    AwardsWorkspaceEligibilityRule:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: [string, 'null']
+        rule_type:
+          type: string
+          enum:
+            - field_value
+            - external_lookup
+        rule_config:
+          oneOf:
+            - $ref: '#/components/schemas/AwardsWorkspaceEligibilityFieldValueConfig'
+            - $ref: '#/components/schemas/AwardsWorkspaceEligibilityLookupConfig'
+        outcome:
+          type: string
+          enum:
+            - block
+            - flag
+            - route
+        route_category_id:
+          type: [string, 'null']
+          format: uuid
+        category_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        message:
+          type: [string, 'null']
+        enabled:
+          type: boolean
+        sort_order:
+          type: integer
+    AwardsWorkspaceEligibilityRules:
+      type: object
+      properties:
+        eligibility_rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/AwardsWorkspaceEligibilityRule'
+        revision:
+          type: string
+          description: The version of this list. Send it back on `PUT`; `none` when the program has no rules.
+        capabilities:
+          type: object
+          description: What the API accepts.
+          properties:
+            rule_types:
+              type: array
+              items:
+                type: string
+            outcomes:
+              type: array
+              items:
+                type: string
+            operators:
+              type: array
+              items:
+                type: string
+            lookup_tokens:
+              type: array
+              items:
+                type: string
+            presets:
+              type: array
+              items:
+                type: string
+      example:
+        eligibility_rules:
+          - id: 2c4e6a8b-0d1f-4a3b-8c5d-7e9f1a2b3c4d
+            name: Members only
+            rule_type: field_value
+            rule_config:
+              field_id: 5b0e2d7a-1c3f-4e8a-9b6d-2f4a7c1e9d30
+              operator: equals
+              value: Active
+            outcome: block
+            route_category_id: null
+            category_ids: []
+            message: Nominations are open to Northwind Health Alliance members.
+            enabled: true
+            sort_order: 0
+        revision: 3f9a1c0b7d2e4a11
+        capabilities:
+          rule_types: [field_value, external_lookup]
+          outcomes: [block, flag, route]
+          operators: [equals, not_equals, in, not_in, is_empty, is_not_empty, gte, lte]
+          lookup_tokens: [submitter_email, submitter_first_name, submitter_last_name, nominee_email, nominee_name]
+          presets: []
     AwardsWorkspaceRound:
       type: object
       description: The program's review pass and its dates.
