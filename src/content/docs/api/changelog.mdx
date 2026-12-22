@@ -36,6 +36,47 @@ The Sessionboard public API lets you read and write event data programmatically.
 - MCP: `update_show_episode` takes `wait_for_render`. When you publish while the branded render (`make_episode_render`) is still running, the publish is refused unless you send `wait_for_render: true`. The episode then publishes by itself once the render is ready, and the response lists what it is `waiting_for`.
 - MCP: `get_render` reports `progress.percent` while a render runs. Once the render is ready it returns a download URL that works for 6 hours.
 
+### Embeds refresh after edits, and on demand
+
+**Added.**
+- `POST /v1/event/{eventId}/embeds/refresh` and `POST /v1/event/{eventId}/embeds/{embedId}/refresh` (scope `write:sessions`) make an event's website embeds rebuild from the latest data on their next view. They answer `202`.
+
+**Changed.**
+- Creating, updating or deleting sessions, and updating contacts, fields or assignments through the API, now refresh the event's embeds on their own. Changes appear on the next view once the embed's rebuild finishes, usually within a minute; a large program keeps showing its last copy while it rebuilds. Before, JSON, XML and text embeds could show the old data for up to an hour.
+
+See [Refresh an event's website embeds](/api/reference/session-writes/refresh-an-events-website-embeds).
+
+### December 21 — Contracts: counts and sending to many
+
+**Added.**
+- `GET /v1/organization/{orgId}/contracts/stats` (`read:contracts`) returns counts per status, missing signatures, overdue contracts, and the top events and templates. It takes the same filters as the contracts list, so the counts match the list.
+- `POST /v1/organization/{orgId}/contracts/bulk-send` (`write:contracts`) sends one Sessionboard e-sign template to many people of an event, or to everyone in a speaker pipeline stage. Use `dry_run: true` to preview. Anyone who already has the contract is skipped.
+- MCP: `get_contract_stats` and `bulk_send_contracts`.
+
+See [MCP server](/api/insights/mcp-server).
+
+### December 21 — Participant validation activity for session forms
+
+**Added.**
+- `GET /v1/event/{eventId}/forms/{formId}/membership-rules/run-logs` lists each external lookup a session form's Membership & Access rules made for a participant at submit, newest first: matched, created in your CRM, not found, create failed or a lookup error, with the vendor's message. Filter by `status` (`failed` for every problem) or `ruleId`, and page with `limit` and `offset`. Secrets are redacted; member details are kept, so the key's user also needs the organization's settings permission. Needs `read:events`.
+- The MCP server has a matching read-only tool, `read_form_validation_activity`.
+
+### December 21 — Agenda drafts: blocks and briefs
+
+- Agenda drafts take `time_blocks`: named time the Scheduler must leave free (lunch, breaks, a held room), each on one room (`room_id`) or every room (`room_id: null`), with `starts_at` and `ends_at`. Set them with `PUT /v1/event/{eventId}/agenda-drafts/{draftId}`; `GET` returns them. A malformed block, or one on a room outside the event, returns `400 VALIDATION_ERROR`. Blocks stay on the draft: committing a draft never adds them to the live agenda.
+- New `POST /v1/event/{eventId}/agenda-drafts/{draftId}/brief` reads a short brief ("nine to five, lunch at noon in every room") into draft settings and blocks, returned as lines you can switch off. Send `lines` with `apply: true` to save the lines you keep.
+- MCP: `manage_agenda_draft` takes `time_blocks` and a `read_brief` action.
+
+See [Build a draft agenda with the Scheduler agent](/agents/scheduler#block-time-the-scheduler-must-leave-free) and [MCP server](/api/insights/mcp-server).
+
+### December 21 — Site checks and analytics
+
+**Added**
+
+- `GET /v1/sites/{siteId}/audit/{kind}` scores a Site out of 100 for `seo`, `accessibility` (WCAG 2.2 AA content checks) or `speed`, and lists findings with `check`, `severity`, `what`, `why`, `fix` and the page. On `speed`, `lighthouse=true` adds PageSpeed Insights scores for a public Site that search engines may index.
+- `GET /v1/sites/{siteId}/analytics?days=30&audience=` returns the Site's built-in, cookieless analytics: views, visitors, the sign-in and form funnels, top pages, referrers, UTM campaigns, devices, countries, audiences, 404s and restricted-page hits.
+- Both need `read:sites` or the Site's product scope, and are also served under `/v1/organization/{orgId}/sites/...`.
+
 ### December 21 — Portal tasks: contract tasks
 
 **Added.**
