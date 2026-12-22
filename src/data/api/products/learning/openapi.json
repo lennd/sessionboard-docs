@@ -1241,6 +1241,79 @@
         }
       }
     },
+    "/v1/organization/{orgId}/learning/workspace/reporting/accreditors/cpe_monitor/submit": {
+      "post": {
+        "operationId": "learning-report-to-cpe-monitor",
+        "summary": "Send ready ACPE credit to CPE Monitor",
+        "description": "Sends each ready ACPE claim, and each claim ACPE rejected earlier, to ACPE's CPE Monitor web service with the sign-in saved for the organization. `dryRun: true` only counts (`would_send`, `learners`). Counting and sending are included with Learning on every plan. Read `mode` in the answer: `export_only` means no ACPE sign-in is saved, so this was practice and nothing left Sessionboard; `test` means one call went to ACPE's test service with ACPE's sample learner and nothing was recorded; `live` means claims went to ACPE's production service and each one now holds ACPE's answer. A claim counts as reported only when ACPE answered Accepted. At most 100 claims a call; `remaining` is what is left. Sending waits for a person's OK (`202 needs_approval`), because it sends learners' NABP e-Profile IDs and birth month and day. `409 cpe_monitor_run_in_progress` while another send is running for the organization; `503 cpe_monitor_lock_unavailable` when a send can't be made safe to run. Requires `write:learning`. Also at `POST /v1/learning/workspace/reporting/accreditors/cpe_monitor/submit`.",
+        "tags": [
+          "Learning workspace"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LearningOrgId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "dryRun": {
+                    "type": "boolean",
+                    "description": "true = only count."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A count or a send: `mode`, `would_send`, `learners`, `sent`, `accepted`, `rejected`, `remaining`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "payload": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "$ref": "#/components/responses/LearningNeedsApproval"
+          },
+          "400": {
+            "$ref": "#/components/responses/LearningBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/LearningUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/LearningWorkspaceForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/LearningOrgNotFound"
+          },
+          "423": {
+            "$ref": "#/components/responses/LearningAssistantsPaused"
+          },
+          "429": {
+            "$ref": "#/components/responses/LearningTooManyRequests"
+          }
+        }
+      }
+    },
     "/v1/organization/{orgId}/learning/workspace/outside-credit": {
       "get": {
         "operationId": "learning-list-outside-credit",
@@ -5390,7 +5463,7 @@
       "post": {
         "operationId": "learning-report-to-ce-broker",
         "summary": "Send ready credit to CE Broker",
-        "description": "`dryRun: true` counts what would be sent, on every plan. Sending is Sessionboard Enterprise (`403 enterprise_only` otherwise: export the roster instead) and waits for a person's OK (`202 needs_approval`), because it sends learners' names and license numbers to a state-board system. Until a live CE Broker account is connected it runs in practice mode: nothing leaves Sessionboard and nothing is recorded. A row is never sent twice. Requires `write:learning`. Also at `POST /v1/learning/workspace/reporting/ce-broker/submit`.",
+        "description": "`dryRun: true` counts what would be sent. Counting and sending are included with Learning on every plan. Sending waits for a person's OK (`202 needs_approval`), because it sends learners' names and license numbers to a state-board system. Until a live CE Broker account is connected it runs in practice mode: nothing leaves Sessionboard and nothing is recorded. A row is never sent twice. Requires `write:learning`. Also at `POST /v1/learning/workspace/reporting/ce-broker/submit`.",
         "tags": [
           "Learning workspace"
         ],
