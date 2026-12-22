@@ -64,6 +64,7 @@ These wait for a person to approve them in Sessionboard, even after you say yes 
 - `get_awards_program`: Get an Awards program (reads)
 - `get_awards_reminder`: Get an Awards reminder (reads)
 - `get_awards_results`: Get Awards results (reads)
+- `get_awards_review_progress`: Get Awards review progress (reads)
 - `invite_awards_reviewers`: Invite Awards Reviewers (changes data)
 - `list_awards_programs`: List Awards programs (reads)
 - `preview_awards_announcement`: Preview the Awards announcement (reads)
@@ -122,16 +123,16 @@ Use this when someone wants to run the review of an Awards program - invite Revi
    **Pause:** "Turn on blind review for <program>?"
    `update_awards_program { program_id, blind_review: true }`.
 4. **Assign reviews.** It spreads submitted Submissions across the Reviewers, least busy first. Default 3 Reviewers per Submission. It keeps every assignment already made and only fills gaps, and it emails no one: Reviewers see their list in the review portal.
-   - Read `get_awards_program` first. When `review.reviewers` is empty (invitations still waiting for an OK in Sessionboard, or none sent) or `counts.submitted` is 0 (a draft, or nominations still open with nothing submitted), there is nothing to assign yet: say which, and offer to assign once Reviewers are on the program and Submissions are in, usually when nominations close and the review Round starts. Calling again later only fills gaps.
+   - Read `get_awards_program` first. On a program with more than one entry in `review_rounds`, ask which Round, and use that Round's `submissions` and `reviewers` from `review_rounds` (not the program totals) in every check and in the pause below. When `review.reviewers` is empty (invitations still waiting for an OK in Sessionboard, or none sent) or `counts.submitted` is 0 (a draft, or nominations still open with nothing submitted), there is nothing to assign yet: say which, and offer to assign once Reviewers are on the program and Submissions are in, usually when nominations close and the review Round starts. Calling again later only fills gaps.
    - Each Submission can get at most as many Reviewers as the program has. With fewer Reviewers than `per_submission` (2 Reviewers and the default 3), say so and propose `per_submission` equal to the Reviewer count, or inviting more Reviewers first.
    **Pause:** say how many Submissions and Reviewers there are and how many Reviewers each Submission gets. Ask for a yes.
-   `assign_awards_reviews { program_id, per_submission? }`.
+   `assign_awards_reviews { program_id, round_id?, per_submission? }` (a Platform program can have several review Rounds: `get_awards_program` lists them in `review_rounds`; pass the Round you mean).
    To add a nomination someone sent in another way (an email, a paper form) or a test nomination to rehearse on, `add_awards_nomination { program_id, nominee, nominator?, category_id?, answers? }` after a yes here: it is submitted like a Site nomination once every required question is answered (else `missing_fields` says what is left), works on any program state and emails no one. Question ids are in `get_awards_program`'s form.
    To take a Reviewer off (`user_id` from `review.reviewers`), `remove_awards_reviewer`; to move a duplicate or spam Submission to the Trash, `remove_awards_nomination` (`undo: true` brings it back). Both need a yes here and wait for a person's OK in Sessionboard.
 5. **Chase unfinished scorecards** (while the review Round is open). `remind_awards { program_id, audience: "reviewers", preview: true }` lists who would get it and who is skipped (nobody gets the same reminder twice in 24 hours). Nothing is sent.
    **Pause:** show the count, the names and who is skipped. Ask "Send this reminder?"
    On yes: `remind_awards { program_id, audience: "reviewers", preview: false, asked? }`. It answers `needs_approval`: give the URL and stop.
-6. **Read how it is going.** `get_awards_results` for every program: Submissions submitted and still in draft, Reviewers, Scorecards filled in, Winners and the completion rate. `get_awards_program` for one program's Reviewer progress and Submissions by average score. Present scores as information for the person's decision, not a recommendation of Winners.
+6. **Read how it is going.** `get_awards_results` for every program: Submissions submitted and still in draft, Reviewers, Scorecards filled in, Winners and the completion rate. `get_awards_review_progress { program_id, round_id? }` for one program's Reviewer progress (per Round on a multi-Round program) and Submissions by average score. Present scores as information for the person's decision, not a recommendation of Winners.
 7. **Record the person's choice.** When scoring is done, show the Submissions by score (and `summarize_awards_reviews` for any they ask about). Ask who the Winners and Finalists are; they may also pick them in Sessionboard (Awards → <program> → Winners).
    **Pause:** list each Submission with Winner or Finalist (ids from `winner_types`). Ask "Record these?"
    On yes: `set_awards_winners { program_id, winners: [{ submission_id, winner_type_id }], asked? }`. It answers `needs_approval`: give the URL and stop.
@@ -163,6 +164,7 @@ Use this when someone wants to run the review of an Awards program - invite Revi
 
 - `list_awards_programs` — programs, status, Round dates, counts (read)
 - `get_awards_program` — Submissions with average scores, Reviewer progress (`review.reviewers`), Winners (read)
+- `get_awards_review_progress` — each review Round's counts and one Round's Reviewer progress (read)
 - `get_awards_results` — totals and completion per program (read)
 - `invite_awards_reviewers` — invite Reviewers by email; waits for a person's OK (sends)
 - `update_awards_program` — turn blind review on or off (write)
