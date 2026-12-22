@@ -175,7 +175,7 @@
     },
     {
       "name": "Awards",
-      "description": "Read and manage Awards programs and their categories, rounds, promo codes, submissions and reviews. Organization-level: paths start at `/v1/organization/{orgId}/awards`. Requires `read:awards` / `write:awards` scopes."
+      "description": "Read and manage Awards programs and their categories, rounds, promo codes, submissions and reviews, and program templates (start a program from a starter or saved template, or save a program's setup as one). Organization-level: paths start at `/v1/organization/{orgId}/awards`. Requires `read:awards` / `write:awards` scopes."
     },
     {
       "name": "Learning",
@@ -19532,6 +19532,579 @@
         }
       }
     },
+    "/v1/organization/{orgId}/awards/programs/{programId}/save-as-template": {
+      "post": {
+        "operationId": "save-awards-program-as-template",
+        "summary": "Save a program as a template",
+        "description": "Saves the program's setup to the organization's template library: program settings, form sections, questions and rules, categories, Review rounds and scorecards, notifications and winner types. Never submissions, reviewers, managers, fees, dates or the Site. Send `template_id` to replace one of the organization's own templates with this program's setup instead; its `version` goes up by one. `name` defaults to the program's name. Requires the `write:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "The template's name. Defaults to the program's name for a new template."
+                  },
+                  "description": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 2000
+                  },
+                  "template_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Replace this organization template with the program's current setup and bump its version. Omit to save a new template."
+                  }
+                }
+              },
+              "examples": {
+                "new": {
+                  "summary": "Save a new template",
+                  "value": {
+                    "name": "Northwind Fellows",
+                    "description": "Our yearly Fellow program, two Review rounds."
+                  }
+                },
+                "replace": {
+                  "summary": "Replace an existing template (version goes up by one)",
+                  "value": {
+                    "template_id": "6f1c2d3e-4a5b-4c6d-8e7f-901a2b3c4d5e"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Template saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AwardsProgramTemplate"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body or id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "VALIDATION_ERROR",
+                  "message": "\"template_id\" must be a valid GUID"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `write:awards`, or the token's user can't access the program",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "SCOPE_REQUIRED",
+                  "message": "Token missing required scope: write:awards"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program or template not found — also returned for any id belonging to another organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "NOT_FOUND",
+                  "message": "Not found"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/awards/program-templates": {
+      "get": {
+        "operationId": "list-awards-program-templates",
+        "summary": "List program templates",
+        "description": "The template library for new Awards programs: the organization's own templates (`organization`, most recently updated first) and Sessionboard's starter templates (`starter`: Fellow, Scholarship, Best Paper, Volunteer and Member Service, Section of the Year, Student Award). Each template carries its `version` and `includes`, a count of what a program made from it gets (questions, categories, Review rounds, scorecard questions, notifications, winner types). Reads only. Requires the `read:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "organization": {
+                          "type": "array",
+                          "description": "The organization's own templates, saved from its programs.",
+                          "items": {
+                            "$ref": "#/components/schemas/AwardsProgramTemplate"
+                          }
+                        },
+                        "starter": {
+                          "type": "array",
+                          "description": "Sessionboard's starter templates, available to every organization.",
+                          "items": {
+                            "$ref": "#/components/schemas/AwardsProgramTemplate"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "organization": [
+                      {
+                        "id": "6f1c2d3e-4a5b-4c6d-8e7f-901a2b3c4d5e",
+                        "source": "organization",
+                        "name": "Northwind Fellows",
+                        "description": "Our yearly Fellow program, two Review rounds.",
+                        "nomenclature": "awards",
+                        "version": 3,
+                        "includes": {
+                          "sections": 3,
+                          "questions": 14,
+                          "form_rules": 1,
+                          "categories": 2,
+                          "category_names": [
+                            "Clinical Practice",
+                            "Research"
+                          ],
+                          "rounds": 2,
+                          "round_names": [
+                            "Screening",
+                            "Final Review"
+                          ],
+                          "scorecard_questions": 6,
+                          "notifications": 4,
+                          "winner_types": 1,
+                          "winner_type_names": [
+                            "Fellow"
+                          ]
+                        },
+                        "source_program_id": "0b9e8d7c-6a5b-4c3d-9e2f-1a0b9c8d7e6f",
+                        "updated_at": "2026-12-18T16:04:00.000Z"
+                      }
+                    ],
+                    "starter": [
+                      {
+                        "id": "starter-fellow",
+                        "source": "starter",
+                        "name": "Fellow",
+                        "description": "Recognize members for sustained contribution to the field.",
+                        "nomenclature": "awards",
+                        "version": 1,
+                        "includes": {
+                          "sections": 3,
+                          "questions": 10,
+                          "form_rules": 0,
+                          "categories": 1,
+                          "category_names": [
+                            "Fellow"
+                          ],
+                          "rounds": 2,
+                          "round_names": [
+                            "Committee Review",
+                            "Board Approval"
+                          ],
+                          "scorecard_questions": 4,
+                          "notifications": 3,
+                          "winner_types": 1,
+                          "winner_type_names": [
+                            "Fellow"
+                          ]
+                        },
+                        "updated_at": null
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `read:awards`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "SCOPE_REQUIRED",
+                  "message": "Token missing required scope: read:awards"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — also returned for any id belonging to another organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "NOT_FOUND",
+                  "message": "Not found"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/awards/program-templates/{templateId}": {
+      "get": {
+        "operationId": "get-awards-program-template",
+        "summary": "Get a program template",
+        "description": "One template with what it includes, plus a `preview` of its form sections, questions, categories, Review rounds with their scorecards, and winner types, so you can show it before creating a program from it. Reads only. Requires the `read:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramTemplateId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/AwardsProgramTemplate"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "preview": {
+                              "$ref": "#/components/schemas/AwardsProgramTemplatePreview"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "VALIDATION_ERROR",
+                  "message": "\"templateId\" does not match any of the allowed types"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `read:awards`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "SCOPE_REQUIRED",
+                  "message": "Token missing required scope: read:awards"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — also returned for another organization's template",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "NOT_FOUND",
+                  "message": "Template not found"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete-awards-program-template",
+        "summary": "Delete a program template",
+        "description": "Removes one of the organization's own templates from the library. Programs already created from it are independent and keep everything. Starter templates can't be deleted (their `starter-` ids return `400`). Requires the `write:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The ID of one of the organization's own templates."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Template deleted"
+          },
+          "400": {
+            "description": "Invalid id (a starter template id is refused here)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "VALIDATION_ERROR",
+                  "message": "\"templateId\" must be a valid GUID"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `write:awards`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "SCOPE_REQUIRED",
+                  "message": "Token missing required scope: write:awards"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — also returned for another organization's template",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "NOT_FOUND",
+                  "message": "Template not found"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/awards/program-templates/{templateId}/programs": {
+      "post": {
+        "operationId": "create-awards-program-from-template",
+        "summary": "Create a program from a template",
+        "description": "Creates a new draft program from a starter or organization template: its form, categories, Review rounds and scorecards, notifications and winner types. Submissions, reviewers, managers, fees, dates and the Site are never copied. The program shares nothing with the template, so later changes to either don't affect the other. `name` defaults to the template's name. Counts against the plan's Awards program limit. Requires the `write:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramTemplateId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "The new program's name. Defaults to the template's name."
+                  }
+                }
+              },
+              "example": {
+                "name": "2027 Fellows"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Program created as a draft",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/AwardsProgram"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "template": {
+                              "type": "object",
+                              "description": "The template the program was created from, at the version used.",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "examples": [
+                                    "starter-fellow"
+                                  ]
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "organization",
+                                    "starter"
+                                  ]
+                                },
+                                "version": {
+                                  "type": "integer"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body or id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "VALIDATION_ERROR",
+                  "message": "\"name\" is not allowed to be empty"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "The plan's Awards program limit is reached, the token lacks `write:awards`, or (self-serve plans only) the template has more than one Review round or conditional questions, which returns `code: enterprise_only` with the `upgrade` it needs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "FORBIDDEN",
+                  "code": "enterprise_only",
+                  "upgrade": "review_rounds",
+                  "message": "Self-serve Awards has one review pass per program. More Rounds and Review plans are part of Enterprise Awards."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — also returned for another organization's template",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "NOT_FOUND",
+                  "message": "Template not found"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/organization/{orgId}/awards/programs/{programId}/categories": {
       "get": {
         "operationId": "list-awards-categorys",
@@ -24996,6 +25569,18 @@
         },
         "description": "The Awards program ID."
       },
+      "AwardsProgramTemplateId": {
+        "name": "templateId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "examples": [
+            "starter-fellow"
+          ]
+        },
+        "description": "A template ID: a starter template's `starter-<slug>` id (such as `starter-fellow`) or the UUID of one of the organization's own templates."
+      },
       "AwardsSubmissionId": {
         "name": "submissionId",
         "in": "path",
@@ -28178,6 +28763,214 @@
           },
           "message": {
             "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "description": "A machine-readable reason, when there is one. `enterprise_only` means the request needs Enterprise Awards; `upgrade` names what.",
+            "examples": [
+              "enterprise_only"
+            ]
+          },
+          "upgrade": {
+            "type": "string",
+            "description": "With `code: enterprise_only`, the Enterprise feature the request needs.",
+            "examples": [
+              "review_rounds",
+              "conditional_questions"
+            ]
+          }
+        }
+      },
+      "AwardsProgramTemplate": {
+        "type": "object",
+        "description": "A reusable setup for new Awards programs. `source` is `starter` for Sessionboard's starter templates and `organization` for templates saved from the organization's own programs.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "`starter-<slug>` for a starter template, a UUID for an organization template.",
+            "examples": [
+              "starter-fellow"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "organization",
+              "starter"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nomenclature": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "awards",
+              "grants",
+              "scholarships",
+              null
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "description": "Starts at 1 and goes up by one each time the template is replaced."
+          },
+          "includes": {
+            "$ref": "#/components/schemas/AwardsProgramTemplateIncludes"
+          },
+          "source_program_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The program it was last saved from. Organization templates only."
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "`null` for starter templates."
+          }
+        }
+      },
+      "AwardsProgramTemplateIncludes": {
+        "type": "object",
+        "description": "What a program created from the template gets.",
+        "properties": {
+          "sections": {
+            "type": "integer"
+          },
+          "questions": {
+            "type": "integer",
+            "description": "Form questions, not counting headers and dividers."
+          },
+          "form_rules": {
+            "type": "integer",
+            "description": "Conditional rules on the form."
+          },
+          "categories": {
+            "type": "integer"
+          },
+          "category_names": {
+            "type": "array",
+            "description": "Top-level category names.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rounds": {
+            "type": "integer",
+            "description": "Review rounds."
+          },
+          "round_names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "scorecard_questions": {
+            "type": "integer"
+          },
+          "notifications": {
+            "type": "integer"
+          },
+          "winner_types": {
+            "type": "integer"
+          },
+          "winner_type_names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AwardsProgramTemplatePreview": {
+        "type": "object",
+        "description": "The template's content, for showing it before you create a program from it.",
+        "properties": {
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "required": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rounds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "round_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "scorecard": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "winner_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
