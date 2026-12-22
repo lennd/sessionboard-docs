@@ -15652,7 +15652,7 @@
       "get": {
         "operationId": "list-assignments",
         "summary": "List assignments",
-        "description": "Every person-on-a-session row in the event, grouped by session in\ndisplay order: the data behind **Sessions > Assignments** in\nSessionboard. Filter by session, person, role, session status,\nindividual status, disclosure status or text. Rows come back with\ntheir `order` (the 1-based place in the session's display order),\nrole, and, when those features are on for the event, the person's\nstatus and disclosure status (otherwise `null`). Requires the\n`read:sessions` scope.\n\n`source=agenda` returns scheduled sessions only, in schedule order.\nDrafts and deleted sessions or contacts never appear.\n",
+        "description": "Every person-on-a-session row in the event, grouped by session in\ndisplay order: the data behind **Sessions > Assignments** in\nSessionboard. Filter by session, person, role, session status,\nindividual status, acceptance response, disclosure status or text.\nRows come back with their `order` (the 1-based place in the session's\ndisplay order), role, and, when those features are on for the event,\nthe person's status, acceptance response and disclosure status\n(otherwise `null`). Requires the `read:sessions` scope.\n\n`source=agenda` returns scheduled sessions only, in schedule order.\nDrafts and deleted sessions or contacts never appear.\n",
         "tags": [
           "Session Writes"
         ],
@@ -15707,6 +15707,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "acceptance",
+            "in": "query",
+            "required": false,
+            "description": "Participant Acceptance response: `accepted`, `pending`, `declined`,\n`withdrawn` or `not_required`. Comma-separate to match any of\nseveral, for example `acceptance=pending,declined`. An unknown\nvalue returns `400`. When the event does not use Participant\nAcceptance every row reads `not_required`.\n",
+            "schema": {
+              "type": "string"
+            },
+            "example": "pending,declined"
           },
           {
             "name": "disclosure",
@@ -15855,6 +15865,10 @@
                       "participant_status": {
                         "type": "string",
                         "description": "`pending`, `accepted`, `declined` or `custom:<uuid>`."
+                      },
+                      "acceptance": {
+                        "type": "string",
+                        "description": "`accepted`, `pending`, `declined`, `withdrawn` or\n`not_required`, comma-separated for several. An unknown\nvalue returns `400`.\n"
                       },
                       "disclosure": {
                         "type": "string",
@@ -16087,6 +16101,10 @@
                       "participant_status": {
                         "type": "string",
                         "description": "`pending`, `accepted`, `declined` or `custom:<uuid>`."
+                      },
+                      "acceptance": {
+                        "type": "string",
+                        "description": "`accepted`, `pending`, `declined`, `withdrawn` or\n`not_required`, comma-separated for several. An unknown\nvalue returns `400`.\n"
                       },
                       "disclosure": {
                         "type": "string",
@@ -36973,6 +36991,29 @@
                           }
                         }
                       },
+                      "acceptance": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "description": "Participant Acceptance response. `null` when the event does not use individual statuses.",
+                        "properties": {
+                          "value": {
+                            "type": "string",
+                            "enum": [
+                              "accepted",
+                              "pending",
+                              "declined",
+                              "withdrawn",
+                              "not_required"
+                            ]
+                          },
+                          "label": {
+                            "type": "string",
+                            "description": "The same label Report Builder shows, for example `Not required`."
+                          }
+                        }
+                      },
                       "disclosure": {
                         "type": "object",
                         "nullable": true,
@@ -37010,6 +37051,10 @@
               "participant_statuses": {
                 "type": "boolean"
               },
+              "acceptance": {
+                "type": "boolean",
+                "description": "Whether rows carry an `acceptance` response and the `acceptance` filter is offered."
+              },
               "disclosures": {
                 "type": "boolean"
               },
@@ -37044,6 +37089,21 @@
           },
           "participant_statuses": {
             "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "acceptance_values": {
+            "type": "array",
+            "description": "The `acceptance` filter values with their labels; empty when `features.acceptance` is false.",
             "items": {
               "type": "object",
               "properties": {
