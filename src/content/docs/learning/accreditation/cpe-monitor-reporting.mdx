@@ -1,6 +1,6 @@
 ---
 title: "Report pharmacy credit to CPE Monitor"
-description: "Set a pharmacist and a pharmacy technician UAN and an ACPE activity type on each course, see which claims are ready, due soon or overdue for the 60-day deadline, download the file in ACPE's upload layout and mark rows reported. Nothing is sent to ACPE or NABP."
+description: "Set a pharmacist and a pharmacy technician UAN and an ACPE activity type on each course, see which claims are ready, due soon or overdue for the 60-day deadline, then send them to ACPE with your organization's ACPE web service sign-in, or download the file in ACPE's upload layout and upload it yourself."
 sidebar:
   label: "Report to CPE Monitor"
   order: 7
@@ -13,11 +13,22 @@ reviewed: "2026-12-20"
 
 import { Note, Steps, Step } from '@compat';
 
-ACPE credit reaches a learner's NABP e-Profile through CPE Monitor: you upload each completion to ACPE with the learner's NABP e-Profile ID, birth month and day, and the activity's UAN (universal activity number), and ACPE passes it to NABP. Sessionboard builds the file in ACPE's upload layout and tells you which claims are ready, which are missing something and which are running out of time. **You upload the file to ACPE's CPE Monitor provider site yourself.**
+ACPE credit reaches a learner's NABP e-Profile through CPE Monitor: you upload each completion to ACPE with the learner's NABP e-Profile ID, birth month and day, and the activity's UAN (universal activity number), and ACPE passes it to NABP. Sessionboard tells you which claims are ready, which are missing something and which are running out of time. Then you get them to ACPE one of two ways:
+
+- **Send to ACPE**: add the web service sign-in ACPE gives your organization, and Sessionboard sends each ready claim to ACPE for you and shows ACPE's answer.
+- **Download file**: Sessionboard builds the file in ACPE's upload layout and you upload it to ACPE's CPE Monitor provider site yourself.
 
 <Note>
-Nothing is sent to NABP or ACPE. The file is export only, and **Mark reported** only records that you uploaded it. Sending automatically needs the web service access ACPE gives each provider, which Sessionboard doesn't connect to yet.
+Until you add your ACPE sign-in, nothing is sent to ACPE or NABP. Sessionboard never sends on its own: a claim goes to ACPE only when someone clicks **Send to ACPE**. Both ways are included with Learning.
 </Note>
+
+The steps, in order:
+
+1. [Set up each course](#set-up-each-course) with its UANs and activity type.
+2. [Add your ACPE sign-in](#add-your-acpe-sign-in).
+3. [Check the sign-in with a test](#check-the-sign-in-with-a-test).
+4. [Send the ready claims](#send-the-ready-claims) in Production.
+5. [Read ACPE's answers](#read-acpes-answers) and [fix rejected claims](#fix-a-rejected-claim).
 
 ## Why use it
 
@@ -60,7 +71,7 @@ Every live ACPE claim is a row. Each row shows the learner's role, the UAN for t
 | **Overdue** | More than 60 days have passed since completion |
 | (none) | Plenty of time, or the row is already reported |
 
-The summary above the list counts **Ready**, **Missing**, **Reported**, **Due soon** and **Overdue**. A **Missing** row says what to fix:
+The summary above the list counts **Ready**, **Missing**, **Reported**, **Due soon** and **Overdue**, and **Rejected by ACPE** once you send. A **Missing** row says what to fix:
 
 - No pharmacist or technician answer from the learner.
 - No ACPE UAN for pharmacists (or technicians) on this course.
@@ -69,11 +80,104 @@ The summary above the list counts **Ready**, **Missing**, **Reported**, **Due so
 
 Fix the course or ask the learner, and the row turns **Ready**. An **Overdue** row is still exported, so you can upload it and ask ACPE how to handle a late claim.
 
-## Download, upload, mark reported
+## Send to ACPE
+
+<Note>
+Sending is new. It follows ACPE's published web service specification, and Sessionboard has not yet run a send against ACPE's test or production service. Run the test first, then check your first Production send in ACPE's CPE Monitor provider site. If ACPE's answer looks wrong, use **Download file** and tell us.
+</Note>
+
+ACPE gives each accredited provider a user name and a password for its CPE Monitor web service. They are not your Provider Web Tool login. To get them, email `cpemonitor@acpe-accredit.org`.
+
+### Add your ACPE sign-in
 
 <Steps>
 <Step>
-Click **Download file**. It holds the **Ready** rows only, in the layout ACPE's CPE Monitor upload asks for, and is named the way ACPE suggests, like `0204_ToACPE_2026_12_20_1405.csv`.
+In the **CPE Monitor (NABP)** panel, find **Send to ACPE** and click **Add ACPE sign-in**.
+</Step>
+<Step>
+Enter the **ACPE web service user name** and **ACPE web service password** (up to 20 characters each) and click **Save sign-in**. They are stored encrypted and never shown again. **Replace sign-in** swaps them. **Remove sign-in** asks first, then deletes them; sending to ACPE stops until you add a sign-in again.
+</Step>
+<Step>
+Under **ACPE service**, leave **Test** selected.
+</Step>
+</Steps>
+
+![Send to ACPE, with boxes for the ACPE web service user name and password and a Save sign-in button](/images/kb/learning/platform-learning-cpe-monitor-sign-in.png)
+
+### Check the sign-in with a test
+
+ACPE's test service only knows ACPE's own sample learner, so a test never sends one of your learners.
+
+With **Test** selected, click **Send a test to ACPE**. Sessionboard sends one record: ACPE's sample learner with one of your UANs. You see one of three answers:
+
+- **Accepted**: your sign-in and that UAN work.
+- **Rejected**, with ACPE's message. A wrong sign-in or a UAN ACPE doesn't know shows here.
+- **No answer**, when ACPE's service can't be reached.
+
+A test records nothing, and no row changes.
+
+### Send the ready claims
+
+Production is ACPE's real service: what you send there lands on learners' NABP e-Profiles. Sessionboard asks twice before anything goes.
+
+<Steps>
+<Step>
+Under **ACPE service**, select **Production**. Sessionboard asks **Switch to Production?** and the choice stays on **Test** until you click **Yes, switch to Production**. **Cancel** or the Escape key leaves it on Test. Nothing is sent by switching. While Production is on, the panel shows **Production is on. Sending puts real learner records in ACPE's CPE Monitor.**
+</Step>
+<Step>
+Click **Send to ACPE**. Sessionboard counts first and shows a line like **Production send. Learners: 9. Claims: 12.**, with what each claim carries: the learner's NABP e-Profile ID, birth month and day, the course's UAN and the completion date. Nothing has been sent yet. **Cancel** leaves everything as it was.
+</Step>
+<Step>
+Click the button that names the count, like **Send 12 to ACPE**. Sessionboard sends the claims one at a time, up to 100 at a time: claims never sent before go first, oldest completion first, then claims ACPE rejected earlier. If more are waiting, it says how many are left; send again for the rest.
+</Step>
+</Steps>
+
+![The ACPE service choice still on Test, and the question Switch to Production? with a Yes, switch to Production button and Cancel](/images/kb/learning/platform-learning-cpe-monitor-switch.png)
+
+![Before a Production send, a warning that Production is on, a count of 9 learners and 12 claims, and a Send 12 to ACPE button](/images/kb/learning/platform-learning-cpe-monitor-confirm.png)
+
+To go back to checking only, select **Test** again. It takes effect at once.
+
+Only one send runs at a time for your organization. If a teammate is already sending, you see a message to try again in a moment.
+
+### Read ACPE's answers
+
+Each claim shows ACPE's answer:
+
+| ACPE's answer | What happens to the row |
+| --- | --- |
+| **Accepted** | The row becomes **Reported** and leaves the queue. ACPE passes the credit to NABP. |
+| **Rejected** | The row becomes **Rejected by ACPE** and shows ACPE's message, such as an e-Profile ID and birth date that don't match. Fix what ACPE names, then send again. Rejected rows go out with the next send and stay in the file. |
+| No answer | The send stops there. That claim and the ones after it are not sent and stay **Ready**. Send again later. |
+
+A row is **Reported** only when ACPE answered **Accepted**, or when you marked it yourself after an upload.
+
+After a send, the panel says how many ACPE accepted out of how many were sent, lists each rejected claim with the learner, the course and ACPE's message, and says how many are left to send.
+
+![After a send: ACPE accepted 10 of 12 sent, the two rejected claims with ACPE's message for each, and 2 left to send](/images/kb/learning/platform-learning-cpe-monitor-answers.png)
+
+### Fix a rejected claim
+
+A rejected row stays in the queue as **Rejected by ACPE** with ACPE's message under it. Use the **Rejected by ACPE** count above the list to find them. ACPE's message names what it could not match:
+
+| ACPE's message is about | What to fix | Where |
+| --- | --- | --- |
+| The e-Profile ID and birth date | The learner's **NABP e-Profile ID** or **Birth month and day** is wrong. Ask the learner to correct it. | The learner's profile on your Learning Site |
+| The UAN | The UAN isn't registered with ACPE, or isn't the one for this learner's role. Enter it exactly as it is in ACPE's Provider Web Tool. | **Pharmacist UAN** or **Technician UAN** on the course, in this panel |
+| The date of participation | The completion date is outside the dates the activity is registered for. Correct the activity's dates with ACPE. | ACPE's Provider Web Tool |
+| The sign-in | The user name or password is wrong or has changed. | **Replace sign-in** |
+
+Then click **Send to ACPE** again. Rejected rows go out with the next send, after any claims that have never been sent. A rejected row still counts toward **Due soon** and **Overdue**, because ACPE doesn't have it yet.
+
+If you can't clear a rejection from here, download the file, which includes the rejected rows, or contact ACPE with the message shown on the row.
+
+## Download, upload, mark reported
+
+Use the file when you have no ACPE web service sign-in, or when you prefer to upload.
+
+<Steps>
+<Step>
+Click **Download file**. It holds the **Ready** rows and any **Rejected by ACPE** rows, in the layout ACPE's CPE Monitor upload asks for, and is named the way ACPE suggests, like `0204_ToACPE_2026_12_20_1405.csv`.
 </Step>
 <Step>
 Sign in to ACPE's CPE Monitor provider site with your Provider Web Tool login, choose the file under **Upload File** and submit it. ACPE checks each row, passes it to NABP and emails you the result.
@@ -98,7 +202,7 @@ One row for each ready claim, with the column names ACPE requires on the first l
 The activity type and the contact hours aren't in the file. ACPE reads them from the activity you registered in the Provider Web Tool, so the UAN has to match it exactly.
 
 <Note>
-To take back a completion you already uploaded, ACPE's file uses a row with `D` in **Action**. Sessionboard doesn't build that row yet, so remove the completion in CPE Monitor.
+To take back a completion ACPE already has, ACPE uses a `D` in **Action**. Sessionboard doesn't send or build that yet, so remove the completion in CPE Monitor.
 </Note>
 
 ## Related
