@@ -2327,7 +2327,7 @@
                   },
                   "tier": {
                     "nullable": true,
-                    "description": "The level on this event (for example `Gold`). Send a name (string or `{ \"name\": \"Gold\" }`) or an existing level `{ \"id\": \"<uuid>\" }`. A name matches the event's levels case-insensitively and creates the level when none matches. An id that is not one of this event's levels returns `400` with `field: tier`. `null` clears it.\n",
+                    "description": "The level on this event (for example `Gold`). Send a name (string or `{ \"name\": \"Gold\" }`) or an existing level `{ \"id\": \"<uuid>\" }`. A name matches the event's levels case-insensitively and creates the level when none matches. An id that is not one of this event's levels returns `400` with `field: tier`. `null` clears the level on this event only: the sponsor then shows its company-level tier, if it has one, in this response and in later reads.\n",
                     "oneOf": [
                       {
                         "type": "string"
@@ -2622,7 +2622,7 @@
                   },
                   "tier": {
                     "nullable": true,
-                    "description": "The level on this event (for example `Gold`). Send a name (string or `{ \"name\": \"Gold\" }`) or an existing level `{ \"id\": \"<uuid>\" }`. A name matches the event's levels case-insensitively and creates the level when none matches. An id that is not one of this event's levels returns `400` with `field: tier`. `null` clears it.\n",
+                    "description": "The level on this event (for example `Gold`). Send a name (string or `{ \"name\": \"Gold\" }`) or an existing level `{ \"id\": \"<uuid>\" }`. A name matches the event's levels case-insensitively and creates the level when none matches. An id that is not one of this event's levels returns `400` with `field: tier`. `null` clears the level on this event only: the exhibitor then shows its company-level tier, if it has one, in this response and in later reads.\n",
                     "oneOf": [
                       {
                         "type": "string"
@@ -12291,6 +12291,201 @@
           },
           "409": {
             "description": "The field still has saved values. Remove them first."
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/fields/{fieldId}/country-conversion/preview": {
+      "post": {
+        "operationId": "preview-country-conversion",
+        "summary": "Preview converting a dropdown to a Countries field",
+        "description": "Shows what converting a custom single-choice **Dropdown** whose options are countries into a **Countries** field would do. Changes nothing. Requires the `write:fields` scope and permission to manage the field (for an organization-wide field, the organization's field permission).\n\nEach entry in `options` lists the option's `answers`, its `ruleReferences` (form rules and field rules that test it), the `suggested` country and the `countryId` it will become. `unmapped` lists the options that have answers or rules but no country yet: give each one a country in `mapping` and preview again. `convertible` is `true` once nothing is unmapped and nothing blocks the conversion (`blockers`). `integrations` lists connected apps that sync this field, which receive the numeric country code after the conversion.\n\nOn a field that is already a Countries field, the response is `{ \"convertible\": false, \"converted\": {…}, \"canRevert\": true }` when the last conversion can be undone.\n",
+        "tags": [
+          "Field Writes"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "An event of the organization that owns the field."
+          },
+          {
+            "name": "fieldId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mapping": {
+                    "type": "object",
+                    "description": "Your choices, as `{ \"<optionId>\": \"<countryId>\" }`. A country id is the 3-digit ISO 3166 numeric code (`\"276\"` for Germany) or one of your organization's added countries (`\"900\"`–`\"999\"`). Send `null` to clear a suggestion.",
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              },
+              "example": {
+                "mapping": {
+                  "7c1d0a52-3f0e-4b8e-9d1f-2a6b5c4e8f10": "276"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The preview: `convertible`, `totals`, `options`, `unmapped`, `rules`, `integrations`, `labelsThatChange` and `blockers`."
+          },
+          "400": {
+            "description": "The field is not a single-choice custom dropdown, or `mapping` holds something other than a country id."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing write:fields scope, or no permission to manage this field."
+          },
+          "404": {
+            "description": "No field with this ID that this event's organization can reach."
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/fields/{fieldId}/country-conversion": {
+      "post": {
+        "operationId": "convert-field-to-country",
+        "summary": "Convert a dropdown to a Countries field",
+        "description": "Converts a custom single-choice **Dropdown** into a **Countries** field in one step. The field keeps its id. Every saved answer becomes the matching country, and the form rules and field rules that test an option now test that country. Preview first and send the same `mapping`. Requires the `write:fields` scope.\n\nThe request fails with `400` while an option that has answers or rules has no country. Options with no answers and no rules are dropped. `keep_labels: true` keeps the dropdown's wording where it differs from the standard country name (for example \"Viet Nam\") by renaming those countries in your organization's country list, which every Countries field in the organization uses.\n\nUndo with `POST …/country-conversion/revert`.\n",
+        "tags": [
+          "Field Writes"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "fieldId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mapping": {
+                    "type": "object",
+                    "description": "The same shape as in the preview.",
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "keep_labels": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                }
+              },
+              "example": {
+                "mapping": {
+                  "7c1d0a52-3f0e-4b8e-9d1f-2a6b5c4e8f10": "276"
+                },
+                "keep_labels": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Converted. Returns `conversionId` and `counts` (answers, form rules and field rules changed)."
+          },
+          "400": {
+            "description": "An option with answers or rules has no country, something blocks the conversion, or the field is not a single-choice custom dropdown."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing write:fields scope, or no permission to manage this field."
+          },
+          "404": {
+            "description": "No field with this ID that this event's organization can reach."
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/fields/{fieldId}/country-conversion/revert": {
+      "post": {
+        "operationId": "revert-country-conversion",
+        "summary": "Undo a dropdown-to-Countries conversion",
+        "description": "Turns the field back into the dropdown it was, with its options, answers, form rules and field rules as they were. An answer given after the conversion goes back to the matching option; a country the dropdown never had is added as a new option. Requires the `write:fields` scope.\n",
+        "tags": [
+          "Field Writes"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "fieldId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reverted. Returns the counts of answers and rules restored."
+          },
+          "400": {
+            "description": "The field has no conversion to undo."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing write:fields scope, or no permission to manage this field."
+          },
+          "404": {
+            "description": "No field with this ID that this event's organization can reach."
           }
         }
       }
@@ -30733,7 +30928,7 @@
           "tier": {
             "type": "object",
             "nullable": true,
-            "description": "The sponsor's tier for this event (Gold, Silver…), or `null` when none is set. The field is always present on the Sponsors endpoints. Sort sponsors by `order` (lowest first) to list them by tier.",
+            "description": "The sponsor's tier for this event (Gold, Silver…). When no tier is set on this event, the sponsor's company-level tier, which can be a level from another event; `null` when it has neither. The field is always present on the Sponsors endpoints. Sort sponsors by `order` (lowest first) to list them by tier.",
             "properties": {
               "id": {
                 "type": "string",
@@ -30983,7 +31178,7 @@
           "tier": {
             "type": "object",
             "nullable": true,
-            "description": "The record's level on this event, when the write endpoints return the record.",
+            "description": "The record's level on this event, when the write endpoints return the record. With no level on this event, its company-level tier; `null` when it has neither.",
             "properties": {
               "id": {
                 "type": "string",
