@@ -73,7 +73,7 @@ Some session columns point at things that already exist on the event, and the ce
 | **Track**, **Format**, **Level**, **Language** | One existing value, matched ignoring case and extra spaces. An unknown value fails the row with *Dropdown value does not match an option*. |
 | **Tags** | Existing tags, pipe-separated. Each one must match a tag in [Program settings → Tags](/sessions/program-settings#tags), ignoring case — the import does not create tags, so add new ones there first. A session can't take more tags than the event allows. |
 | **Location** | A room name. A room that doesn't exist yet is created. |
-| **Speakers**, **Chairpersons**, **Moderators** | Contact emails, comma-separated. Each person must already be a contact on the event. |
+| **Speakers**, **Chairpersons**, **Moderators** | Contact emails, comma-separated. Each person must already be a contact in your organization. A contact who isn't on this event yet is added to it when the row is imported. An email that belongs only to a deleted contact doesn't count, and the row fails with *does not exist as a contact*. |
 | **Sponsors**, **Exhibitors** | Existing sponsor or exhibitor names, pipe-separated. |
 
 ### Translated values (language variants)
@@ -84,7 +84,7 @@ When a field has a [language variant](/settings/language-translation-variant) sw
 
 <Steps>
   <Step title="Open the importer">
-    In the module you are importing into, click **Options → Import**. On **Event Team** the **⋯** menu beside **Add** has the same **Import** entry.
+    In the module you are importing into, click **Options → Import** (**Options → Import Abstracts** on the Abstracts page). On **Event Team** the **⋯** menu beside **Add** has the same **Import** entry.
 
     ![The Options menu on All Contacts — Import, Export .CSV, Export .XLSX](/images/kb/contacts-options-menu.png)
   </Step>
@@ -96,6 +96,8 @@ When a field has a [language variant](/settings/language-translation-variant) sw
 </Steps>
 
 <Note>
+On the **Abstracts** page the panel is titled **Import Abstracts**, and **Generate Template** downloads the abstracts template, named for abstracts.
+
 The Sessions template includes a **Session Friendly ID** column. Leave it empty for new sessions — Sessionboard assigns the ID when the session is created. It is only filled in when you [import to update](#import-to-update-existing-records).
 </Note>
 
@@ -190,7 +192,7 @@ Not when you map the identifier. Contacts match on **Email**, groups on **Name**
 
 <Accordion title="What order should we import in — speakers first or sessions first?">
 
-Contacts first. The session import's **speakers**, **moderators** and **chairpersons** columns take contact email addresses, separated by commas, and a row fails with *does not exist as a contact* when an email is not already a contact on the event. Import or create the people, then import sessions with their participants, then sponsors and exhibitors.
+Contacts first. The session import's **speakers**, **moderators** and **chairpersons** columns take contact email addresses, separated by commas, and a row fails with *does not exist as a contact* when an email doesn't belong to a contact in your organization (deleted contacts don't count). A contact who is in your organization but not yet on the event is added to the event with the session. Import or create the people, then import sessions with their participants, then sponsors and exhibitors.
 
 </Accordion>
 
@@ -208,7 +210,22 @@ Yes. For events in the same organization, [copy sessions from another event](/se
 
 <Accordion title="Our importer looks different — an upload box with a progress bar and a results table">
 
-Your account has **Sessionboard Imports** turned on, Sessionboard's own importer. The steps are the same in a different order: drop the file, **Match your columns** (each of your columns against a Sessionboard field, with a preview of its values), choose what happens **When a row already exists** — **Create new and update existing**, **Create new rows only** or **Update existing rows only** — and click **Import N rows**. For awards and interest form submissions, **Update existing rows only** changes just the columns you map, so it does not ask for the form's required fields: map a column that finds each row (**UUID**, **Friendly ID** or **Submitter Email**) plus the columns to change. In a **Self-nomination only** awards program the nominee columns are not offered, because the nominee is filled from the submitter. The result lists rows **Created**, **Updated** and **Failed**; rows that passed are imported, and **Download or retry failed rows** gives you just the rest to fix and re-import. You can close the panel and keep working while it runs.
+Your account has **Sessionboard Imports** turned on, Sessionboard's own importer. The steps are the same in a different order: drop the file, **Match your columns** (each of your columns against a Sessionboard field, with a preview of its values), choose what happens **When a row already exists** — **Create new and update existing**, **Create new rows only** or **Update existing rows only** — and click **Import N rows**. For awards and interest form submissions, **Update existing rows only** changes just the columns you map, so it does not ask for the form's required fields: map a column that finds each row (**UUID**, **Friendly ID** or **Submitter Email**) plus the columns to change. In a **Self-nomination only** awards program the nominee columns are not offered, because the nominee is filled from the submitter. The result lists rows **Created**, **Updated** and **Failed**. When a sessions or abstracts import skips rows on purpose, the result also says why, with a count for each reason: **Skipped, update not allowed ("Update if exists" is false)** for rows that match an existing session while the switch is false, and **Skipped, a session with this Client Session ID already exists** for rows whose Client Session ID names a session when the switch isn't mapped. The skipped total counts these rows as well as rows that failed validation. Rows that passed are imported, and **Download or retry failed rows** gives you just the rest to fix and re-import. You can close the panel and keep working while it runs.
+
+</Accordion>
+
+<Accordion title="With Sessionboard Imports, how do I import or update sessions?">
+
+The sessions importer first asks **What do you want to do?**
+
+- **Add new** adds every row as a new session. Only **Title** is required. **Status** is optional; rows without one are added as **Pending**. The template has no **Session Friendly ID** or **Update session if already exists** column, and nothing that already exists is changed.
+- **Update existing** changes the session each row's **Session Friendly ID** names (for example `SESS-123`). **Session Friendly ID** and **Title** are required, and only the columns you map change. It never creates a session: a row whose Friendly ID is not on the event fails with that reason. Export first so the IDs are exactly what Sessionboard holds.
+
+**Generate Template** downloads the file for the path you chose. Click **Change** above the upload box to pick the other path.
+
+On **All Submissions**, sessions and abstracts go in one file with a **Submission Type** column: `Session` or `Abstract`. It is required when you add new rows. A row with a missing or unrecognized type fails before anything is written and is listed under **Failed**, with the reason, so you can fix it and import just those rows. An update cannot change a submission's type; a row whose type disagrees with the existing submission fails.
+
+The **History** tab in the import panel lists your recent imports with who ran them, when, what they did and how many rows were added, updated and failed. **Previous values** downloads a CSV of every session the import added or changed, with each changed field's value before the import, so you can see or put back what it replaced. **Failed rows** downloads the rows that did not import.
 
 </Accordion>
 
