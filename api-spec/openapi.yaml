@@ -13731,11 +13731,11 @@ paths:
         Every person-on-a-session row in the event, grouped by session in
         display order: the data behind **Sessions > Assignments** in
         Sessionboard. Filter by session, person, role, session status,
-        individual status, disclosure status or text. Rows come back with
-        their `order` (the 1-based place in the session's display order),
-        role, and, when those features are on for the event, the person's
-        status and disclosure status (otherwise `null`). Requires the
-        `read:sessions` scope.
+        individual status, acceptance response, disclosure status or text.
+        Rows come back with their `order` (the 1-based place in the session's
+        display order), role, and, when those features are on for the event,
+        the person's status, acceptance response and disclosure status
+        (otherwise `null`). Requires the `read:sessions` scope.
 
         `source=agenda` returns scheduled sessions only, in schedule order.
         Drafts and deleted sessions or contacts never appear.
@@ -13775,6 +13775,18 @@ paths:
           description: "`pending`, `accepted`, `declined` or `custom:<uuid>`."
           schema:
             type: string
+        - name: acceptance
+          in: query
+          required: false
+          description: |
+            Participant Acceptance response: `accepted`, `pending`, `declined`,
+            `withdrawn` or `not_required`. Comma-separate to match any of
+            several, for example `acceptance=pending,declined`. An unknown
+            value returns `400`. When the event does not use Participant
+            Acceptance every row reads `not_required`.
+          schema:
+            type: string
+          example: pending,declined
         - name: disclosure
           in: query
           required: false
@@ -13881,6 +13893,12 @@ paths:
                     participant_status:
                       type: string
                       description: "`pending`, `accepted`, `declined` or `custom:<uuid>`."
+                    acceptance:
+                      type: string
+                      description: |
+                        `accepted`, `pending`, `declined`, `withdrawn` or
+                        `not_required`, comma-separated for several. An unknown
+                        value returns `400`.
                     disclosure:
                       type: string
                       enum: [not_required, not_requested, requested, current, expiring, expired]
@@ -14034,6 +14052,12 @@ paths:
                     participant_status:
                       type: string
                       description: "`pending`, `accepted`, `declined` or `custom:<uuid>`."
+                    acceptance:
+                      type: string
+                      description: |
+                        `accepted`, `pending`, `declined`, `withdrawn` or
+                        `not_required`, comma-separated for several. An unknown
+                        value returns `400`.
                     disclosure:
                       type: string
                       enum: [not_required, not_requested, requested, current, expiring, expired]
@@ -40962,9 +40986,6 @@ components:
       enum: [pending, accept_queue, accepted, decline_queue, declined]
     ApplicationFormSummary:
       type: object
-    SessionBackup:
-      type: object
-      description: One backup speaker on a session's ranked list.
       properties:
         id:
           type: string
@@ -41123,6 +41144,13 @@ components:
         answers_note:
           type: string
           nullable: true
+    SessionBackup:
+      type: object
+      description: One backup speaker on a session's ranked list.
+      properties:
+        id:
+          type: string
+          format: uuid
         contact_id:
           type: string
           format: uuid
@@ -47564,6 +47592,16 @@ components:
                           nullable: true
                         label:
                           type: string
+                    acceptance:
+                      type: [object, 'null']
+                      description: "Participant Acceptance response. `null` when the event does not use individual statuses."
+                      properties:
+                        value:
+                          type: string
+                          enum: [accepted, pending, declined, withdrawn, not_required]
+                        label:
+                          type: string
+                          description: The same label Report Builder shows, for example `Not required`.
                     disclosure:
                       type: object
                       nullable: true
@@ -47586,6 +47624,9 @@ components:
           properties:
             participant_statuses:
               type: boolean
+            acceptance:
+              type: boolean
+              description: Whether rows carry an `acceptance` response and the `acceptance` filter is offered.
             disclosures:
               type: boolean
             display_order:
@@ -47606,6 +47647,16 @@ components:
                 type: integer
         participant_statuses:
           type: array
+          items:
+            type: object
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+        acceptance_values:
+          type: array
+          description: The `acceptance` filter values with their labels; empty when `features.acceptance` is false.
           items:
             type: object
             properties:
