@@ -27315,6 +27315,578 @@
         }
       }
     },
+    "/v1/organization/{orgId}/awards/programs/{programId}/company-awards": {
+      "get": {
+        "operationId": "list-awards-company-nominations",
+        "summary": "List company award nominations",
+        "description": "Company and partner awards: the program's entries nominated from a CRM company, each with its status (`nominee`, `honorable`, `finalist`, `winner`), the company and contact, the four consents to publish and the last write to HubSpot. Also returns whether the HubSpot write-back is on for the program (off by default). Requires the `read:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "settings": {
+                          "$ref": "#/components/schemas/AwardsCompanySettings"
+                        },
+                        "nominations": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/AwardsCompanyNomination"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `read:awards`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program not found in this organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/awards/programs/{programId}/company-awards/settings": {
+      "put": {
+        "operationId": "set-awards-company-settings",
+        "summary": "Turn the HubSpot write-back on or off",
+        "description": "When on, a company nomination's status and consents are written to the company and contact in the organization's connected HubSpot as `sb_awards_status`, `sb_awards_program`, `sb_awards_consents` and `sb_awards_updated_at` (created in the `sessionboard` property group). Off by default. Requires the `write:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "hubspot_writeback"
+                ],
+                "properties": {
+                  "hubspot_writeback": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "settings": {
+                          "$ref": "#/components/schemas/AwardsCompanySettings"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `write:awards`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/awards/programs/{programId}/company-awards/nominations": {
+      "post": {
+        "operationId": "nominate-awards-company",
+        "summary": "Nominate a CRM company",
+        "description": "Makes a draft entry for a company in the Sessionboard CRM, with one of its contacts as the nominee and the company as their organization. `contact_id` may be left out when the company has exactly one linked contact. Running it again for the same contact returns the same entry. No email is sent unless `send` is true. Requires the `write:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "company_id"
+                ],
+                "properties": {
+                  "company_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The CRM company."
+                  },
+                  "contact_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "A contact linked to the company."
+                  },
+                  "category_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Required when the program has more than one category."
+                  },
+                  "nominator": {
+                    "type": "object",
+                    "required": [
+                      "email"
+                    ],
+                    "properties": {
+                      "email": {
+                        "type": "string",
+                        "format": "email"
+                      },
+                      "first_name": {
+                        "type": "string"
+                      },
+                      "last_name": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "answers": {
+                    "type": "object",
+                    "description": "Form answers keyed by field ID.",
+                    "additionalProperties": true
+                  },
+                  "send": {
+                    "type": "boolean",
+                    "description": "Email the entry's owner a sign-in link to finish it. Default false."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created (or the existing entry for this contact)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "properties": {
+                        "submission_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or the contact is not linked to the company",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `write:awards`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program, category or company not found in this organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/awards/programs/{programId}/company-awards/sync": {
+      "post": {
+        "operationId": "sync-awards-company-hubspot",
+        "summary": "Write company nominations to HubSpot now",
+        "description": "Queues the HubSpot write for every company nomination in the program, or only the listed entries. Answers 422 when the write-back is off. Requires the `write:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "submission_ids": {
+                    "type": "array",
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `write:awards`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The HubSpot write-back is off for this program",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/awards/programs/{programId}/company-awards/submissions/{submissionId}/consents": {
+      "get": {
+        "operationId": "get-awards-company-consents",
+        "summary": "Get an entry's consents to publish",
+        "description": "The four kinds (`logo`, `quote`, `video`, `reference_call`), always in that order, each with its state: `granted` (a yes that has not expired), `declined`, `expired` or `unanswered`. Only `granted` allows publishing. Requires the `read:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          },
+          {
+            "name": "submissionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The entry ID."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "consents": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/AwardsCompanyConsent"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `read:awards`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program or entry not found in this organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "set-awards-company-consents",
+        "summary": "Record an entry's consents to publish",
+        "description": "Records what the company agreed may be published. `granted` is true (yes), false (no) or null (not answered); `expires_at` ends a yes and must be in the future. Kinds not sent keep their answer. Requires the `write:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          },
+          {
+            "name": "submissionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The entry ID."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "consents"
+                ],
+                "properties": {
+                  "consents": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 4,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "kind",
+                        "granted"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "logo",
+                            "quote",
+                            "video",
+                            "reference_call"
+                          ]
+                        },
+                        "granted": {
+                          "type": "boolean",
+                          "nullable": true
+                        },
+                        "expires_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "note": {
+                          "type": "string",
+                          "maxLength": 2000,
+                          "nullable": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "consents": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/AwardsCompanyConsent"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request (unknown kind, a kind listed twice, a date that is not a date, or a past expiry on a yes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `write:awards`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program or entry not found in this organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/organization/{orgId}/awards/programs/{programId}/contributor-requests": {
       "get": {
         "operationId": "list-awards-contributor-requests",
@@ -39143,6 +39715,109 @@
               "null"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "AwardsCompanySettings": {
+        "type": "object",
+        "properties": {
+          "hubspot_writeback": {
+            "type": "boolean",
+            "description": "Whether status and consents are written to the connected HubSpot. Off by default."
+          }
+        }
+      },
+      "AwardsCompanyConsent": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "logo",
+              "quote",
+              "video",
+              "reference_call"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "granted",
+              "declined",
+              "expired",
+              "unanswered"
+            ]
+          },
+          "granted": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "nullable": true,
+            "description": "Where the answer was recorded (`admin` or `api`)."
+          },
+          "answered_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "AwardsCompanyNomination": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "submission_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "nominee",
+              "honorable",
+              "finalist",
+              "winner"
+            ]
+          },
+          "company_record_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "company_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "contact_record_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "consents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AwardsCompanyConsent"
+            }
+          },
+          "crm_status": {
+            "type": "string",
+            "nullable": true,
+            "description": "Result of the last HubSpot write (or why it was skipped)."
+          },
+          "crm_written_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         }
       },
