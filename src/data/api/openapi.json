@@ -202,6 +202,10 @@
       "description": "Early access. Peer Recognition and the Pathways Network on a Platform Awards program: settings, the people on the peer-nominated list, seconds, who nominated whom, the map, moderation, growth, the sign-in wall and discussions (topics, moderation, the supervised community manager inbox and the weekly digest preview). Paths start at `/v1/organization/{orgId}/awards/programs/{programId}/recognition`. Reads need `read:awards`, writes `write:awards`. Off for every organization until Sessionboard turns it on; turning it on through the API returns `403 staff_only`."
     },
     {
+      "name": "Credit claims",
+      "description": "Every credit your organization gave, on events, sessions and courses, for the system that keeps the record. Read only. Requires `read:learning`, listed on the key by name."
+    },
+    {
       "name": "Sites",
       "description": "Build and edit a product's Site by API or chat: the Marketing event page, a Learning Site, an Awards Site. Every edit lands in the Site's draft; nothing goes live until you publish with the person's OK, and every publish is a version you can restore. Organization-level: paths start at `/v1/organization/{orgId}/sites`, and the same operations are served under `/v1/sites` with the organization taken from the token. Reads need `read:sites` or the Site's product scope (`read:marketing`, `read:learning`, `read:awards`); writes need the matching `write:` scope. The signed-in person's own access to the Site applies too.\n"
     }
@@ -24071,6 +24075,235 @@
           },
           "429": {
             "description": "Rate limited. 60 requests per minute per token; honor `Retry-After`."
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/credit-claims": {
+      "get": {
+        "operationId": "list-credit-claims",
+        "summary": "List credit claims",
+        "description": "Every credit your organization gave, for the system that keeps the record: earned on an event, a session or a Learning course, or outside credit your team approved. Each credit is here once. A reversal is not a row of its own: the claim turns `status: reversed` and carries `reversal`. Oldest change first. To keep a copy in sync, store the last `updated_at` you saw and ask for `updated_since` with `status=all`; reversals are then included. License numbers, NPIs, NABP e-Profile IDs, board IDs and birth dates are never returned. Requires `read:learning`, listed on the key by name; refused for a key restricted to particular events. Also at `GET /v1/credit-claims`, with the organization taken from the token. The `credit.*` webhooks carry the same object.",
+        "tags": [
+          "Credit claims"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LearningOrgId"
+          },
+          {
+            "name": "event_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "course_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "person_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "credit_type",
+            "in": "query",
+            "description": "A credit type's `id` or `key`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "event",
+                "session",
+                "course",
+                "external"
+              ]
+            }
+          },
+          {
+            "name": "claimed_from",
+            "in": "query",
+            "description": "A date (a UTC day) or a date and time with an offset.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "claimed_to",
+            "in": "query",
+            "description": "A date includes that whole UTC day.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "updated_since",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "live",
+                "reversed",
+                "all"
+              ],
+              "default": "live"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next_cursor` from the page before, as is.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CreditClaim"
+                      }
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "has_more": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/LearningBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/LearningUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/LearningWorkspaceForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/LearningOrgNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/LearningTooManyRequests"
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/credit-claims/{claimId}": {
+      "get": {
+        "operationId": "get-credit-claim",
+        "summary": "Get a credit claim",
+        "description": "One credit claim, live or reversed. The id of a reversal is not a claim and answers `404`. Requires `read:learning`, listed on the key by name; refused for a key restricted to particular events. Also at `GET /v1/credit-claims/{claimId}`.",
+        "tags": [
+          "Credit claims"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LearningOrgId"
+          },
+          {
+            "name": "claimId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CreditClaim"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/LearningBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/LearningUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/LearningWorkspaceForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/LearningOrgNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/LearningTooManyRequests"
           }
         }
       }
@@ -51163,6 +51396,284 @@
           }
         }
       },
+      "LearningError": {
+        "type": "object",
+        "description": "Gateway errors carry `error` (a code) and `message`. Errors from Learning itself carry `status`, `success: false`, `message`, `name`, and sometimes `code` (and `feature` or `paused_at`).",
+        "properties": {
+          "error": {
+            "description": "The gateway's error code (`SCOPE_REQUIRED`, `ORG_WIDE_TOKEN_REQUIRED`, `NOT_FOUND`, …).",
+            "type": [
+              "string",
+              "object"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "description": "`FEATURE_NOT_ENABLED`, `AGENT_WRITES_PAUSED`, …"
+          },
+          "feature": {
+            "type": "string"
+          },
+          "paused_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CreditClaim": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "external_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "live",
+              "reversed"
+            ]
+          },
+          "person": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "email": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "first_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "last_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "credit_type": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "credit_subtype": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "amount": {
+            "type": "number"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "claimed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "event",
+              "session",
+              "course",
+              "external"
+            ]
+          },
+          "event": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "session": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "course": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "external": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "provider": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "reversal": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reversed_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "certificate": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "number": {
+                "type": "string"
+              },
+              "issued_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "SiteAuditFinding": {
         "type": "object",
         "description": "One thing to fix, on one page (or the whole Site when `pageId` is null).",
@@ -51819,6 +52330,88 @@
             "description": "Seconds to wait before retrying.",
             "schema": {
               "type": "integer"
+            }
+          }
+        }
+      },
+      "LearningUnauthorized": {
+        "description": "Missing, invalid or expired token."
+      },
+      "LearningOrgNotFound": {
+        "description": "`orgId` is not your organization (`error: NOT_FOUND`, `message: Organization not found`).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/LearningError"
+            },
+            "example": {
+              "error": "NOT_FOUND",
+              "message": "Organization not found"
+            }
+          }
+        }
+      },
+      "LearningBadRequest": {
+        "description": "A path, query or body value failed validation, or an unknown body property was sent. `message` names the field. (A `source` object naming the assistant, with the person's `prompt`, is accepted on every write and removed before validation.) For an `{eventId}` path that is not a whole number: `error: VALIDATION_ERROR`, `eventId must be a valid integer`.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/LearningError"
+            }
+          }
+        }
+      },
+      "LearningWorkspaceForbidden": {
+        "description": "- `SCOPE_REQUIRED` — the token lacks `read:learning` (reads) or `write:learning` (writes). Legacy tokens with no scopes cannot write.\n- `ORG_WIDE_TOKEN_REQUIRED` — the token is restricted to particular events: \"The Learning workspace covers every event and learner in the organization, so this API key (restricted to particular events) cannot use it. Use a key without an event restriction.\"\n- `FEATURE_NOT_ENABLED` (`feature: lessons_credits`) — Learning is not on for the organization.\n- `FORBIDDEN` — the token's user is not an active member of the organization, or lacks the Lessons permission the operation needs.\n",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/LearningError"
+            },
+            "examples": {
+              "org_wide_token_required": {
+                "summary": "Event-restricted key",
+                "value": {
+                  "error": "ORG_WIDE_TOKEN_REQUIRED",
+                  "message": "The Learning workspace covers every event and learner in the organization, so this API key (restricted to particular events) cannot use it. Use a key without an event restriction."
+                }
+              },
+              "scope_required": {
+                "summary": "Token lacks the write scope",
+                "value": {
+                  "error": "SCOPE_REQUIRED",
+                  "message": "This operation requires the 'write:learning' scope."
+                }
+              },
+              "feature_off": {
+                "summary": "Learning is off",
+                "value": {
+                  "status": 403,
+                  "success": false,
+                  "message": "Feature 'lessons_credits' is not enabled for this organization",
+                  "name": "FeatureNotEnabledError",
+                  "code": "FEATURE_NOT_ENABLED",
+                  "feature": "lessons_credits"
+                }
+              }
+            }
+          }
+        }
+      },
+      "LearningTooManyRequests": {
+        "description": "- The token's request limit (100 requests per 15 minutes per bucket by default — see [Rate Limiting](/rate-limiting)). Wait `Retry-After` seconds.\n- `QUOTA_EXCEEDED` (writes) — the token's daily write quota (10,000 a day). Resets at midnight UTC.\n",
+        "headers": {
+          "Retry-After": {
+            "description": "Seconds to wait before retrying.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/LearningError"
             }
           }
         }

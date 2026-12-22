@@ -916,7 +916,7 @@
       "get": {
         "operationId": "learning-get-accreditor-reporting",
         "summary": "Read ACCME PARS or CPE Monitor reporting",
-        "description": "The reporting queue for one accreditor, export only. `kind` is `pars` (ACCME PARS) or `cpe_monitor` (NABP CPE Monitor). Returns what the screen shows: how it works (`explain`, `why_not_live`, `where`), the setup (provider id and a number per course), the courses that award this credit, a `summary` and every live claim as a row that is `ready`, `missing` (with `problems` saying what) or `reported`. For `cpe_monitor` each row also carries the learner's `pharmacy_role`, the course's `uan` for that role, `activity_type`, `format` (`live`, `home_study` or `blended`, from the UAN's letter) and the 60-day deadline: `due_at`, `days_left` and `deadline` (`ok`, `due_soon` at 14 days or fewer, `overdue`; `null` once reported). Nothing is sent to ACCME or NABP at any point: you download the file and upload it yourself. Reads only. Requires `read:learning`; refused for a key restricted to particular events. Also at `GET /v1/learning/workspace/reporting/accreditors/{kind}`.",
+        "description": "The reporting queue for one accreditor. `kind` is `pars` (ACCME PARS) or `cpe_monitor` (NABP CPE Monitor). Returns what the screen shows: how it works (`explain`, `why_not_live`, `where`), the setup (provider id and a number per course, session or event), what awards this credit, a `summary` and the rows. A row is `ready`, `missing` (with `problems` saying what), `rejected` (the body refused it, with `rejection.message`), `reported`, `to_delete` (reported, then the credit was reversed; the next file removes it) or `unknown` (sent, and no certain answer came: treat it as neither accepted nor refused; see Settle). For `pars` a row is one learner's record on one activity and can cover several claims (`claim_ids`). For `cpe_monitor` each row also carries the learner's `pharmacy_role`, the course's `uan` for that role, `activity_type`, `format` (`live`, `home_study` or `blended`, from the UAN's letter) and the 60-day deadline: `due_at`, `days_left` and `deadline` (`ok`, `due_soon` at 14 days or fewer, `overdue`; `null` once reported). Nothing is sent to ACCME: you download the file and upload it yourself. Reads only. Requires `read:learning`; refused for a key restricted to particular events. Also at `GET /v1/learning/workspace/reporting/accreditors/{kind}`.",
         "tags": [
           "Learning workspace"
         ],
@@ -967,7 +967,7 @@
       "put": {
         "operationId": "learning-set-accreditor-reporting",
         "summary": "Set up ACCME PARS or CPE Monitor reporting",
-        "description": "Saves the provider id and the numbers each course reports under. Course numbers merge: a course you leave out is unchanged, and `null` or an empty string clears one. Each value is checked against the accreditor's format (for CPE Monitor a pharmacist UAN ends `-P`, a technician UAN ends `-T`). `courses` also sets, for CPE Monitor only, a course's `technician_uan` and its ACPE `activity_type` (`knowledge`, `application` or `certificate`); `courses[id].uan` is the same setting as `courseNumbers[id]`. At most 500 courses per call, all from your organization. No credentials are taken, because nothing is sent. Answers `{ setup }`, the same shape as `setup` when reading. Requires `write:learning`; refused for a key restricted to particular events. Also at `PUT /v1/learning/workspace/reporting/accreditors/{kind}`.",
+        "description": "Saves the provider id and the numbers each course reports under. Course numbers merge: a course you leave out is unchanged, and `null` or an empty string clears one. Each value is checked against the accreditor's format (for CPE Monitor a pharmacist UAN ends `-P`, a technician UAN ends `-T`). `courses` also sets, for CPE Monitor only, a course's `technician_uan` and its ACPE `activity_type` (`knowledge`, `application` or `certificate`); `courses[id].uan` is the same setting as `courseNumbers[id]`. For `pars`, `providerName`, `domain` and `activities` hold what ACCME's activity file asks for. A key is a course id, a session id or `event:<event id>`. At most 500 per call, all from your organization. Answers `{ setup }`, the same shape as `setup` when reading. Requires `write:learning`; refused for a key restricted to particular events. Also at `PUT /v1/learning/workspace/reporting/accreditors/{kind}`.",
         "tags": [
           "Learning workspace"
         ],
@@ -997,10 +997,34 @@
                   },
                   "courseNumbers": {
                     "type": "object",
-                    "description": "Course id to PARS activity id or pharmacist UAN. `null` or an empty string clears one.",
+                    "description": "Course id, session id or `event:<event id>` to PARS activity id or pharmacist UAN. `null` or an empty string clears one.",
                     "additionalProperties": {
                       "type": [
                         "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "providerName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "`pars` only. The provider name as ACCME has it."
+                  },
+                  "domain": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "`pars` only. The provider's own web domain, such as `example.org`. It is part of every credit id in the file."
+                  },
+                  "activities": {
+                    "type": "object",
+                    "description": "`pars` only. Course id, session id or `event:<event id>` to that activity's details: `title`, `description`, `url`, `format`, `delivery`, `start_date`, `end_date`, `credits`, `location`, `sponsorship`, `joint_providers`, `commercial_support`, `moc_registrations`, `credit_claim_date`, `rems`, `public_listing`, `fee`, `registration`, `mips`, `learner_counts`. Given fields replace the saved ones, `null` clears one, and `null` for the key removes that activity's details. The choices are in `setup.options` when you read.",
+                    "additionalProperties": {
+                      "type": [
+                        "object",
                         "null"
                       ]
                     }
@@ -1102,7 +1126,7 @@
       "get": {
         "operationId": "learning-download-accreditor-file",
         "summary": "Download the ACCME PARS or CPE Monitor upload file",
-        "description": "The CSV you upload to ACCME PARS or CPE Monitor yourself: `ready` rows only, every field checked. For `cpe_monitor` it is ACPE's CPE Monitor upload layout: the columns Action (`I`), NABP_ePID, DOB (MMDD), ACPE_UAN and Date_Of_Participation (MM/DD/YYYY), named `ZZZZ_ToACPE_YYYY_MM_DD_HHmm.csv` in `Content-Disposition`. The `X-Report-Rows` response header says how many rows the file holds. Downloading does not mark anything reported, and nothing is sent to ACCME, ACPE or NABP. Requires `read:learning`; refused for a key restricted to particular events. Also at `GET /v1/learning/workspace/reporting/accreditors/{kind}/file`.",
+        "description": "The file you upload to ACCME PARS or CPE Monitor yourself: `ready` rows (and refused ones, which are complete), every field checked, plus the removals for `to_delete` rows. For `pars`, name the `file` and the `format`: `learners`, `activities` or `rems`, as `xml` or `xlsx`, in ACCME's published layouts, in parts when it is over ACCME's size limit. With none of `file`, `format` and `part`, `pars` answers the CSV it answered before December 22, 2026; PARS does not take that layout and it has no removals, so always name a format. For `cpe_monitor` it is ACPE's CPE Monitor upload layout, a CSV: the columns Action (`I`, or `D` to remove), NABP_ePID, DOB (MMDD), ACPE_UAN and Date_Of_Participation (MM/DD/YYYY), named `ZZZZ_ToACPE_YYYY_MM_DD_HHmm.csv` in `Content-Disposition`. The `X-Report-Rows` response header says how many rows the file holds. Downloading does not mark anything reported, and nothing is sent to ACCME, ACPE or NABP. Requires `read:learning`; refused for a key restricted to particular events. Also at `GET /v1/learning/workspace/reporting/accreditors/{kind}/file`.",
         "tags": [
           "Learning workspace"
         ],
@@ -1112,14 +1136,60 @@
           },
           {
             "$ref": "#/components/parameters/LearningAccreditorKind"
+          },
+          {
+            "name": "file",
+            "in": "query",
+            "description": "`pars` only.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "learners",
+                "activities",
+                "rems"
+              ]
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "description": "`pars` only.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xml",
+                "xlsx"
+              ]
+            }
+          },
+          {
+            "name": "part",
+            "in": "query",
+            "description": "`pars` only. Which part, from 1. `X-Report-Parts` says how many there are.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "The CSV file, as an attachment.",
+            "description": "The file, as an attachment.",
             "headers": {
               "X-Report-Rows": {
                 "description": "How many rows the file holds.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Report-Total": {
+                "description": "How many rows all parts hold together.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Report-Parts": {
+                "description": "How many parts the file is in.",
                 "schema": {
                   "type": "string"
                 }
@@ -1129,6 +1199,17 @@
               "text/csv": {
                 "schema": {
                   "type": "string"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -1155,7 +1236,7 @@
       "post": {
         "operationId": "learning-mark-accreditor-reported",
         "summary": "Mark claims reported to ACCME PARS or CPE Monitor",
-        "description": "Records that you uploaded these claims to the accreditor, after you uploaded the file there. Nothing is sent to ACCME or NABP by this call. Only `ready` rows (the ones in the file) can be marked; a claim already reported is left as it is and counted in `already`. If any claim is not in the file the whole call is refused with `400`. Set the provider first with Set up reporting. Requires `write:learning`; refused for a key restricted to particular events. Also at `POST /v1/learning/workspace/reporting/accreditors/{kind}/reported`.",
+        "description": "Records that you uploaded these claims to the accreditor, after you uploaded the file there. Nothing is sent to ACCME or NABP by this call. Only rows in the file can be marked; marking a `to_delete` row says its removal is done. For `pars`, send every id in the row's `claim_ids`, and use `list` and `action` when you uploaded only the REMS file, only the additions or only the removals. With neither `list` nor `action`, `pars` also marks single claims from the earlier CSV. A claim already reported is left as it is and counted in `already`. If any claim is not in the file the whole call is refused with `400`. Set the provider first with Set up reporting. Requires `write:learning`; refused for a key restricted to particular events. Also at `POST /v1/learning/workspace/reporting/accreditors/{kind}/reported`.",
         "tags": [
           "Learning workspace"
         ],
@@ -1188,6 +1269,22 @@
                       "format": "uuid"
                     },
                     "description": "The `claim_id` of each row you uploaded."
+                  },
+                  "list": {
+                    "type": "string",
+                    "enum": [
+                      "learners",
+                      "rems"
+                    ],
+                    "description": "`pars` only. Which file you uploaded. Default `learners`."
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "add",
+                      "delete"
+                    ],
+                    "description": "`pars` only. Mark just the additions or just the removals."
                   }
                 }
               }
@@ -1245,7 +1342,7 @@
       "post": {
         "operationId": "learning-report-to-cpe-monitor",
         "summary": "Send ready ACPE credit to CPE Monitor",
-        "description": "Sends each ready ACPE claim, and each claim ACPE rejected earlier, to ACPE's CPE Monitor web service with the sign-in saved for the organization. `dryRun: true` only counts (`would_send`, `learners`). Counting and sending are included with Learning on every plan. Read `mode` in the answer: `export_only` means no ACPE sign-in is saved, so this was practice and nothing left Sessionboard; `test` means one call went to ACPE's test service with ACPE's sample learner and nothing was recorded; `live` means claims went to ACPE's production service and each one now holds ACPE's answer. A claim counts as reported only when ACPE answered Accepted. At most 100 claims a call; `remaining` is what is left. Sending waits for a person's OK (`202 needs_approval`), because it sends learners' NABP e-Profile IDs and birth month and day. `409 cpe_monitor_run_in_progress` while another send is running for the organization; `503 cpe_monitor_lock_unavailable` when a send can't be made safe to run. Requires `write:learning`. Also at `POST /v1/learning/workspace/reporting/accreditors/cpe_monitor/submit`.",
+        "description": "Sends each ready ACPE claim, and each claim ACPE rejected earlier, to ACPE's CPE Monitor web service with the sign-in saved for the organization. `dryRun: true` only counts (`would_send`, `learners`). Counting and sending are included with Learning on every plan. Read `mode` in the answer: `export_only` means no ACPE sign-in is saved, so this was practice and nothing left Sessionboard; `test` means one call went to ACPE's test service with ACPE's sample learner and nothing was recorded; `live` means claims went to ACPE's production service and each one now holds ACPE's answer. A claim counts as reported only when ACPE answered Accepted. `unknown` lists claims that may have reached ACPE without a certain answer: they are not sent again until a person settles them. Credit reversed since it was reported goes as a removal (`deletes`). At most 100 claims a call; `remaining` is what is left. Sending waits for a person's OK (`202 needs_approval`), because it sends learners' NABP e-Profile IDs and birth month and day. `409 cpe_monitor_run_in_progress` while another send is running for the organization; `503 cpe_monitor_lock_unavailable` when a send can't be made safe to run. Requires `write:learning`. Also at `POST /v1/learning/workspace/reporting/accreditors/cpe_monitor/submit`.",
         "tags": [
           "Learning workspace"
         ],
@@ -1273,7 +1370,385 @@
         },
         "responses": {
           "200": {
-            "description": "A count or a send: `mode`, `would_send`, `learners`, `sent`, `accepted`, `rejected`, `remaining`.",
+            "description": "A count or a send: `mode`, `would_send`, `learners`, `sent`, `accepted`, `rejected`, `unknown`, `deletes`, `remaining`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "payload": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "$ref": "#/components/responses/LearningNeedsApproval"
+          },
+          "400": {
+            "$ref": "#/components/responses/LearningBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/LearningUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/LearningWorkspaceForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/LearningOrgNotFound"
+          },
+          "423": {
+            "$ref": "#/components/responses/LearningAssistantsPaused"
+          },
+          "429": {
+            "$ref": "#/components/responses/LearningTooManyRequests"
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/learning/workspace/reporting/attention": {
+      "get": {
+        "operationId": "learning-get-credit-reporting-attention",
+        "summary": "List credit reporting that needs attention",
+        "description": "Credit that can't be reported as it is, across CE Broker, CPE Monitor and ACCME PARS, with what is wrong and what to do. `kind` is `missing` (something has to be filled in), `rejected` (the body refused it), `unknown` (sent, and no certain answer came) or `reversed` (reported, then the credit was reversed, so the body still has it). A body that isn't set up has no items. `due_at` is set only where the body publishes a deadline: 60 days after completion for CPE Monitor, and for PARS the last day it takes that year's completions (March 31, two years after the year of completion). Reads only. Requires `read:learning`; refused for a key restricted to particular events. Also at `GET /v1/learning/workspace/reporting/attention`.",
+        "tags": [
+          "Learning workspace"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LearningOrgId"
+          },
+          {
+            "name": "body",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ce_broker",
+                "cpe_monitor",
+                "pars"
+              ]
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "unknown",
+                "rejected",
+                "reversed",
+                "missing"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "payload": {
+                      "$ref": "#/components/schemas/LearningCreditAttention"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/LearningBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/LearningUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/LearningWorkspaceForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/LearningOrgNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/LearningTooManyRequests"
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/learning/workspace/reporting/ce-broker/resolve": {
+      "post": {
+        "operationId": "learning-settle-ce-broker",
+        "summary": "Settle credit CE Broker never clearly answered",
+        "description": "For credit whose status is `unknown`: it was sent to CE Broker and no certain answer came back, so Sessionboard does not send it again. Look in CE Broker first, then say what you found. Nothing is sent by this call. `accepted` means the credit is there, so it counts as reported; `not_received` means it isn't, so it can be sent again. For credit that is `reversed`, `removed` means you took it out in CE Broker, which publishes no way to remove one by file. The wrong answer can report a credit twice, or never. If any claim can't take that answer the whole call is refused with `400`. From an assistant it waits for a person's OK (`202 needs_approval`). Requires `write:learning`; refused for a key restricted to particular events. Also at `POST /v1/learning/workspace/reporting/ce-broker/resolve`.",
+        "tags": [
+          "Learning workspace"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LearningOrgId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "claimIds",
+                  "outcome"
+                ],
+                "properties": {
+                  "claimIds": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "accepted",
+                      "not_received",
+                      "removed",
+                      "still_there"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Recorded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "payload": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "$ref": "#/components/responses/LearningNeedsApproval"
+          },
+          "400": {
+            "$ref": "#/components/responses/LearningBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/LearningUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/LearningWorkspaceForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/LearningOrgNotFound"
+          },
+          "423": {
+            "$ref": "#/components/responses/LearningAssistantsPaused"
+          },
+          "429": {
+            "$ref": "#/components/responses/LearningTooManyRequests"
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/learning/workspace/reporting/accreditors/cpe_monitor/resolve": {
+      "post": {
+        "operationId": "learning-settle-cpe-monitor",
+        "summary": "Settle credit CPE Monitor never clearly answered",
+        "description": "For credit whose status is `unknown`: it was sent to CPE Monitor and no certain answer came back, so Sessionboard does not send it again. Look in CPE Monitor first, then say what you found. Nothing is sent by this call. `accepted` means the credit is there, so it counts as reported; `not_received` means it isn't, so it can be sent again. For a removal, `removed` means the credit is no longer there and `still_there` means it is. The wrong answer can report a credit twice, or never. If any claim can't take that answer the whole call is refused with `400`. From an assistant it waits for a person's OK (`202 needs_approval`). Requires `write:learning`; refused for a key restricted to particular events. Also at `POST /v1/learning/workspace/reporting/accreditors/cpe_monitor/resolve`.",
+        "tags": [
+          "Learning workspace"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LearningOrgId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "claimIds",
+                  "outcome"
+                ],
+                "properties": {
+                  "claimIds": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "accepted",
+                      "not_received",
+                      "removed",
+                      "still_there"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Recorded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "payload": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "$ref": "#/components/responses/LearningNeedsApproval"
+          },
+          "400": {
+            "$ref": "#/components/responses/LearningBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/LearningUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/LearningWorkspaceForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/LearningOrgNotFound"
+          },
+          "423": {
+            "$ref": "#/components/responses/LearningAssistantsPaused"
+          },
+          "429": {
+            "$ref": "#/components/responses/LearningTooManyRequests"
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/learning/workspace/reporting/accreditors/pars/resolve": {
+      "post": {
+        "operationId": "learning-settle-pars",
+        "summary": "Settle credit ACCME PARS never clearly answered",
+        "description": "For credit whose status is `unknown`: it was sent to ACCME PARS and no certain answer came back, so Sessionboard does not send it again. Look in ACCME PARS first, then say what you found. Nothing is sent by this call. `accepted` means the credit is there, so it counts as reported; `not_received` means it isn't, so it can be sent again. For a removal, `removed` means the record is no longer there and `still_there` means it is. Sending to PARS isn't available yet, so no PARS record is `unknown` today. The wrong answer can report a credit twice, or never. If any claim can't take that answer the whole call is refused with `400`. From an assistant it waits for a person's OK (`202 needs_approval`). Requires `write:learning`; refused for a key restricted to particular events. Also at `POST /v1/learning/workspace/reporting/accreditors/pars/resolve`.",
+        "tags": [
+          "Learning workspace"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LearningOrgId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "claimIds",
+                  "outcome"
+                ],
+                "properties": {
+                  "claimIds": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "accepted",
+                      "not_received",
+                      "removed",
+                      "still_there"
+                    ]
+                  },
+                  "list": {
+                    "type": "string",
+                    "enum": [
+                      "learners",
+                      "rems"
+                    ],
+                    "description": "Which file the records are in. Default `learners`."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Recorded.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10624,9 +11099,31 @@
           "provider_hint": {
             "type": "string"
           },
+          "provider_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`pars` only."
+          },
+          "domain": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`pars` only."
+          },
+          "activities": {
+            "type": "object",
+            "description": "`pars` only. Activity key to its details."
+          },
+          "options": {
+            "type": "object",
+            "description": "`pars` only. The choices each activity field takes."
+          },
           "course_numbers": {
             "type": "object",
-            "description": "Course id to PARS activity id or pharmacist UAN.",
+            "description": "Course id, session id or `event:<event id>` to PARS activity id or pharmacist UAN.",
             "additionalProperties": {
               "type": "string"
             }
@@ -10675,6 +11172,189 @@
           }
         }
       },
+      "LearningCreditAttention": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string",
+                  "enum": [
+                    "ce_broker",
+                    "cpe_monitor",
+                    "pars"
+                  ]
+                },
+                "body_label": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "unknown",
+                    "rejected",
+                    "reversed",
+                    "missing"
+                  ]
+                },
+                "list": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "learners",
+                    "rems",
+                    null
+                  ],
+                  "description": "`pars` only."
+                },
+                "claim_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "person_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "activity_key": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "activity_kind": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "course",
+                    "session",
+                    "event",
+                    null
+                  ]
+                },
+                "activity_title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "completed_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "add",
+                    "delete"
+                  ]
+                },
+                "problems": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "type": "string"
+                      },
+                      "where": {
+                        "type": "string",
+                        "enum": [
+                          "learner",
+                          "activity",
+                          "setup",
+                          "body"
+                        ],
+                        "description": "Where it is fixed."
+                      },
+                      "fix": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "due_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "counts": {
+            "type": "object",
+            "properties": {
+              "unknown": {
+                "type": "integer"
+              },
+              "rejected": {
+                "type": "integer"
+              },
+              "reversed": {
+                "type": "integer"
+              },
+              "missing": {
+                "type": "integer"
+              }
+            }
+          },
+          "bodies": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "body": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "set_up": {
+                  "type": "boolean"
+                },
+                "total": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
       "LearningAccreditorReport": {
         "type": "object",
         "properties": {
@@ -10691,15 +11371,18 @@
           "mode": {
             "type": "string",
             "enum": [
-              "export_only"
-            ]
+              "export_only",
+              "test",
+              "live"
+            ],
+            "description": "`pars` is always `export_only`. `test` and `live` are CPE Monitor with an ACPE sign-in saved."
           },
           "explain": {
             "type": "string"
           },
           "live_submission": {
             "type": "boolean",
-            "description": "Always `false`. Nothing is sent to the accreditor."
+            "description": "Always `false` for `pars`."
           },
           "why_not_live": {
             "type": "string"
@@ -10726,6 +11409,18 @@
               "reported": {
                 "type": "integer"
               },
+              "rejected": {
+                "type": "integer",
+                "description": "Refused by the body."
+              },
+              "to_delete": {
+                "type": "integer",
+                "description": "Reported, then reversed."
+              },
+              "unknown": {
+                "type": "integer",
+                "description": "Sent, with no certain answer."
+              },
               "overdue": {
                 "type": "integer",
                 "description": "Rows past the 60-day deadline."
@@ -10736,6 +11431,17 @@
               }
             }
           },
+          "files": {
+            "type": "object",
+            "description": "`pars` only. Rows and parts of each file, by file and format."
+          },
+          "rems": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "`pars` only. The REMS file's `summary` and `rows`, when an activity is a REMS activity."
+          },
           "courses": {
             "type": "array",
             "items": {
@@ -10743,7 +11449,7 @@
               "properties": {
                 "id": {
                   "type": "string",
-                  "format": "uuid"
+                  "description": "A course id, a session id or `event:<event id>`."
                 },
                 "title": {
                   "type": "string"
@@ -10781,6 +11487,25 @@
                   "type": "string",
                   "format": "uuid"
                 },
+                "row_id": {
+                  "type": "string",
+                  "description": "`pars` only. The record."
+                },
+                "claim_ids": {
+                  "type": "array",
+                  "description": "`pars` only. Every claim the record covers.",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "add",
+                    "delete"
+                  ]
+                },
                 "person_id": {
                   "type": "string",
                   "format": "uuid"
@@ -10813,7 +11538,10 @@
                   ]
                 },
                 "lesson_id": {
-                  "type": "string",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
                   "format": "uuid"
                 },
                 "course_title": {
@@ -10849,7 +11577,10 @@
                   "enum": [
                     "ready",
                     "missing",
-                    "reported"
+                    "rejected",
+                    "reported",
+                    "to_delete",
+                    "unknown"
                   ]
                 },
                 "reported_at": {

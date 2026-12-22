@@ -19,6 +19,25 @@ The Sessionboard public API lets you read and write event data programmatically.
 
 ## December 2026
 
+### December 22 — Credit: claims, webhooks and reporting
+
+**Added.**
+- `GET /v1/organization/{orgId}/credit-claims` and `GET …/credit-claims/{claimId}` (scope `read:learning`, listed on the key by name): every credit your organization gave on events, sessions and courses, one row each, reversals included. Page with `cursor`; keep a copy in sync with `updated_since` and `status=all`.
+- Webhooks `credit.claimed`, `credit.reversed` and `credit.certificate_issued`. Endpoints that already existed do not receive them until you turn them on. See [Webhooks](/api/webhooks).
+- `GET …/learning/workspace/reporting/attention`: credit that can't be reported as it is, across CE Broker, CPE Monitor and ACCME PARS, with the reason and the fix.
+- `POST …/reporting/ce-broker/resolve`, `…/accreditors/cpe_monitor/resolve` and `…/accreditors/pars/resolve`: say what you found for credit that was sent and never clearly answered.
+- `GET …/reporting/accreditors/pars/file` takes `file` (`learners`, `activities`, `rems`), `format` (`xml`, `xlsx`) and `part`, for files in ACCME's published layouts. A call with none of the three still answers the earlier CSV, which PARS does not take, so name a format.
+- `PUT …/reporting/accreditors/pars` takes `providerName`, `domain` and `activities`. `POST …/reported` takes `list` and `action`.
+- MCP: `list_credit_claims`, `credit_needing_attention` and `settle_credit_report`.
+
+**Changed.**
+- Reporting rows can also be `rejected`, `to_delete` (reported, then reversed) or `unknown` (sent, with no certain answer). Treat a status you don't know as not reported.
+- Sending to CPE Monitor no longer sends a claim again after a timeout. The answer lists it in `unknown`.
+- A PARS row is `ready` only when it has everything ACCME's learner file requires, so some rows that were `ready` are now `missing`. A PARS row can cover several claims: read `claim_ids`.
+- The CPE Monitor file also holds removals (`D` in **Action**) for credit reversed after it was reported.
+
+None of this has been run against ACCME, CE Broker or ACPE yet.
+
 ### December 22 — Assignments: filter by acceptance response
 
 **Added.**
