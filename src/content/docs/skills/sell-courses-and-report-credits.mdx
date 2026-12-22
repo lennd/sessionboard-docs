@@ -18,7 +18,7 @@ Courses priced, discounted and described on your Learning Site, sales at a glanc
 2. Tell it a price, member price, coupon, course description or watch requirement; it shows the change, and you approve it in Sessionboard.
 3. It can mark members and keep learners' license numbers, and refund an order or end access only when you ask for that order.
 4. It checks your CE Broker report and says what is missing, then exports the upload file for CE Broker's portal.
-5. On Enterprise it counts what would be sent and, on your OK, sends it after you approve in Sessionboard. Until a real CE Broker account is connected, this runs as practice and nothing leaves Sessionboard.
+5. It counts what would be sent and, on your OK, sends it after you approve in Sessionboard. Until a real CE Broker account is connected, this runs as practice and nothing leaves Sessionboard.
 
 ## Where it stops for you
 
@@ -58,6 +58,8 @@ These wait for a person to approve them in Sessionboard, even after you say yes 
 
 - `export_ce_broker_report`: Export CE Broker report (reads)
 - `manage_coupon`: Manage coupon (changes data)
+- `manage_learning_pass`: Manage learning passes (changes data)
+- `manage_seat_group`: Manage group seats (changes data)
 - `read_ce_broker_report`: Read CE Broker report (reads)
 - `read_course_page`: Read a course's public page (reads)
 - `read_course_selling`: Read course selling (reads)
@@ -66,9 +68,11 @@ These wait for a person to approve them in Sessionboard, even after you say yes 
 - `refund_course_order`: Refund course order (changes data)
 - `remove_course_access`: Remove course access (changes data)
 - `report_to_ce_broker`: Report to CE Broker (changes data)
+- `set_bundle_price`: Set bundle price (changes data)
+- `set_course_access`: Set course access rules (changes data)
 - `set_course_description`: Set a course's description (changes data)
 - `set_course_price`: Set course price (changes data)
-- `set_course_watch_requirement`: Require watching before completion (changes data)
+- `set_course_watch_requirement`: Set how learners must watch a course's videos (changes data)
 - `set_up_ce_broker`: Set up CE Broker (changes data)
 - `update_learner_profile`: Update learner profile (changes data)
 
@@ -121,6 +125,9 @@ Use this when someone wants to sell courses on their Learning Site and report ea
 2. **Price a course.**
    **Pause:** "Set <course> to $<price>, members $<member price>, in <currency>?"
    `set_course_price { course_id, amount_cents, member_amount_cents?, currency? }` (USD default; CAD, EUR, GBP, AUD). Members are learners marked members or linked to the association management system. Coupons come off after the member price.
+   Bundles (several courses sold as one): `read_course_selling { view: "bundles" }`, then **Pause:** "Set <bundle> to $<price>, members $<member price>?" and `set_bundle_price { bundle_id, amount_cents, member_amount_cents?, currency? }`.
+   Passes (one price, many courses, N days; included with Learning): `manage_learning_pass { action: "list" }`, then **Pause:** "Create <title>: <all courses | these courses> for <days> days at $<price>, members $<member price>?" and `manage_learning_pass { action: "create", title, valid_days, scope, course_ids?, amount_cents, member_amount_cents? }`.
+   Group seats (an employer buys N seats): `manage_seat_group { action: "create", name, target_kind, target_id, seats, manager_email? }`, then `assign { group_id, emails }`; `release` takes a seat back for someone else.
 3. **Coupons.** `read_course_selling { view: "coupons", archived? }` shows each code, amount, courses, dates, uses and state.
    **Pause:** show the code, percent or amount off, which courses (empty = every course), start and end, and use limit.
    Create: `manage_coupon { action: "create", code, kind: "percent" | "amount", amount, currency?, course_ids?, starts_at?, ends_at?, max_uses? }`. Change: `{ action: "update", coupon_id, ... }`. Stop now: `{ action: "archive", coupon_id }`. Bring back: `{ action: "restore", coupon_id }`.
@@ -140,7 +147,7 @@ Use this when someone wants to sell courses on their Learning Site and report ea
 9. **CE Broker report.** `read_ce_broker_report`: setup, `mode`, credited courses with CE Broker course numbers, and every credit's status (ready, missing, missing_license, failed, reported). Say what is missing in words.
    - **Set up** (after a yes): `set_up_ce_broker { provider_number?, default_profession?, course_numbers? }` (`course_numbers` maps a course id to its CE Broker number; `null` removes one).
    - **Export** (every plan): `export_ce_broker_report { format? }`. `xml` (default) is CE Broker's upload format with the ready rows; `csv` lists every row with its status. Hand over the file and say the person uploads the XML in CE Broker's provider portal, or downloads the same file under Credits › CE Broker reporting.
-   - **Send** (Enterprise only): first `report_to_ce_broker { dry_run: true }` and say how many would go.
+   - **Send**: first `report_to_ce_broker { dry_run: true }` and say how many would go.
      **Pause:** "Send <n> learners' names and license numbers to CE Broker?" (In practice mode: "This is practice; nothing will leave Sessionboard.")
      On yes: `report_to_ce_broker { dry_run: false }`. It answers `needs_approval`: give the URL and stop. After a person approves, report `sent`, `accepted` and each `rejected` row with its message.
 
@@ -148,7 +155,6 @@ Use this when someone wants to sell courses on their Learning Site and report ea
 
 - **403 "Forbidden … needs the read:learning / write:learning scopes … and a user with the Lessons permission"**: the person reconnects or asks an admin.
 - **403 on a refund or removing access**: the person lacks the plan-and-billing permission. Say so; an organization admin can do it.
-- **403 `enterprise_only` from `report_to_ce_broker`**: sending is Sessionboard Enterprise. Use `export_ce_broker_report` and hand over the file. Nothing changed.
 - **400 from `refund_course_order`**: the order charged nothing (use `remove_course_access`) or is already refunded.
 - **400 from `export_ce_broker_report`**: nothing is ready or there is no provider number. Say which.
 - **"code, kind and amount are required" / "coupon_id is required"**: supply them; nothing changed.
@@ -160,7 +166,7 @@ Use this when someone wants to sell courses on their Learning Site and report ea
 - Make a partial refund. Refunds are in full.
 - Set or grant credit, or edit a course's credit amount.
 - Report to CE Broker for real while the organization has no real CE Broker provider account (practice mode only).
-- Report to boards other than CE Broker (for example PARS or CPE Monitor).
+- Report to boards other than CE Broker with this skill. ACCME PARS is a file a person uploads, and ACPE's CPE Monitor has its own send tool, which works only after a person has saved the organization's ACPE web service sign-in in Sessionboard.
 - Upload a cover image for the course page.
 
 ## Tools used
@@ -168,6 +174,10 @@ Use this when someone wants to sell courses on their Learning Site and report ea
 - `read_learning_workspace` — courses with their prices (read)
 - `read_course_selling` — coupons, sales and payment status (read)
 - `set_course_price` — a course's price and member price; waits for a person's OK (write)
+- `set_bundle_price` — a Store bundle's price and member price; waits for a person's OK (write)
+- `manage_learning_pass` — passes: list, create, price, give, archive; waits for a person's OK (write)
+- `manage_seat_group` — group seats: list, get, create, assign, release; waits for a person's OK (write)
+- `set_course_access` — who sees a course, its enrollment window, days to finish and courses to finish first (write)
 - `manage_coupon` — create, update, stop or restore a coupon; waits for a person's OK (write)
 - `read_course_page` — a course's public page and draft description (read)
 - `set_course_description` — the description on the course page; waits for a person's OK (write)
@@ -179,7 +189,7 @@ Use this when someone wants to sell courses on their Learning Site and report ea
 - `read_ce_broker_report` — setup, mode and every credit's reporting status (read)
 - `set_up_ce_broker` — provider number, default profession, course numbers; waits for a person's OK (write)
 - `export_ce_broker_report` — the roster file as XML or CSV (read)
-- `report_to_ce_broker` — dry run, then send ready credit; Enterprise only, waits for a person's OK (sends)
+- `report_to_ce_broker` — dry run, then send ready credit; waits for a person's OK (sends)
 ~~~~
 
 </div>
