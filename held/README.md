@@ -12,6 +12,7 @@ then move the section into the live article and delete it here.
 | --- | --- | --- |
 | `posters-not-yet-live.md` | Brand kit inheritance for the poster hall; the Opens/Closes window; the poster studio; real session filters on the Content tab | `node scripts/release-status.mjs --dry-run`, or compare each PR's merge commit against the latest successful `publish-prod-us-legacy.yml` run |
 | `product-call-features-not-yet-live.md` | SB-12061 quiz check-in switch leaving the super-user gate | `git grep -n isSuperUser` on the files named in the held file |
+| `awards-ceremony-session-not-yet-live.md` | SB-11196 Ceremony session card leaving the super-user gate | `git grep -n CeremonySessionCard` in web-ui-v2 and check it is no longer wrapped in `isSuperUser` |
 | `self-serve/sessionboard-awards/` | self-serve products back online (sessionboard-tam docs/self-serve-offline.md) | `ls held/self-serve/sessionboard-awards`; restore with `git mv held/self-serve/sessionboard-awards src/content/docs/` |
 | `self-serve/sessionboard-crm/` | self-serve products back online (sessionboard-tam docs/self-serve-offline.md) | `ls held/self-serve/sessionboard-crm`; restore with `git mv held/self-serve/sessionboard-crm src/content/docs/` |
 | `self-serve/sessionboard-learning/` | self-serve products back online (sessionboard-tam docs/self-serve-offline.md) | `ls held/self-serve/sessionboard-learning`; restore with `git mv held/self-serve/sessionboard-learning src/content/docs/` |

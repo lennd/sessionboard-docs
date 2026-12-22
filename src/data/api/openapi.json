@@ -192,6 +192,10 @@
     {
       "name": "Peer Recognition",
       "description": "Early access. Peer Recognition and the Pathways Network on a Platform Awards program: settings, the people on the peer-nominated list, seconds, who nominated whom, the map, moderation, growth, the sign-in wall and discussions (topics, moderation, the supervised community manager inbox and the weekly digest preview). Paths start at `/v1/organization/{orgId}/awards/programs/{programId}/recognition`. Reads need `read:awards`, writes `write:awards`. Off for every organization until Sessionboard turns it on; turning it on through the API returns `403 staff_only`."
+    },
+    {
+      "name": "Sites",
+      "description": "Build and edit a product's Site by API or chat: the Marketing event page, a Learning Site, an Awards Site. Every edit lands in the Site's draft; nothing goes live until you publish with the person's OK, and every publish is a version you can restore. Organization-level: paths start at `/v1/organization/{orgId}/sites`, and the same operations are served under `/v1/sites` with the organization taken from the token. Reads need `read:sites` or the Site's product scope (`read:marketing`, `read:learning`, `read:awards`); writes need the matching `write:` scope. The signed-in person's own access to the Site applies too.\n"
     }
   ],
   "paths": {
@@ -5173,6 +5177,14 @@
                   },
                   "description": {
                     "type": "string"
+                  },
+                  "time_blocks": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "description": "Replaces the draft's blocks: time the Scheduler must leave free (lunch, breaks, a held room). Blocks stay on the draft; committing never adds them to the live agenda. Send `[]` to remove them all.",
+                    "items": {
+                      "$ref": "#/components/schemas/AgendaDraftBlock"
+                    }
                   }
                 }
               }
@@ -5189,6 +5201,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "A block is malformed or names a room outside the event (`VALIDATION_ERROR`)."
           },
           "401": {
             "description": "Unauthorized"
@@ -5318,6 +5333,103 @@
           },
           "403": {
             "description": "Missing write:events scope"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/agenda-drafts/{draftId}/brief": {
+      "post": {
+        "operationId": "read-agenda-draft-brief",
+        "summary": "Read a brief into draft settings",
+        "description": "Reads a short brief (for example \"Nine to five. Lunch from noon to 1 in every room. Workshops in the morning.\") into the draft's day window, format durations, scheduling rules and blocks. The answer is a list of lines, each one change you can switch off; anything that could not be set comes back as a `not_set` line. Send `lines` (with the ones you keep `enabled: true`) and `apply: true` to save them to the draft. The Scheduler places sessions only when the draft is generated. Requires the `write:events` scope.",
+        "tags": [
+          "Agenda Planning"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "draftId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "brief": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "The brief to read. Send this or `lines`."
+                  },
+                  "lines": {
+                    "type": "array",
+                    "description": "Lines from an earlier read, to apply.",
+                    "items": {
+                      "$ref": "#/components/schemas/AgendaDraftBriefLine"
+                    }
+                  },
+                  "apply": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Save the enabled lines to the draft."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The reading, and whether it was saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AgendaDraftBriefLine"
+                      }
+                    },
+                    "draft_patch": {
+                      "type": "object",
+                      "description": "The draft fields the enabled lines set."
+                    },
+                    "applied": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Empty or too-long brief, or the brief could not be read (`VALIDATION_ERROR`)."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing write:events scope"
+          },
+          "404": {
+            "description": "Draft not found"
           }
         }
       }
@@ -14864,6 +14976,106 @@
         }
       }
     },
+    "/v1/event/{eventId}/embeds/refresh": {
+      "post": {
+        "operationId": "refresh-event-embeds",
+        "summary": "Refresh an event's website embeds",
+        "description": "Makes every website embed of the event (speaker wall, agenda, schedule, sessions) rebuild from the latest data on its next view. Requires the `write:sessions` scope.\n\nYou rarely need this: creating, updating or deleting sessions, and updating contacts, fields or assignments through this API, refresh the event's embeds on their own. Changes appear on the embed's next view once its rebuild finishes, usually within a minute. A large program keeps showing its last copy while it rebuilds, so visitors never see an empty embed.\n\nCalling this again while a refresh is under way is harmless: it starts no extra work.\n",
+        "tags": [
+          "Session Writes"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The event ID."
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Refresh started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbedRefresh"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing write:sessions scope"
+          },
+          "404": {
+            "description": "Event or embed not found in your organization"
+          },
+          "429": {
+            "description": "Rate limit or daily quota exceeded"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/embeds/{embedId}/refresh": {
+      "post": {
+        "operationId": "refresh-event-embed",
+        "summary": "Refresh one website embed",
+        "description": "Same as refreshing every embed of the event, for one embed. Requires the `write:sessions` scope.",
+        "tags": [
+          "Session Writes"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The event ID."
+          },
+          {
+            "name": "embedId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The embed ID (the id in the embed's snippet)."
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Refresh started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbedRefresh"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing write:sessions scope"
+          },
+          "404": {
+            "description": "Event or embed not found in your organization"
+          },
+          "429": {
+            "description": "Rate limit or daily quota exceeded"
+          }
+        }
+      }
+    },
     "/v1/event/{eventId}/contacts/create": {
       "post": {
         "operationId": "create-contact",
@@ -19551,6 +19763,314 @@
         }
       }
     },
+    "/v1/organization/{orgId}/contracts/stats": {
+      "get": {
+        "operationId": "contract-stats",
+        "summary": "Count contracts",
+        "description": "The Contracts dashboard counts. They use the same filters as the contracts list, so a\ncount equals the number of contracts the list returns for those filters.\n\n- `status_counts`: contracts per status. It applies every filter except `status` and\n  `missing_signature`, so each status keeps its own total.\n- `missing_signature`: sent or delivered, not signed yet.\n- `overdue`: missing a signature and sent more than `overdue_days` days ago (default 14).\n- `total`, `by_event` and `by_template` (top 20 each) apply every filter.\n\nNeeds `read:contracts` (opt-in) and an organization-wide key.\n",
+        "tags": [
+          "Contracts"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ContractsOrgId"
+          },
+          {
+            "name": "event_id",
+            "in": "query",
+            "description": "An event id, or `none` for contracts with no event.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Comma list of statuses (`created`, `sent`, `delivered`, `completed`, `executed`, `declined`, `voided`).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "missing_signature",
+            "in": "query",
+            "description": "`true` for contracts out for signature (sent or delivered).",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "template_id",
+            "in": "query",
+            "description": "A Sessionboard e-sign or Docusign template id.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subject_type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "contact",
+                "account"
+              ]
+            }
+          },
+          {
+            "name": "overdue_days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365,
+              "default": 14
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The counts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer"
+                        },
+                        "status_counts": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "integer"
+                          }
+                        },
+                        "missing_signature": {
+                          "type": "integer"
+                        },
+                        "overdue": {
+                          "type": "integer"
+                        },
+                        "overdue_days": {
+                          "type": "integer"
+                        },
+                        "by_event": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "event_id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "total": {
+                                "type": "integer"
+                              },
+                              "missing_signature": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        },
+                        "by_template": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "template_id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "total": {
+                                "type": "integer"
+                              },
+                              "missing_signature": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "examples": {
+                  "summit": {
+                    "value": {
+                      "data": {
+                        "total": 42,
+                        "status_counts": {
+                          "sent": 9,
+                          "delivered": 4,
+                          "completed": 25,
+                          "declined": 2,
+                          "voided": 2
+                        },
+                        "missing_signature": 13,
+                        "overdue": 5,
+                        "overdue_days": 14,
+                        "by_event": [
+                          {
+                            "event_id": 1201,
+                            "name": "Northwind Health Summit 2027",
+                            "total": 42,
+                            "missing_signature": 13
+                          }
+                        ],
+                        "by_template": [
+                          {
+                            "template_id": "6f1c2d3e-0000-4000-8000-000000000001",
+                            "name": "Speaker agreement",
+                            "total": 30,
+                            "missing_signature": 9
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDATION_ERROR`: a filter is not valid."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing `read:contracts`, `FEATURE_NOT_ENABLED`, or `ORG_WIDE_TOKEN_REQUIRED`."
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/contracts/bulk-send": {
+      "post": {
+        "operationId": "bulk-send-contracts",
+        "summary": "Send a contract to many people",
+        "description": "Sends one Sessionboard e-sign template to many people of an event, as the API key's\nuser. Give either `recipients` (people or groups) or `pipeline_stage_id`, which sends to\neveryone in that speaker pipeline stage for the event. One send reaches up to 500.\n\nEach person gets the contract once. Anyone who already has this template for this event\n(and session) out for signature or signed is skipped, so repeating a call never sends\ntwice. Run it with `dry_run: true` first. A dry run returns the count, the people skipped\nand sample merged values, and sends nothing.\n\nNeeds `write:contracts` (opt-in) and an organization-wide key.\n",
+        "tags": [
+          "Contracts"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ContractsOrgId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "event_id",
+                  "template_id"
+                ],
+                "properties": {
+                  "event_id": {
+                    "type": "integer"
+                  },
+                  "template_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "A published Sessionboard e-sign template."
+                  },
+                  "recipients": {
+                    "type": "array",
+                    "maxItems": 500,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "subject_type",
+                        "subject_id"
+                      ],
+                      "properties": {
+                        "subject_type": {
+                          "type": "string",
+                          "enum": [
+                            "contact",
+                            "account"
+                          ]
+                        },
+                        "subject_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "session_id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "One contract per person per session."
+                        }
+                      }
+                    }
+                  },
+                  "pipeline_stage_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Instead of `recipients`, everyone in this speaker pipeline stage for the event."
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "email_subject": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "email_message": {
+                    "type": "string",
+                    "maxLength": 10000
+                  },
+                  "dry_run": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                }
+              },
+              "examples": {
+                "stage_preview": {
+                  "value": {
+                    "event_id": 1201,
+                    "template_id": "6f1c2d3e-0000-4000-8000-000000000001",
+                    "pipeline_stage_id": "2a7b0c9d-0000-4000-8000-000000000002",
+                    "dry_run": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The dry run, with `recipient_count`, the skipped people and samples. Nothing was sent."
+          },
+          "202": {
+            "description": "The send was queued as a bulk send. Contracts go out in the background."
+          },
+          "400": {
+            "description": "`VALIDATION_ERROR`: both or neither of `recipients` and `pipeline_stage_id`, an empty stage, more than 500 people, or everyone already has this contract."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing `write:contracts`, `FEATURE_NOT_ENABLED`, or `ORG_WIDE_TOKEN_REQUIRED`."
+          },
+          "404": {
+            "description": "The event or template was not found in this organization."
+          }
+        }
+      }
+    },
     "/v1/tasks": {
       "get": {
         "operationId": "list-tasks",
@@ -20361,7 +20881,7 @@
       "post": {
         "operationId": "create-portal-task",
         "summary": "Create a portal task",
-        "description": "Adds a task to the library. It reaches nobody until you assign it\n(`POST /v1/portal-tasks/assignments`). `completion_method` says how it\nis completed: `click` (the person marks it done, the default),\n`manual` (an admin marks it done) or `form` (submitting `form_id`).\nNeeds `write:tasks`.\n",
+        "description": "Adds a task to the library. It reaches nobody until you assign it\n(`POST /v1/portal-tasks/assignments`). `completion_method` says how it\nis completed: `click` (the person marks it done, the default),\n`manual` (an admin marks it done), `form` (submitting `form_id`) or\n`contract` (signing a contract from `contract_template_id`, a\npublished people template; needs the organization's Contracts\nfeature). A contract task completes itself when the person signs.\nNeeds `write:tasks`.\n",
         "tags": [
           "Portal Tasks"
         ],
@@ -20397,7 +20917,8 @@
                     "enum": [
                       "click",
                       "manual",
-                      "form"
+                      "form",
+                      "contract"
                     ],
                     "default": "click"
                   },
@@ -20408,6 +20929,23 @@
                     ],
                     "format": "uuid",
                     "description": "Required when `completion_method` is `form`."
+                  },
+                  "contract_template_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 255,
+                    "description": "Required when `completion_method` is `contract`. A published contract template for people."
+                  },
+                  "contract_provider": {
+                    "type": "string",
+                    "enum": [
+                      "native",
+                      "docusign"
+                    ],
+                    "default": "native",
+                    "description": "Who sends the contract. `native` is Sessionboard e-sign."
                   },
                   "url": {
                     "type": [
@@ -21214,6 +21752,169 @@
           },
           "404": {
             "description": "No such assignment, or the person is not one it reaches."
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/forms/{formId}/membership-rules/run-logs": {
+      "get": {
+        "operationId": "list-form-participant-validation-runs",
+        "summary": "List participant validation activity",
+        "description": "Each external lookup a session form's Membership & Access rules made\nfor a participant when the form was submitted, newest first: matched,\ncreated in your CRM (create on no match), not found, create failed, or\na lookup error, with the vendor's message.\n\n`detail` holds the lookup request, the response and any created record.\nTokens, client secrets, API keys, authorization headers and secret\nquery values are replaced with `[REDACTED]`; member details such as\nnames and emails are kept. For that reason the key's user must belong\nto the event **and** hold the organization's settings permission.\nNeeds `read:events`. Read-only.\n",
+        "tags": [
+          "Sessions"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "name": "formId",
+            "in": "path",
+            "required": true,
+            "description": "The session form's id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Only rows with this status. `failed` returns every row except `success` and `created`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "failed",
+                "success",
+                "created",
+                "create_failed",
+                "insufficient_results",
+                "http_error",
+                "auth_error",
+                "network_error",
+                "missing_template_params",
+                "assertion_failed"
+              ]
+            }
+          },
+          {
+            "name": "ruleId",
+            "in": "query",
+            "required": false,
+            "description": "Only one participant validation rule.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Rows per page, 1 to 200 (default 50).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Rows to skip (default 0).",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "integer",
+                      "description": "Rows matching the filters."
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    },
+                    "logs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "participant_index": {
+                            "type": "integer",
+                            "description": "The participant's row on the submission, counted from 0."
+                          },
+                          "session_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "nullable": true
+                          },
+                          "participant_validation_rule_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "nullable": true
+                          },
+                          "rule_type": {
+                            "type": "string",
+                            "example": "external_http_search"
+                          },
+                          "rule_label": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Host of the rule's lookup URL; `null` when the rule was since removed.",
+                            "example": "crm.example.org"
+                          },
+                          "status": {
+                            "type": "string",
+                            "example": "create_failed"
+                          },
+                          "error_message": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "detail": {
+                            "type": "object",
+                            "nullable": true,
+                            "additionalProperties": true,
+                            "description": "Request, response and created record, secrets redacted."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key lacks `read:events`, or its user lacks event access or the organization settings permission."
+          },
+          "404": {
+            "description": "The event or form was not found."
           }
         }
       }
@@ -30337,6 +31038,270 @@
         }
       }
     },
+    "/v1/organization/{orgId}/sites/{siteId}/audit/{kind}": {
+      "get": {
+        "operationId": "audit-site",
+        "summary": "Check a Site for search, accessibility or speed",
+        "description": "Scores a Site out of 100 and lists what to fix, over what the Site publishes. `kind` picks the check: `seo` (pages search engines can list that they should not, such as reviewer or sign-in pages, and pages missing a title or description), `accessibility` (WCAG 2.2 AA content checks: images without alt text, empty links, skipped heading levels, autoplaying media, untitled iframes, low-contrast Site colors) or `speed` (oversized images, video or embeds at the top of a page, third-party scripts, too many font families, very long landing pages). Each finding costs points by severity (high 15, medium 6, low 2). Read-only: a check never changes the Site and never blocks Publish. On `speed`, `lighthouse=true` also asks PageSpeed Insights for mobile and desktop scores when the Site is public and search engines may index it (it can take up to a minute). Needs `read:sites` or the Site's product scope. Also at `GET /v1/sites/{siteId}/audit/{kind}`.",
+        "tags": [
+          "Sites"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SitesOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/SiteId"
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "seo",
+                "accessibility",
+                "speed"
+              ]
+            },
+            "description": "Which check to run."
+          },
+          {
+            "name": "lighthouse",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "`speed` only: add PageSpeed Insights mobile and desktop scores (public, indexable Sites)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The score and findings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "$ref": "#/components/schemas/SiteAudit"
+                    }
+                  }
+                },
+                "example": {
+                  "payload": {
+                    "siteId": "6f1c2a4e-8b0d-4c3e-9a51-2d7f0e8b4c11",
+                    "siteName": "Northwind Health Summit 2027",
+                    "kind": "seo",
+                    "checkedAt": "2026-12-21T15:04:05.000Z",
+                    "score": 79,
+                    "url": "https://sites.sessionboard.com/northwind-health-summit-2027",
+                    "pagesChecked": 6,
+                    "indexable": true,
+                    "findings": [
+                      {
+                        "check": "reviewer_page_indexable",
+                        "severity": "high",
+                        "what": "This page is for reviewers but search engines can index it.",
+                        "why": "People searching for the event land on a reviewer workspace instead of the event or the call for submissions.",
+                        "fix": {
+                          "askFixable": true,
+                          "kind": "noindex",
+                          "value": true
+                        },
+                        "pageId": "0b8e6f2a-3c4d-4e5f-8a9b-1c2d3e4f5a6b",
+                        "pageTitle": "Reviewer guide",
+                        "path": "/reviewer-guide"
+                      },
+                      {
+                        "check": "missing_description",
+                        "severity": "medium",
+                        "what": "The page has no meta description.",
+                        "why": "Search results and AI answers show a description; without one they pick text from the page, often the navigation.",
+                        "fix": {
+                          "askFixable": true,
+                          "kind": "meta_description"
+                        },
+                        "pageId": "7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2d",
+                        "pageTitle": "Hotels & travel",
+                        "path": "/hotels-and-travel"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`kind` is not `seo`, `accessibility` or `speed`."
+          },
+          "403": {
+            "$ref": "#/components/responses/SitesForbidden"
+          },
+          "404": {
+            "description": "No such Site in this organization."
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/sites/{siteId}/analytics": {
+      "get": {
+        "operationId": "get-site-analytics",
+        "summary": "Get a Site's built-in analytics",
+        "description": "Built-in analytics for a Site, on for every Site. Cookieless: nothing is stored in the visitor's browser (so no consent banner is needed) and only daily counts are kept, never a person's journey. Returns page views, unique visitors, the sign-in funnel (sign-in page views against sign-ins), the form funnel (forms started against submitted), top pages with form drop-off, where visitors came from (referring site and UTM campaign), devices, countries, audiences, pages not found (404) and hits on restricted pages. Views in the builder's preview, by team members viewing as someone else, and by bots are not counted. Needs `read:sites` or the Site's product scope. Also at `GET /v1/sites/{siteId}/analytics`.",
+        "tags": [
+          "Sites"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SitesOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/SiteId"
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365,
+              "default": 30
+            },
+            "description": "The last N days."
+          },
+          {
+            "name": "audience",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "signed_out",
+                "signed_in",
+                "reviewer",
+                "submitter",
+                "speaker"
+              ]
+            },
+            "description": "Only visits from this audience."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Site's counts for the period.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "$ref": "#/components/schemas/SiteAnalytics"
+                    }
+                  }
+                },
+                "example": {
+                  "payload": {
+                    "siteId": "6f1c2a4e-8b0d-4c3e-9a51-2d7f0e8b4c11",
+                    "days": 30,
+                    "from": "2026-11-22",
+                    "to": "2026-12-21",
+                    "audience": null,
+                    "cookieless": true,
+                    "totals": {
+                      "views": 4210,
+                      "visitors": 1388,
+                      "signInPageViews": 612,
+                      "signIns": 455,
+                      "formStarts": 240,
+                      "formSubmits": 171,
+                      "notFound": 14,
+                      "restricted": 22
+                    },
+                    "funnels": {
+                      "signIn": {
+                        "pageViews": 612,
+                        "signIns": 455,
+                        "ratePercent": 74.3
+                      },
+                      "forms": {
+                        "starts": 240,
+                        "submits": 171,
+                        "ratePercent": 71.3
+                      }
+                    },
+                    "daily": [
+                      {
+                        "day": "2026-12-21",
+                        "views": 180,
+                        "visitors": 64
+                      }
+                    ],
+                    "topPages": [
+                      {
+                        "path": "/call-for-papers",
+                        "views": 822,
+                        "formStarts": 240,
+                        "formSubmits": 171,
+                        "formDropOff": 69
+                      }
+                    ],
+                    "referrers": [
+                      {
+                        "host": "www.linkedin.com",
+                        "views": 640
+                      }
+                    ],
+                    "campaigns": [
+                      {
+                        "campaign": "cfp-launch",
+                        "views": 310
+                      }
+                    ],
+                    "devices": [
+                      {
+                        "device": "mobile",
+                        "views": 1720
+                      }
+                    ],
+                    "countries": [
+                      {
+                        "country": "US",
+                        "views": 3100
+                      }
+                    ],
+                    "audiences": [
+                      {
+                        "audience": "signed_out",
+                        "views": 3020
+                      }
+                    ],
+                    "notFoundPaths": [
+                      {
+                        "path": "/speakers-2026",
+                        "hits": 9
+                      }
+                    ],
+                    "restrictedPaths": [
+                      {
+                        "path": "/reviewer-guide",
+                        "hits": 22
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`days` is outside 1–365 or `audience` is not one of the listed values."
+          },
+          "403": {
+            "$ref": "#/components/responses/SitesForbidden"
+          }
+        }
+      }
+    },
     "/v1/event/{eventId}/livestream-health": {
       "get": {
         "operationId": "get-livestream-health",
@@ -31927,6 +32892,25 @@
           }
         },
         "description": "Extra collections on each event in `GET /v1/events`. Not the same enum\nas session `Expand` (`translated_fields`, `composition`, …).\n\nRepeat the parameter (`?expand=custom_fields&expand=integration_mappings`)\nor comma-separate (`?expand=custom_fields,integration_mappings`).\n\n- `custom_fields` — org-defined Event custom field values. Omitted from\n  the payload when this expand is not requested. Present as `[]` when\n  requested and the event has no values.\n- `integration_mappings` — `{ name, source, external_event_id }` rows\n  from conference `Integration_*_Event_Mappings` (via the union view).\n  `source` uses underscores (`expo_platform`, not `expo-platform`).\n  LiveBuzz / apps-engine campaign IDs are not included.\n"
+      },
+      "SitesOrgId": {
+        "name": "orgId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "description": "Your organization ID. Any other organization returns `404`."
+      },
+      "SiteId": {
+        "name": "siteId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": "The Site's `id` from List Sites."
       }
     },
     "schemas": {
@@ -34235,7 +35219,8 @@
             "enum": [
               "click",
               "manual",
-              "form"
+              "form",
+              "contract"
             ]
           },
           "form_id": {
@@ -34244,6 +35229,23 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "contract_template_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contract_provider": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "native",
+              "docusign",
+              null
+            ]
           },
           "url": {
             "type": [
@@ -41118,6 +42120,37 @@
           }
         }
       },
+      "EmbedRefresh": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "refreshing"
+                ]
+              },
+              "embed_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "The embeds that will rebuild on their next view."
+              },
+              "refreshed_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
       "BulkResponse": {
         "type": "object",
         "description": "Response body for bulk operations, including per-item results.",
@@ -41256,11 +42289,83 @@
             "type": "string",
             "format": "date-time"
           },
+          "time_blocks": {
+            "type": "array",
+            "description": "Time the Scheduler must leave free. Draft-only; never committed.",
+            "items": {
+              "$ref": "#/components/schemas/AgendaDraftBlock"
+            }
+          },
           "admin_url": {
             "type": "string",
             "format": "uri",
             "nullable": true,
             "description": "Deep link to this entity in the Sessionboard admin UI."
+          }
+        }
+      },
+      "AgendaDraftBlock": {
+        "type": "object",
+        "description": "A named stretch of time on an agenda draft that the Scheduler never places a session on.",
+        "required": [
+          "name",
+          "starts_at",
+          "ends_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Kept when given; generated otherwise."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "example": "Lunch"
+          },
+          "room_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The room it holds, or `null` for every room."
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "After `starts_at`; a block spans at most 31 days."
+          }
+        }
+      },
+      "AgendaDraftBriefLine": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "line-1"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "window",
+              "duration",
+              "rule",
+              "block",
+              "not_set"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "example": "Lunch, every room, 12:00–13:00 on Mon, Apr 12"
+          },
+          "change": {
+            "type": "object",
+            "description": "What the line sets (day window, a format duration, a scheduling rule, blocks), or the text it could not set."
           }
         }
       },
@@ -44791,6 +45896,354 @@
             "description": "The booth package (a ticket type of type `booth`) to sell this booth in; `null` removes it from every package."
           }
         }
+      },
+      "SiteAuditFinding": {
+        "type": "object",
+        "description": "One thing to fix, on one page (or the whole Site when `pageId` is null).",
+        "properties": {
+          "check": {
+            "type": "string",
+            "description": "Stable id of the check, e.g. `reviewer_page_indexable`, `missing_description`, `image_missing_alt`."
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "what": {
+            "type": "string",
+            "description": "What is wrong, in one sentence."
+          },
+          "why": {
+            "type": "string",
+            "description": "Why it matters to visitors or search engines."
+          },
+          "fix": {
+            "description": "How to fix it: a sentence, or an object. When `askFixable` is true, `kind` names the change `edit_site` can make as a draft (e.g. `noindex`, `meta_description`).",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "additionalProperties": true
+              }
+            ]
+          },
+          "pageId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pageTitle": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The page's title, or `Landing` for the landing page."
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "SiteAudit": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "siteName": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "seo",
+              "accessibility",
+              "speed"
+            ]
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "100 minus 15 per high, 6 per medium and 2 per low finding, never below 0."
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Site's public address."
+          },
+          "pagesChecked": {
+            "type": "integer"
+          },
+          "indexable": {
+            "type": "boolean",
+            "description": "`seo` only: whether search engines may index the Site."
+          },
+          "pagesInSitemap": {
+            "type": "integer",
+            "description": "`seo` only."
+          },
+          "structuredData": {
+            "type": "object",
+            "description": "`seo` only: which structured data (`event`, `faqPage`, `website`) the Site publishes.",
+            "additionalProperties": {
+              "type": "boolean"
+            }
+          },
+          "standard": {
+            "type": "string",
+            "description": "`accessibility` only: `WCAG 2.2 AA`."
+          },
+          "lighthouse": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "`speed` with `lighthouse=true` only: PageSpeed Insights `mobile` and `desktop` scores.",
+            "additionalProperties": true
+          },
+          "lighthouseNote": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`speed` only: why PageSpeed scores are missing, when they are."
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteAuditFinding"
+            }
+          }
+        }
+      },
+      "SiteAnalyticsCount": {
+        "type": "object",
+        "description": "One row of a breakdown; the key field is named after the breakdown (`host`, `campaign`, `device`, `country`, `audience` or `path`).",
+        "additionalProperties": true,
+        "properties": {
+          "views": {
+            "type": "integer"
+          },
+          "hits": {
+            "type": "integer"
+          }
+        }
+      },
+      "SiteAnalyticsRate": {
+        "type": "object",
+        "properties": {
+          "ratePercent": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Completed as a percentage of started, to one decimal; null when nothing started."
+          }
+        }
+      },
+      "SiteAnalytics": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "days": {
+            "type": "integer"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "audience": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cookieless": {
+            "type": "boolean",
+            "description": "Always true."
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "views": {
+                "type": "integer"
+              },
+              "visitors": {
+                "type": "integer",
+                "description": "Unique visitors, counted per day without cookies."
+              },
+              "signInPageViews": {
+                "type": "integer"
+              },
+              "signIns": {
+                "type": "integer"
+              },
+              "formStarts": {
+                "type": "integer"
+              },
+              "formSubmits": {
+                "type": "integer"
+              },
+              "notFound": {
+                "type": "integer"
+              },
+              "restricted": {
+                "type": "integer",
+                "description": "Visits to a restricted page by someone outside its group."
+              }
+            }
+          },
+          "funnels": {
+            "type": "object",
+            "properties": {
+              "signIn": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SiteAnalyticsRate"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "pageViews": {
+                        "type": "integer"
+                      },
+                      "signIns": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                ]
+              },
+              "forms": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SiteAnalyticsRate"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "starts": {
+                        "type": "integer"
+                      },
+                      "submits": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "views": {
+                  "type": "integer"
+                },
+                "visitors": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "topPages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "views": {
+                  "type": "integer"
+                },
+                "formStarts": {
+                  "type": "integer"
+                },
+                "formSubmits": {
+                  "type": "integer"
+                },
+                "formDropOff": {
+                  "type": "integer",
+                  "description": "Forms started on this page and not submitted."
+                }
+              }
+            }
+          },
+          "referrers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteAnalyticsCount"
+            }
+          },
+          "campaigns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteAnalyticsCount"
+            }
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteAnalyticsCount"
+            }
+          },
+          "countries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteAnalyticsCount"
+            }
+          },
+          "audiences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteAnalyticsCount"
+            }
+          },
+          "notFoundPaths": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteAnalyticsCount"
+            }
+          },
+          "restrictedPaths": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteAnalyticsCount"
+            }
+          }
+        }
       }
     },
     "responses": {
@@ -44908,6 +46361,9 @@
             }
           }
         }
+      },
+      "SitesForbidden": {
+        "description": "- `SCOPE_REQUIRED` — the token lacks `read:sites` (or `read:marketing`, `read:learning`, `read:awards`) for reads, or the matching `write:` scope for writes.\n- `FORBIDDEN` — the token's user cannot edit this Site.\n"
       }
     }
   }
