@@ -35,6 +35,16 @@ The Sessionboard public API lets you read and write event data programmatically.
 - **Added:** arrange what people see first on a portal's home page. `GET /v1/event/{eventId}/portals/home-layout` lists every portal's layout state. Under `/v1/event/{eventId}/portals/{configSetId}/home-layout`, read the layout (`GET`), save a draft (`PUT /draft`), and `POST` to `/publish`, `/discard`, `/restore` a published version or `/reset` to the standard layout. Sections can be reordered, hidden, renamed and given intro text; Tasks can list My tasks first; text blocks can be added. Every change sends the `revision` you read and returns 409 if someone else changed the layout first. Reading needs `read:events`, changes need `write:events`.
 - **Added:** MCP tools `get_portal_home_layout` and `manage_portal_home_layout` (publish asks for the person's OK first).
 
+### December 21 — Backup speakers
+
+**Added.** Keep a ranked list of backups on a session and offer a declined participant's slot to them, one at a time. All additive; nothing existing changes.
+- `GET /v1/event/{eventId}/sessions/{sessionId}/backups` lists the backups with each one's status (`waiting`, `offered`, `accepted`, `declined`, `expired`, `withdrawn`) and open offer, plus whether backups are on for the event and the answer window in hours. Scope `read:sessions`.
+- `POST …/backups` adds a contact, `PUT …/backups/order` sets the offer order of the waiting backups, `DELETE …/backups/{backupId}` removes one (withdrawing any open offer), and `POST …/backups/offer` emails the first waiting backup an offer for a role. Scope `write:sessions`.
+- `GET` and `PUT /v1/event/{eventId}/participant-acceptance/settings` read and change the event's Participant Acceptance settings. `PUT` takes `enableBackupSpeakers` and `backupOfferHours` (1–720, default 72) alongside the existing acceptance level and reminder fields.
+- MCP: `manage_session_backups` (`list`, `add`, `reorder`, `remove`, `offer`, `settings`). `offer` returns a preview first and sends only with `confirm: true` and `expected_backup_id`.
+
+See [Backup speakers](/speakers/speaker-acceptance#backup-speakers) and the [MCP server](/api/insights/mcp-server#available-tools).
+
 ### December 21 — Applications and Application Review (Added)
 
 - New **Applications** endpoints: list, create, read and update application forms (`target` is `contact` or `attendee` and is fixed after create; `followup_form_id` sets the follow-up form accepted applicants get on Contact forms), list a form's applications, read one application's Review rounds and score, record a decision, and send decision emails (with `dry_run`). Reads need `read:sessions`, writes `write:sessions`. The Review routes answer `404` unless the event has Application Review turned on.

@@ -174,10 +174,6 @@
       "description": "Signed contracts held on a person or account, with the signed PDF kept private.\nTeams that sign in another tool (SignWell, PandaDoc, Dropbox Sign) upload the\nsigned PDF and create the contract here, and Sessionboard shows it to that person\nonly, in their portal. Reads need `read:contracts`, writes `write:contracts`. Both\nscopes are opt-in: a token gets them only when an admin ticks them, and a legacy\ntoken with no scopes gets `403`. The organization needs Contracts turned on.\nSee [Delivering signed contracts](/guides/delivering-signed-contracts).\n"
     },
     {
-      "name": "Applications",
-      "description": "Application forms and Application Review: list forms and applications, read one\napplication's Review scores, record decisions and send decision emails. Reads need\n`read:sessions`, writes `write:sessions`. Review routes (an application's detail,\ndecisions and decision emails) answer `404` unless the event has Application Review\nturned on. Applications never appear in session lists or the agenda.\n"
-    },
-    {
       "name": "Log Export",
       "description": "Pull your organization's API request, security and audit logs into a SIEM\nsuch as Splunk, Microsoft Sentinel or Elastic. Requires a dedicated API token\nwith the `read:audit_logs` scope, which can call nothing else.\nSee the [Exporting logs to a SIEM](/guides/exporting-logs-to-a-siem) guide.\n"
     },
@@ -12614,7 +12610,7 @@
       "put": {
         "operationId": "update-field",
         "summary": "Update a custom field",
-        "description": "Change a custom field's label or settings. Requires the `write:fields` scope. Only `name` and `settings` can change; `type`, `module` and `internal_name` are fixed once the field exists, and standard fields (the ones every event has) cannot be updated (`403`).\n\nSend only the keys you want to change.\n\n**`settings` replaces the whole object.** To add, rename, reorder or remove options, read the field first (`GET /v1/event/{eventId}/fields?module=session&source=custom` lists custom fields with their `settings`), change `settings.options` in what you got back, and send the complete `settings` object, including any keys you are not changing. Options appear in array order, so reordering is moving entries in the array. Keep an option's `id` when you rename it, and give new options a new UUID `id`. Removing an option from the array does not change values people already saved; those keep their old text.\n\n**Avoid overwriting someone else's change.** Send the `updated_at` you got when you read the field. If the field changed since, the request fails with `409` (`STALE_UPDATE`) and the body shows the current `server_updated_at`: read the field again and retry.\n",
+        "description": "Change a custom field's label or settings. Requires the `write:fields` scope. Only `name` and `settings` can change; `type`, `module` and `internal_name` are fixed once the field exists (one exception: a Text field can be upgraded to Text Area with [Upgrade a field's type](#operation/upgrade-field-type)), and standard fields (the ones every event has) cannot be updated (`403`).\n\nSend only the keys you want to change.\n\n**`settings` replaces the whole object.** To add, rename, reorder or remove options, read the field first (`GET /v1/event/{eventId}/fields?module=session&source=custom` lists custom fields with their `settings`), change `settings.options` in what you got back, and send the complete `settings` object, including any keys you are not changing. Options appear in array order, so reordering is moving entries in the array. Keep an option's `id` when you rename it, and give new options a new UUID `id`. Removing an option from the array does not change values people already saved; those keep their old text.\n\n**Avoid overwriting someone else's change.** Send the `updated_at` you got when you read the field. If the field changed since, the request fails with `409` (`STALE_UPDATE`) and the body shows the current `server_updated_at`: read the field again and retry.\n",
         "tags": [
           "Field Writes"
         ],
@@ -12967,6 +12963,223 @@
           },
           "404": {
             "description": "No field with this ID that this event's organization can reach."
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/fields/{fieldId}/type-upgrade": {
+      "get": {
+        "operationId": "preview-field-type-upgrade",
+        "summary": "Preview a field type upgrade",
+        "description": "What this field's type can be upgraded to without losing an answer, and how many answers it holds. Today the only upgrade is a Text field (`text`) to Text Area (`textarea`); any other field returns an empty `upgrades` list.\n\nShow the answer count to the person before you apply the upgrade with the POST below.\n",
+        "tags": [
+          "Field Writes"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The event ID."
+          },
+          {
+            "name": "fieldId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The field ID, from the field list."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The upgrades this field can take.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "field_id": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string",
+                          "description": "The field's current type."
+                        },
+                        "upgrades": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "textarea"
+                                ]
+                              },
+                              "answer_count": {
+                                "type": "integer",
+                                "description": "Records and attendees with a non-empty answer."
+                              },
+                              "current_max_length": {
+                                "type": "integer",
+                                "description": "The current character cap (255 when none is set)."
+                              },
+                              "max_length_limit": {
+                                "type": "integer",
+                                "description": "The highest cap the new type allows (50000)."
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "field_id": "8c166d01-5324-44db-a821-28937ade5c5a",
+                    "type": "text",
+                    "upgrades": [
+                      {
+                        "type": "textarea",
+                        "answer_count": 124,
+                        "current_max_length": 200,
+                        "max_length_limit": 50000
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "No field with this ID on this event or its organization."
+          }
+        }
+      },
+      "post": {
+        "operationId": "upgrade-field-type",
+        "summary": "Upgrade a field's type",
+        "description": "Change a Text field to Text Area and keep every answer. Requires the `write:fields` scope. This goes one way only: a Text Area field cannot be changed back to Text.\n\nIn one step the field becomes `textarea`, its character cap is kept or raised, and every stored answer is kept as written. With no `max_length`, the stored cap is removed and the Text Area default (5,000 characters) applies. A `max_length` lower than the current cap is refused (`400`).\n\nThe change applies everywhere the field is used: an organization field changes for every event. It is recorded in History.\n",
+        "tags": [
+          "Field Writes"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The event ID."
+          },
+          {
+            "name": "fieldId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The field ID, from the field list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "textarea"
+                    ],
+                    "description": "The new type. Only `textarea` is accepted."
+                  },
+                  "max_length": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50000,
+                    "description": "Optional new character cap. Must be at least the current cap."
+                  }
+                }
+              },
+              "examples": {
+                "default": {
+                  "summary": "Upgrade with the Text Area default cap",
+                  "value": {
+                    "type": "textarea"
+                  }
+                },
+                "cap": {
+                  "summary": "Upgrade and set a 2,000-character cap",
+                  "value": {
+                    "type": "textarea",
+                    "max_length": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Field upgraded. The body is the field as it now stands, plus how many answers it holds and how many stored values were re-stamped (history rows included).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/FieldDefinition"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "answer_count": {
+                              "type": "integer"
+                            },
+                            "answers_updated": {
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The field is not a Text field, `type` is not `textarea`, or `max_length` is below the current cap."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing write:fields scope."
+          },
+          "404": {
+            "description": "No field with this ID on this event or its organization."
           }
         }
       }
@@ -15114,6 +15327,319 @@
           },
           "404": {
             "description": "The session is not in this event, or the contact does not have this role on it"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/sessions/{sessionId}/backups": {
+      "get": {
+        "operationId": "list-session-backups",
+        "summary": "List a session's backup speakers",
+        "description": "The session's ranked backup list, plus whether backup speakers are on\nfor the event (`enabled`), the answer window in hours (`offer_hours`)\nand whether the event uses Sessions 2.0 (`sessions_v2`; backups work\nonly there). Each backup carries its `status`: `waiting`, `offered`,\n`accepted`, `declined`, `expired` or `withdrawn`. An `offered` backup\nhas an `offer` naming the role and the person whose slot it is.\nRequires the `read:sessions` scope.\n",
+        "tags": [
+          "Session Writes"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "$ref": "#/components/parameters/SessionId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/SessionBackupList"
+          },
+          "404": {
+            "description": "The session is not in this event"
+          }
+        }
+      },
+      "post": {
+        "operationId": "add-session-backup",
+        "summary": "Add a backup speaker",
+        "description": "Adds a contact to the end of the session's backup list with status\n`waiting`. Nothing is sent. Requires the `write:sessions` scope.\n",
+        "tags": [
+          "Session Writes"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "$ref": "#/components/parameters/SessionId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "contact_id"
+                ],
+                "properties": {
+                  "contact_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The event contact to add."
+                  }
+                }
+              },
+              "example": {
+                "contact_id": "3f6c2d1e-8a4b-4c7d-9e2f-1a2b3c4d5e6f"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/SessionBackupList"
+          },
+          "400": {
+            "description": "The contact is already on the session or already on its backup list"
+          },
+          "404": {
+            "description": "The session or contact is not in this event"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/sessions/{sessionId}/backups/order": {
+      "put": {
+        "operationId": "reorder-session-backups",
+        "summary": "Reorder backup speakers",
+        "description": "Sets the order in which backups are offered a slot. Send every\nbackup that is still `waiting`, in the new order (first is offered\nfirst). Backups in any other status keep their place. Requires the\n`write:sessions` scope.\n",
+        "tags": [
+          "Session Writes"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "$ref": "#/components/parameters/SessionId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "backup_ids"
+                ],
+                "properties": {
+                  "backup_ids": {
+                    "type": "array",
+                    "description": "The ids of all waiting backups, in the new order.",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/SessionBackupList"
+          },
+          "400": {
+            "description": "`backup_ids` is not exactly the set of waiting backups"
+          },
+          "404": {
+            "description": "The session is not in this event"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/sessions/{sessionId}/backups/offer": {
+      "post": {
+        "operationId": "offer-session-backup-slot",
+        "summary": "Offer a slot to the next backup",
+        "description": "Starts an offer by hand: emails the first `waiting` backup a personal\nlink to accept or decline the slot in `session_role_id`. Pass\n`vacated_contact_id` to name the person whose slot it is (shown in\nthe email and in the offer). Offers also start on their own when a\nparticipant's acceptance status for a role becomes Declined. A\ndecline or no answer within the event's answer window passes the\noffer to the next waiting backup. Requires the `write:sessions`\nscope.\n",
+        "tags": [
+          "Session Writes"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "$ref": "#/components/parameters/SessionId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "session_role_id"
+                ],
+                "properties": {
+                  "session_role_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The role the backup will take."
+                  },
+                  "vacated_contact_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The person whose slot is being filled. Optional."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/SessionBackupList"
+          },
+          "400": {
+            "description": "Backup speakers are off for the event, the event is not on\nSessions 2.0, an offer is already open on this session, or no\nbackup is waiting\n"
+          },
+          "404": {
+            "description": "The session is not in this event"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/sessions/{sessionId}/backups/{backupId}": {
+      "delete": {
+        "operationId": "remove-session-backup",
+        "summary": "Remove a backup speaker",
+        "description": "Takes the backup off the list. If they hold an open offer, the offer\nis withdrawn (their link stops working) and is not passed on to the\nnext backup. Requires the `write:sessions` scope.\n",
+        "tags": [
+          "Session Writes"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          },
+          {
+            "$ref": "#/components/parameters/SessionId"
+          },
+          {
+            "name": "backupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/SessionBackupList"
+          },
+          "404": {
+            "description": "The session or backup is not in this event"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/participant-acceptance/settings": {
+      "get": {
+        "operationId": "get-participant-acceptance-settings",
+        "summary": "Get participant acceptance settings",
+        "description": "The event's Participant Acceptance settings: the acceptance level,\nreminders, the overdue status, backup speakers on or off and their\nanswer window, and the acceptance deadline rules. Requires the\n`read:sessions` scope.\n",
+        "tags": [
+          "Session Writes"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/ParticipantAcceptanceSettings"
+          }
+        }
+      },
+      "put": {
+        "operationId": "update-participant-acceptance-settings",
+        "summary": "Update participant acceptance settings",
+        "description": "Changes only the fields you send. `enableBackupSpeakers` turns backup\nspeakers on for the event (Sessions 2.0 events only) and\n`backupOfferHours` sets how long each backup has to answer an offer.\nRequires the `write:sessions` scope.\n",
+        "tags": [
+          "Session Writes"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EventId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "participantAcceptanceLevel": {
+                    "type": "string",
+                    "enum": [
+                      "session",
+                      "subsession",
+                      "both"
+                    ],
+                    "description": "Where acceptance is asked when a session has sub-sessions."
+                  },
+                  "enableParticipantAcceptanceReminders": {
+                    "type": "boolean"
+                  },
+                  "participantAcceptanceReminderDays": {
+                    "type": "array",
+                    "description": "Days before the deadline to send reminders.",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 90
+                    }
+                  },
+                  "participantAcceptanceOverdueStatusId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "description": "The custom status set when a deadline passes, or `null`."
+                  },
+                  "enableBackupSpeakers": {
+                    "type": "boolean",
+                    "description": "Turn backup speakers on or off for the event."
+                  },
+                  "backupOfferHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "description": "Hours each backup has to answer an offer. Default 72."
+                  }
+                }
+              },
+              "example": {
+                "enableBackupSpeakers": true,
+                "backupOfferHours": 48
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/ParticipantAcceptanceSettings"
+          },
+          "400": {
+            "description": "A field is invalid (`VALIDATION_ERROR`)"
           }
         }
       }
@@ -21278,6 +21804,174 @@
         }
       }
     },
+    "/v1/organization/{orgId}/awards/programs/{programId}/certificates": {
+      "get": {
+        "operationId": "get-awards-certificates",
+        "summary": "Get winner certificates",
+        "description": "The certificate designs the organization has (the Learning certificate designs), the design set on each winner type (`null` = no certificate) and the issued certificates, newest first. Each certificate has a public `verify_url`, an \"Add to LinkedIn\" `linkedin_url` (active certificates only) and an Open Badges 2.0 `open_badge_url`. Requires the `read:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AwardsCertificates"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "404": {
+            "description": "Not found — also returned for any id belonging to another organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "NOT_FOUND",
+                  "message": "Not found"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "set-awards-certificates",
+        "summary": "Set winner certificate designs",
+        "description": "Sets the certificate design for one or more winner types. A design issues certificates to that type's current winners right away and to every winner tagged later; `null` stops new certificates (issued ones stay valid). Removing a win revokes its certificate. Requires the `write:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "winner_types"
+                ],
+                "properties": {
+                  "winner_types": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "certificate_template_id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "Winner type id."
+                        },
+                        "certificate_template_id": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "A design id from `templates` (e.g. `builtin:modern`), or `null` for no certificate."
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "example": {
+                "winner_types": [
+                  {
+                    "id": "223f3e95-eef0-48f0-b3c9-77e2254b4864",
+                    "certificate_template_id": "builtin:modern"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "updated_count": {
+                          "type": "integer"
+                        },
+                        "issued_count": {
+                          "type": "integer",
+                          "description": "Certificates issued to current winners by this change."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown design, duplicate winner type, or a winner type from another program",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "404": {
+            "description": "Not found — also returned for any id belonging to another organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                },
+                "example": {
+                  "error": "NOT_FOUND",
+                  "message": "Not found"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/organization/{orgId}/awards/programs/{programId}/rounds": {
       "get": {
         "operationId": "list-awards-rounds",
@@ -23103,6 +23797,578 @@
                 "example": {
                   "error": "NOT_FOUND",
                   "message": "Not found"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/awards/programs/{programId}/company-awards": {
+      "get": {
+        "operationId": "list-awards-company-nominations",
+        "summary": "List company award nominations",
+        "description": "Company and partner awards: the program's entries nominated from a CRM company, each with its status (`nominee`, `honorable`, `finalist`, `winner`), the company and contact, the four consents to publish and the last write to HubSpot. Also returns whether the HubSpot write-back is on for the program (off by default). Requires the `read:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "settings": {
+                          "$ref": "#/components/schemas/AwardsCompanySettings"
+                        },
+                        "nominations": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/AwardsCompanyNomination"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `read:awards`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program not found in this organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/awards/programs/{programId}/company-awards/settings": {
+      "put": {
+        "operationId": "set-awards-company-settings",
+        "summary": "Turn the HubSpot write-back on or off",
+        "description": "When on, a company nomination's status and consents are written to the company and contact in the organization's connected HubSpot as `sb_awards_status`, `sb_awards_program`, `sb_awards_consents` and `sb_awards_updated_at` (created in the `sessionboard` property group). Off by default. Requires the `write:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "hubspot_writeback"
+                ],
+                "properties": {
+                  "hubspot_writeback": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "settings": {
+                          "$ref": "#/components/schemas/AwardsCompanySettings"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `write:awards`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/awards/programs/{programId}/company-awards/nominations": {
+      "post": {
+        "operationId": "nominate-awards-company",
+        "summary": "Nominate a CRM company",
+        "description": "Makes a draft entry for a company in the Sessionboard CRM, with one of its contacts as the nominee and the company as their organization. `contact_id` may be left out when the company has exactly one linked contact. Running it again for the same contact returns the same entry. No email is sent unless `send` is true. Requires the `write:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "company_id"
+                ],
+                "properties": {
+                  "company_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The CRM company."
+                  },
+                  "contact_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "A contact linked to the company."
+                  },
+                  "category_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Required when the program has more than one category."
+                  },
+                  "nominator": {
+                    "type": "object",
+                    "required": [
+                      "email"
+                    ],
+                    "properties": {
+                      "email": {
+                        "type": "string",
+                        "format": "email"
+                      },
+                      "first_name": {
+                        "type": "string"
+                      },
+                      "last_name": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "answers": {
+                    "type": "object",
+                    "description": "Form answers keyed by field ID.",
+                    "additionalProperties": true
+                  },
+                  "send": {
+                    "type": "boolean",
+                    "description": "Email the entry's owner a sign-in link to finish it. Default false."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created (or the existing entry for this contact)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "properties": {
+                        "submission_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, or the contact is not linked to the company",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `write:awards`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program, category or company not found in this organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/awards/programs/{programId}/company-awards/sync": {
+      "post": {
+        "operationId": "sync-awards-company-hubspot",
+        "summary": "Write company nominations to HubSpot now",
+        "description": "Queues the HubSpot write for every company nomination in the program, or only the listed entries. Answers 422 when the write-back is off. Requires the `write:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "submission_ids": {
+                    "type": "array",
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `write:awards`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The HubSpot write-back is off for this program",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/organization/{orgId}/awards/programs/{programId}/company-awards/submissions/{submissionId}/consents": {
+      "get": {
+        "operationId": "get-awards-company-consents",
+        "summary": "Get an entry's consents to publish",
+        "description": "The four kinds (`logo`, `quote`, `video`, `reference_call`), always in that order, each with its state: `granted` (a yes that has not expired), `declined`, `expired` or `unanswered`. Only `granted` allows publishing. Requires the `read:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          },
+          {
+            "name": "submissionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The entry ID."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "consents": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/AwardsCompanyConsent"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `read:awards`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program or entry not found in this organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "set-awards-company-consents",
+        "summary": "Record an entry's consents to publish",
+        "description": "Records what the company agreed may be published. `granted` is true (yes), false (no) or null (not answered); `expires_at` ends a yes and must be in the future. Kinds not sent keep their answer. Requires the `write:awards` scope.",
+        "tags": [
+          "Awards"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AwardsOrgId"
+          },
+          {
+            "$ref": "#/components/parameters/AwardsProgramId"
+          },
+          {
+            "name": "submissionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The entry ID."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "consents"
+                ],
+                "properties": {
+                  "consents": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 4,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "kind",
+                        "granted"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "logo",
+                            "quote",
+                            "video",
+                            "reference_call"
+                          ]
+                        },
+                        "granted": {
+                          "type": "boolean",
+                          "nullable": true
+                        },
+                        "expires_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "note": {
+                          "type": "string",
+                          "maxLength": 2000,
+                          "nullable": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "consents": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/AwardsCompanyConsent"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request (unknown kind, a kind listed twice, a date that is not a date, or a past expiry on a yes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Token lacks `write:awards`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Program or entry not found in this organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsError"
                 }
               }
             }
@@ -26384,646 +27650,6 @@
           }
         }
       }
-    },
-    "/v1/event/{eventId}/applications/forms": {
-      "get": {
-        "operationId": "list-application-forms",
-        "summary": "List application forms",
-        "description": "The event's application forms, with submission counts and whether each form\nhas a Review plan. Needs `read:sessions`.\n",
-        "tags": [
-          "Applications"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/EventId"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/ApplicationFormSummary"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "403": {
-            "description": "Missing `read:sessions`, or the key can't reach this event."
-          },
-          "404": {
-            "description": "Event not found."
-          }
-        }
-      },
-      "post": {
-        "operationId": "create-application-form",
-        "summary": "Create an application form",
-        "description": "Creates an application form. `target` decides where answers are saved:\n`contact` (each application creates or updates a contact) or `attendee`\n(answers are saved on the applicant's attendee record for the event; no contact\nis created). `target` is fixed once the form is created. `attendee` needs\nApplication Review on for the event and the organization's Attendees setting.\nNeeds `write:sessions`.\n",
-        "tags": [
-          "Applications"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/EventId"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "title"
-                ],
-                "properties": {
-                  "title": {
-                    "type": "string",
-                    "example": "Northwind Community Travel Fund 2027"
-                  },
-                  "target": {
-                    "type": "string",
-                    "enum": [
-                      "contact",
-                      "attendee"
-                    ],
-                    "default": "contact"
-                  }
-                }
-              },
-              "examples": {
-                "travelFund": {
-                  "summary": "An attendee travel fund",
-                  "value": {
-                    "title": "Northwind Community Travel Fund 2027",
-                    "target": "attendee"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/ApplicationForm"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Missing `title`, an unknown `target`, or `attendee` without Application Review and the Attendees setting."
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "403": {
-            "description": "Missing `write:sessions`, or the key can't reach this event."
-          }
-        }
-      }
-    },
-    "/v1/event/{eventId}/applications/forms/{formId}": {
-      "get": {
-        "operationId": "get-application-form",
-        "summary": "Get an application form",
-        "description": "One application form, with the number of questions it asks. Needs `read:sessions`.\n",
-        "tags": [
-          "Applications"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/EventId"
-          },
-          {
-            "$ref": "#/components/parameters/ApplicationFormId"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "allOf": [
-                        {
-                          "$ref": "#/components/schemas/ApplicationForm"
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "question_count": {
-                              "type": "integer",
-                              "example": 9
-                            }
-                          }
-                        }
-                      ]
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "403": {
-            "description": "Missing `read:sessions`, or the key can't reach this event."
-          },
-          "404": {
-            "description": "No form with this id in this event."
-          }
-        }
-      },
-      "put": {
-        "operationId": "update-application-form",
-        "summary": "Update an application form",
-        "description": "Changes a form's title, close date, lock and follow-up form. Send only what\nyou change.\n\n`followup_form_id` sets the follow-up form that accepted applicants get: a\nContact follow-up (portal) form of the same event. It works on Contact forms\nonly. Send `null` to clear it.\n\n`target` can't change after the form is created: sending a different `target`\nreturns `400`. Needs `write:sessions`.\n",
-        "tags": [
-          "Applications"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/EventId"
-          },
-          {
-            "$ref": "#/components/parameters/ApplicationFormId"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "title": {
-                    "type": "string"
-                  },
-                  "close_at": {
-                    "type": "string",
-                    "format": "date-time",
-                    "nullable": true
-                  },
-                  "is_locked": {
-                    "type": "boolean"
-                  },
-                  "followup_form_id": {
-                    "type": "string",
-                    "format": "uuid",
-                    "nullable": true
-                  },
-                  "target": {
-                    "type": "string",
-                    "enum": [
-                      "contact",
-                      "attendee"
-                    ],
-                    "description": "Accepted only when it equals the form's current `target`."
-                  }
-                }
-              },
-              "examples": {
-                "followUp": {
-                  "summary": "Send accepted applicants a travel details form",
-                  "value": {
-                    "followup_form_id": "3f1c2a9e-8b4d-4f61-a2c7-5e9d0b6a7c13"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/ApplicationForm"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A change to `target`, a `followup_form_id` that isn't a Contact follow-up form of this event, or a follow-up form on an Attendee form."
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "403": {
-            "description": "Missing `write:sessions`, or the key can't reach this event."
-          },
-          "404": {
-            "description": "No form with this id in this event."
-          }
-        }
-      }
-    },
-    "/v1/event/{eventId}/applications/forms/{formId}/submissions": {
-      "get": {
-        "operationId": "list-applications",
-        "summary": "List applications",
-        "description": "The form's submissions with status, decision and Review progress. Answers\nare not included. Needs `read:sessions`.\n",
-        "tags": [
-          "Applications"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/EventId"
-          },
-          {
-            "$ref": "#/components/parameters/ApplicationFormId"
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "schema": {
-              "$ref": "#/components/schemas/ApplicationStatus"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "default": 1
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/ApplicationSummary"
-                      }
-                    },
-                    "pagination": {
-                      "type": "object",
-                      "properties": {
-                        "page": {
-                          "type": "integer"
-                        },
-                        "limit": {
-                          "type": "integer"
-                        },
-                        "total": {
-                          "type": "integer"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "403": {
-            "description": "Missing `read:sessions`, or the key can't reach this event."
-          },
-          "404": {
-            "description": "No form with this id in this event."
-          }
-        }
-      }
-    },
-    "/v1/event/{eventId}/applications/forms/{formId}/submissions/{submissionId}": {
-      "get": {
-        "operationId": "get-application",
-        "summary": "Get an application",
-        "description": "One application with its Review rounds, scores and decision.\n\n`answers` is `null` unless the form's Review plan has AI review turned on and\nthe organization allows AI features; `answers_note` says why. When answers are\nreturned they never include sensitive fields. Answers stay private by default\nbecause API and MCP calls are often made by AI assistants.\n\nAnswers `404` unless Application Review is on for the event. Needs `read:sessions`.\n",
-        "tags": [
-          "Applications"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/EventId"
-          },
-          {
-            "$ref": "#/components/parameters/ApplicationFormId"
-          },
-          {
-            "$ref": "#/components/parameters/ApplicationSubmissionId"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/ApplicationDetail"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "403": {
-            "description": "Missing `read:sessions`, or the key can't reach this event."
-          },
-          "404": {
-            "description": "No such application in this form, or Application Review is off for the event."
-          }
-        }
-      }
-    },
-    "/v1/event/{eventId}/applications/forms/{formId}/submissions/{submissionId}/decision": {
-      "patch": {
-        "operationId": "decide-application",
-        "summary": "Decide an application",
-        "description": "Records a decision. Send either `decision` or `status`, not both.\n\n- `decision`: `accept` moves the application to the Accept Queue, `decline`\n  to the Decline Queue. Nothing is emailed.\n- `status`: sets any status directly, including `accepted` or `declined`.\n\n`amount_awarded_currency` is a three-letter code and defaults to `USD` when you\nsend an amount. Answers `404` unless Application Review is on for the event.\nNeeds `write:sessions`.\n",
-        "tags": [
-          "Applications"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/EventId"
-          },
-          {
-            "$ref": "#/components/parameters/ApplicationFormId"
-          },
-          {
-            "$ref": "#/components/parameters/ApplicationSubmissionId"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "decision": {
-                    "type": "string",
-                    "enum": [
-                      "accept",
-                      "decline"
-                    ]
-                  },
-                  "status": {
-                    "$ref": "#/components/schemas/ApplicationStatus"
-                  },
-                  "amount_awarded": {
-                    "type": "number",
-                    "nullable": true
-                  },
-                  "amount_awarded_currency": {
-                    "type": "string",
-                    "minLength": 3,
-                    "maxLength": 3,
-                    "default": "USD"
-                  },
-                  "funding_kind": {
-                    "type": "string",
-                    "enum": [
-                      "full",
-                      "partial"
-                    ]
-                  }
-                }
-              },
-              "examples": {
-                "partial": {
-                  "summary": "Accept with a partial award",
-                  "value": {
-                    "decision": "accept",
-                    "amount_awarded": 1500,
-                    "amount_awarded_currency": "USD",
-                    "funding_kind": "partial"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "format": "uuid"
-                        },
-                        "status": {
-                          "$ref": "#/components/schemas/ApplicationStatus"
-                        },
-                        "amountAwarded": {
-                          "type": "number",
-                          "nullable": true
-                        },
-                        "amountAwardedCurrency": {
-                          "type": "string",
-                          "nullable": true
-                        },
-                        "fundingKind": {
-                          "type": "string",
-                          "enum": [
-                            "full",
-                            "partial"
-                          ],
-                          "nullable": true
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Both `decision` and `status` sent, or an invalid value."
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "403": {
-            "description": "Missing `write:sessions`, or the key can't reach this event."
-          },
-          "404": {
-            "description": "No such application in this form, or Application Review is off for the event."
-          }
-        }
-      }
-    },
-    "/v1/event/{eventId}/applications/forms/{formId}/submissions/send-decision-emails": {
-      "post": {
-        "operationId": "send-application-decisions",
-        "summary": "Send decision emails",
-        "description": "Emails every application in the Accept Queue and Decline Queue (or only the\n`submission_ids` you send) and moves them to `accepted` or `declined`. One email\nper application. Emails can't be unsent, so call with `dry_run: true` first to\nsee who would get one.\n\nA message you send replaces the standard wording for that group. Accepted\napplicants on a Contact form that has a follow-up form also get that follow-up\nform in their portal. Answers `404` unless Application Review is on for the\nevent. Needs `write:sessions`.\n",
-        "tags": [
-          "Applications"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/EventId"
-          },
-          {
-            "$ref": "#/components/parameters/ApplicationFormId"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "submission_ids": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "format": "uuid"
-                    }
-                  },
-                  "accepted_message": {
-                    "type": "string"
-                  },
-                  "declined_message": {
-                    "type": "string"
-                  },
-                  "dry_run": {
-                    "type": "boolean",
-                    "default": false
-                  }
-                }
-              },
-              "examples": {
-                "dryRun": {
-                  "summary": "Check who would be emailed",
-                  "value": {
-                    "dry_run": true
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK. A dry run returns who would be emailed; a real send returns counts.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object",
-                      "title": "Dry run",
-                      "properties": {
-                        "dry_run": {
-                          "type": "boolean",
-                          "example": true
-                        },
-                        "would_send": {
-                          "type": "integer"
-                        },
-                        "accepted": {
-                          "type": "integer"
-                        },
-                        "declined": {
-                          "type": "integer"
-                        },
-                        "submission_ids": {
-                          "type": "array",
-                          "items": {
-                            "type": "string",
-                            "format": "uuid"
-                          }
-                        }
-                      }
-                    },
-                    {
-                      "type": "object",
-                      "title": "Sent",
-                      "properties": {
-                        "sent": {
-                          "type": "integer"
-                        },
-                        "accepted": {
-                          "type": "integer"
-                        },
-                        "declined": {
-                          "type": "integer"
-                        }
-                      }
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "403": {
-            "description": "Missing `write:sessions`, or the key can't reach this event."
-          },
-          "404": {
-            "description": "No form with this id in this event, or Application Review is off for the event."
-          }
-        }
-      }
     }
   },
   "components": {
@@ -27055,24 +27681,6 @@
       }
     },
     "parameters": {
-      "ApplicationFormId": {
-        "name": "formId",
-        "in": "path",
-        "required": true,
-        "schema": {
-          "type": "string",
-          "format": "uuid"
-        }
-      },
-      "ApplicationSubmissionId": {
-        "name": "submissionId",
-        "in": "path",
-        "required": true,
-        "schema": {
-          "type": "string",
-          "format": "uuid"
-        }
-      },
       "CreatePostId": {
         "name": "projectId",
         "in": "path",
@@ -27470,251 +28078,109 @@
       }
     },
     "schemas": {
-      "ApplicationStatus": {
-        "type": "string",
-        "enum": [
-          "pending",
-          "accept_queue",
-          "accepted",
-          "decline_queue",
-          "declined"
-        ]
-      },
-      "ApplicationFormSummary": {
+      "SessionBackup": {
         "type": "object",
+        "description": "One backup speaker on a session's ranked list.",
         "properties": {
           "id": {
             "type": "string",
             "format": "uuid"
           },
-          "title": {
+          "contact_id": {
             "type": "string",
-            "example": "Northwind Community Travel Fund 2027"
+            "format": "uuid"
           },
-          "target": {
-            "type": "string",
-            "enum": [
-              "contact",
-              "attendee"
-            ]
+          "contact": {
+            "type": "object",
+            "properties": {
+              "first_name": {
+                "type": "string"
+              },
+              "last_name": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              }
+            }
+          },
+          "position": {
+            "type": "integer",
+            "description": "Place on the list, starting at 1."
           },
           "status": {
             "type": "string",
             "enum": [
-              "open",
-              "closed"
+              "waiting",
+              "offered",
+              "accepted",
+              "declined",
+              "expired",
+              "withdrawn"
             ]
           },
-          "close_at": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "submissions": {
-            "type": "integer"
-          },
-          "pending": {
-            "type": "integer"
-          },
-          "review_plan_id": {
-            "type": "integer",
-            "nullable": true
-          },
-          "review_enabled": {
-            "type": "boolean"
-          },
-          "followup_form_id": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          }
-        }
-      },
-      "ApplicationForm": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "title": {
-            "type": "string"
-          },
-          "target": {
-            "type": "string",
-            "enum": [
-              "contact",
-              "attendee"
-            ]
-          },
-          "close_at": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "is_locked": {
-            "type": "boolean"
-          },
-          "default_status": {
-            "allOf": [
+          "offer": {
+            "description": "The open or last offer, or `null` when none was made.",
+            "oneOf": [
               {
-                "$ref": "#/components/schemas/ApplicationStatus"
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "session_role_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "session_role_name": {
+                    "type": "string"
+                  },
+                  "vacated_contact_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "vacated_contact": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "first_name": {
+                        "type": "string"
+                      },
+                      "last_name": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "offered_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "expires_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
               }
+            ]
+          },
+          "responded_at": {
+            "type": [
+              "string",
+              "null"
             ],
-            "nullable": true
-          },
-          "review_plan_id": {
-            "type": "integer",
-            "nullable": true
-          },
-          "review_enabled": {
-            "type": "boolean"
-          },
-          "followup_form_id": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "created_at": {
-            "type": "string",
             "format": "date-time"
-          }
-        }
-      },
-      "ApplicationSummary": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
           },
-          "applicant_name": {
-            "type": "string"
-          },
-          "applicant_email": {
-            "type": "string"
-          },
-          "not_registered": {
-            "type": "boolean",
-            "description": "Attendee forms only. True while no attendee record for the event matches the applicant's email."
-          },
-          "status": {
-            "$ref": "#/components/schemas/ApplicationStatus"
-          },
-          "amount_awarded": {
-            "type": "number",
-            "nullable": true
-          },
-          "amount_awarded_currency": {
-            "type": "string",
-            "nullable": true
-          },
-          "funding_kind": {
-            "type": "string",
-            "enum": [
-              "full",
-              "partial"
+          "decline_reason": {
+            "type": [
+              "string",
+              "null"
             ],
-            "nullable": true
-          },
-          "review_round_name": {
-            "type": "string",
-            "nullable": true
-          },
-          "review_score": {
-            "type": "number",
-            "nullable": true,
-            "description": "Average score in the current Review round."
-          },
-          "submitted_at": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "ApplicationDetail": {
-        "type": "object",
-        "properties": {
-          "submission_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "shadow_session_id": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true,
-            "description": "The Review entry for this application. Never appears in session lists."
-          },
-          "review_plan_id": {
-            "type": "integer",
-            "nullable": true
-          },
-          "applicant_name": {
-            "type": "string"
-          },
-          "applicant_email": {
-            "type": "string"
-          },
-          "attendee_id": {
-            "nullable": true,
-            "description": "The matched attendee record, for Attendee forms."
-          },
-          "not_registered": {
-            "type": "boolean"
-          },
-          "rounds": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": true
-            }
-          },
-          "review_round_name": {
-            "type": "string",
-            "nullable": true
-          },
-          "review_score": {
-            "type": "number",
-            "nullable": true
-          },
-          "status": {
-            "$ref": "#/components/schemas/ApplicationStatus"
-          },
-          "amount_awarded": {
-            "type": "number",
-            "nullable": true
-          },
-          "amount_awarded_currency": {
-            "type": "string",
-            "nullable": true
-          },
-          "funding_kind": {
-            "type": "string",
-            "enum": [
-              "full",
-              "partial"
-            ],
-            "nullable": true
-          },
-          "answers": {
-            "type": "array",
-            "nullable": true,
-            "items": {
-              "type": "object",
-              "properties": {
-                "field_id": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "value": {}
-              }
-            }
-          },
-          "answers_note": {
-            "type": "string",
-            "nullable": true
+            "description": "The reason the backup gave when declining, if any."
           }
         }
       },
@@ -30922,6 +31388,109 @@
           }
         }
       },
+      "AwardsCompanySettings": {
+        "type": "object",
+        "properties": {
+          "hubspot_writeback": {
+            "type": "boolean",
+            "description": "Whether status and consents are written to the connected HubSpot. Off by default."
+          }
+        }
+      },
+      "AwardsCompanyConsent": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "logo",
+              "quote",
+              "video",
+              "reference_call"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "granted",
+              "declined",
+              "expired",
+              "unanswered"
+            ]
+          },
+          "granted": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "nullable": true,
+            "description": "Where the answer was recorded (`admin` or `api`)."
+          },
+          "answered_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "AwardsCompanyNomination": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "submission_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "nominee",
+              "honorable",
+              "finalist",
+              "winner"
+            ]
+          },
+          "company_record_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "company_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "contact_record_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "consents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AwardsCompanyConsent"
+            }
+          },
+          "crm_status": {
+            "type": "string",
+            "nullable": true,
+            "description": "Result of the last HubSpot write (or why it was skipped)."
+          },
+          "crm_written_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
       "AwardsError": {
         "type": "object",
         "properties": {
@@ -31431,6 +32000,138 @@
           },
           "order": {
             "type": "integer"
+          }
+        }
+      },
+      "AwardsCertificates": {
+        "type": "object",
+        "properties": {
+          "templates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "example": "builtin:classic"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "design": {
+                  "type": "string"
+                },
+                "accent_color": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "builtin": {
+                  "type": "boolean"
+                },
+                "is_default": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "winner_types": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "winner",
+                    "finalist",
+                    "honorable"
+                  ]
+                },
+                "certificate_template_id": {
+                  "type": "string",
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "certificates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "type": "string",
+                  "example": "awards"
+                },
+                "holder_name": {
+                  "type": "string"
+                },
+                "holder_email": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "certification_name": {
+                  "type": "string",
+                  "example": "Winner — Distinguished Service"
+                },
+                "certification_summary": {
+                  "type": "string",
+                  "description": "Program name"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "revoked"
+                  ]
+                },
+                "verify_code": {
+                  "type": "string",
+                  "example": "TA8V-FXNG-B9D8"
+                },
+                "verify_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "linkedin_url": {
+                  "type": "string",
+                  "format": "uri",
+                  "nullable": true
+                },
+                "open_badge_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "awarded_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "revoked_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true
+                },
+                "submission_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "winner_type_id": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
           }
         }
       },
@@ -38426,6 +39127,201 @@
       }
     },
     "responses": {
+      "SessionBackupList": {
+        "description": "The session's backup list",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {
+                  "type": "boolean"
+                },
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean",
+                      "description": "Backup speakers are on for the event."
+                    },
+                    "offer_hours": {
+                      "type": "integer",
+                      "description": "Hours each backup has to answer an offer."
+                    },
+                    "sessions_v2": {
+                      "type": "boolean",
+                      "description": "The event uses Sessions 2.0 (required for backups)."
+                    },
+                    "backups": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SessionBackup"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "example": {
+              "success": true,
+              "data": {
+                "enabled": true,
+                "offer_hours": 72,
+                "sessions_v2": true,
+                "backups": [
+                  {
+                    "id": "9b1e4c2a-6d3f-4a8b-b2c1-0e9f8d7c6b5a",
+                    "contact_id": "3f6c2d1e-8a4b-4c7d-9e2f-1a2b3c4d5e6f",
+                    "contact": {
+                      "first_name": "Garret",
+                      "last_name": "O'Connell",
+                      "email": "garret.oconnell@northwindhealth.example"
+                    },
+                    "position": 1,
+                    "status": "offered",
+                    "offer": {
+                      "session_role_id": "5c4b3a29-1817-4615-9413-121110090807",
+                      "session_role_name": "Speaker",
+                      "vacated_contact_id": "7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2d",
+                      "vacated_contact": {
+                        "first_name": "Aiden",
+                        "last_name": "Feil"
+                      },
+                      "offered_at": "2027-02-01T15:00:00Z",
+                      "expires_at": "2027-02-04T15:00:00Z"
+                    },
+                    "responded_at": null,
+                    "decline_reason": null
+                  },
+                  {
+                    "id": "2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a",
+                    "contact_id": "8e7d6c5b-4a3f-4e2d-8c1b-0a9f8e7d6c5b",
+                    "contact": {
+                      "first_name": "Kade",
+                      "last_name": "Spencer",
+                      "email": "kade.spencer@northwindhealth.example"
+                    },
+                    "position": 2,
+                    "status": "waiting",
+                    "offer": null,
+                    "responded_at": null,
+                    "decline_reason": null
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "ParticipantAcceptanceSettings": {
+        "description": "The event's participant acceptance settings",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {
+                  "type": "boolean"
+                },
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "enable_speaker_acceptance": {
+                      "type": "boolean"
+                    },
+                    "participant_acceptance_level": {
+                      "type": "string",
+                      "enum": [
+                        "session",
+                        "subsession",
+                        "both"
+                      ]
+                    },
+                    "enable_participant_acceptance_reminders": {
+                      "type": "boolean"
+                    },
+                    "participant_acceptance_reminder_days": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    },
+                    "participant_acceptance_overdue_status_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "enable_backup_speakers": {
+                      "type": "boolean"
+                    },
+                    "backup_offer_hours": {
+                      "type": "integer",
+                      "description": "Hours each backup has to answer an offer. Default 72."
+                    },
+                    "rules": {
+                      "type": "array",
+                      "description": "Acceptance deadline rules.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "format_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "session_role_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "mode": {
+                            "type": "string"
+                          },
+                          "deadline_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "days_after_invite": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "grace_days": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "send_conditions": {
+                            "type": "array",
+                            "items": {}
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "CreatePostsForbidden": {
         "description": "- `SCOPE_REQUIRED`: the key lacks `read:events` (reads) or `write:events` (writes).\n- `ORG_WIDE_TOKEN_REQUIRED`: the key is restricted to particular events. Writes need a key without an event restriction.\n"
       },
