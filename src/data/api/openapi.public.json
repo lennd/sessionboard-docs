@@ -12610,7 +12610,7 @@
       "put": {
         "operationId": "update-field",
         "summary": "Update a custom field",
-        "description": "Change a custom field's label or settings. Requires the `write:fields` scope. Only `name` and `settings` can change; `type`, `module` and `internal_name` are fixed once the field exists, and standard fields (the ones every event has) cannot be updated (`403`).\n\nSend only the keys you want to change.\n\n**`settings` replaces the whole object.** To add, rename, reorder or remove options, read the field first (`GET /v1/event/{eventId}/fields?module=session&source=custom` lists custom fields with their `settings`), change `settings.options` in what you got back, and send the complete `settings` object, including any keys you are not changing. Options appear in array order, so reordering is moving entries in the array. Keep an option's `id` when you rename it, and give new options a new UUID `id`. Removing an option from the array does not change values people already saved; those keep their old text.\n\n**Avoid overwriting someone else's change.** Send the `updated_at` you got when you read the field. If the field changed since, the request fails with `409` (`STALE_UPDATE`) and the body shows the current `server_updated_at`: read the field again and retry.\n",
+        "description": "Change a custom field's label or settings. Requires the `write:fields` scope. Only `name` and `settings` can change; `type`, `module` and `internal_name` are fixed once the field exists (one exception: a Text field can be upgraded to Text Area with [Upgrade a field's type](#operation/upgrade-field-type)), and standard fields (the ones every event has) cannot be updated (`403`).\n\nSend only the keys you want to change.\n\n**`settings` replaces the whole object.** To add, rename, reorder or remove options, read the field first (`GET /v1/event/{eventId}/fields?module=session&source=custom` lists custom fields with their `settings`), change `settings.options` in what you got back, and send the complete `settings` object, including any keys you are not changing. Options appear in array order, so reordering is moving entries in the array. Keep an option's `id` when you rename it, and give new options a new UUID `id`. Removing an option from the array does not change values people already saved; those keep their old text.\n\n**Avoid overwriting someone else's change.** Send the `updated_at` you got when you read the field. If the field changed since, the request fails with `409` (`STALE_UPDATE`) and the body shows the current `server_updated_at`: read the field again and retry.\n",
         "tags": [
           "Field Writes"
         ],
@@ -12963,6 +12963,223 @@
           },
           "404": {
             "description": "No field with this ID that this event's organization can reach."
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/fields/{fieldId}/type-upgrade": {
+      "get": {
+        "operationId": "preview-field-type-upgrade",
+        "summary": "Preview a field type upgrade",
+        "description": "What this field's type can be upgraded to without losing an answer, and how many answers it holds. Today the only upgrade is a Text field (`text`) to Text Area (`textarea`); any other field returns an empty `upgrades` list.\n\nShow the answer count to the person before you apply the upgrade with the POST below.\n",
+        "tags": [
+          "Field Writes"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The event ID."
+          },
+          {
+            "name": "fieldId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The field ID, from the field list."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The upgrades this field can take.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "field_id": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string",
+                          "description": "The field's current type."
+                        },
+                        "upgrades": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "textarea"
+                                ]
+                              },
+                              "answer_count": {
+                                "type": "integer",
+                                "description": "Records and attendees with a non-empty answer."
+                              },
+                              "current_max_length": {
+                                "type": "integer",
+                                "description": "The current character cap (255 when none is set)."
+                              },
+                              "max_length_limit": {
+                                "type": "integer",
+                                "description": "The highest cap the new type allows (50000)."
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "field_id": "8c166d01-5324-44db-a821-28937ade5c5a",
+                    "type": "text",
+                    "upgrades": [
+                      {
+                        "type": "textarea",
+                        "answer_count": 124,
+                        "current_max_length": 200,
+                        "max_length_limit": 50000
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "No field with this ID on this event or its organization."
+          }
+        }
+      },
+      "post": {
+        "operationId": "upgrade-field-type",
+        "summary": "Upgrade a field's type",
+        "description": "Change a Text field to Text Area and keep every answer. Requires the `write:fields` scope. This goes one way only: a Text Area field cannot be changed back to Text.\n\nIn one step the field becomes `textarea`, its character cap is kept or raised, and every stored answer is kept as written. With no `max_length`, the stored cap is removed and the Text Area default (5,000 characters) applies. A `max_length` lower than the current cap is refused (`400`).\n\nThe change applies everywhere the field is used: an organization field changes for every event. It is recorded in History.\n",
+        "tags": [
+          "Field Writes"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The event ID."
+          },
+          {
+            "name": "fieldId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The field ID, from the field list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "textarea"
+                    ],
+                    "description": "The new type. Only `textarea` is accepted."
+                  },
+                  "max_length": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50000,
+                    "description": "Optional new character cap. Must be at least the current cap."
+                  }
+                }
+              },
+              "examples": {
+                "default": {
+                  "summary": "Upgrade with the Text Area default cap",
+                  "value": {
+                    "type": "textarea"
+                  }
+                },
+                "cap": {
+                  "summary": "Upgrade and set a 2,000-character cap",
+                  "value": {
+                    "type": "textarea",
+                    "max_length": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Field upgraded. The body is the field as it now stands, plus how many answers it holds and how many stored values were re-stamped (history rows included).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/FieldDefinition"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "answer_count": {
+                              "type": "integer"
+                            },
+                            "answers_updated": {
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The field is not a Text field, `type` is not `textarea`, or `max_length` is below the current cap."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing write:fields scope."
+          },
+          "404": {
+            "description": "No field with this ID on this event or its organization."
           }
         }
       }
