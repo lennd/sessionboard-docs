@@ -8,7 +8,7 @@ features: ["lessons_credits"]
 products: [learning]
 audience: ["organizer"]
 jtbd: "get pharmacy claims into CPE Monitor inside 60 days"
-reviewed: "2026-12-20"
+reviewed: "2026-12-22"
 ---
 
 import { Note, Steps, Step } from '@compat';
@@ -148,7 +148,8 @@ Each claim shows ACPE's answer:
 | --- | --- |
 | **Accepted** | The row becomes **Reported** and leaves the queue. ACPE passes the credit to NABP. |
 | **Rejected** | The row becomes **Rejected by ACPE** and shows ACPE's message, such as an e-Profile ID and birth date that don't match. Fix what ACPE names, then send again. Rejected rows go out with the next send and stay in the file. |
-| No answer | The send stops there. That claim and the ones after it are not sent and stay **Ready**. Send again later. |
+| No answer, and the claim never left | ACPE's service could not be reached. The send stops, and that claim and the ones after it stay **Ready**. Send again later. |
+| No clear answer | The claim may have reached ACPE, but its answer never came or could not be read. The row becomes **Unknown** and the send stops. Sessionboard does not send that claim again until you [say what ACPE has](#settle-an-unknown-claim). |
 
 A row is **Reported** only when ACPE answered **Accepted**, or when you marked it yourself after an upload.
 
@@ -171,13 +172,32 @@ Then click **Send to ACPE** again. Rejected rows go out with the next send, afte
 
 If you can't clear a rejection from here, download the file, which includes the rejected rows, or contact ACPE with the message shown on the row.
 
+### Settle an unknown claim
+
+An **Unknown** claim is neither accepted nor rejected. Sending it again could put the credit on the learner's e-Profile twice, so Sessionboard waits for you.
+
+<Steps>
+<Step>
+Look the learner and the activity up in ACPE's CPE Monitor provider site.
+</Step>
+<Step>
+On the row, choose what you found: the credit is there, and the row becomes **Reported**; or it isn't, and the row goes back to **Ready**.
+</Step>
+</Steps>
+
+Settling sends nothing. It only records what you saw.
+
+### Take back a claim ACPE already has
+
+When you reverse or correct credit after it was reported, ACPE still has the old record. The row says it is to be removed. The next send, or the next file, asks ACPE to delete it (`D` in **Action**). When you corrected the claim, the old record is removed before the corrected one goes.
+
 ## Download, upload, mark reported
 
 Use the file when you have no ACPE web service sign-in, or when you prefer to upload.
 
 <Steps>
 <Step>
-Click **Download file**. It holds the **Ready** rows and any **Rejected by ACPE** rows, in the layout ACPE's CPE Monitor upload asks for, and is named the way ACPE suggests, like `0204_ToACPE_2026_12_20_1405.csv`.
+Click **Download file**. It holds the **Ready** rows, any **Rejected by ACPE** rows and any removals, in the layout ACPE's CPE Monitor upload asks for, and is named the way ACPE suggests, like `0204_ToACPE_2026_12_20_1405.csv`.
 </Step>
 <Step>
 Sign in to ACPE's CPE Monitor provider site with your Provider Web Tool login, choose the file under **Upload File** and submit it. ACPE checks each row, passes it to NABP and emails you the result.
@@ -189,21 +209,17 @@ Back in Sessionboard, select the rows you uploaded and click **Mark reported**. 
 
 ## What the file holds
 
-One row for each ready claim, with the column names ACPE requires on the first line:
+One row for each ready claim or removal, with the column names ACPE requires on the first line:
 
 | Column | What goes in it |
 | --- | --- |
-| `Action` | `I`, to add the completion |
+| `Action` | `I` to add the completion, `D` to remove one ACPE already has |
 | `NABP_ePID` | The learner's NABP e-Profile ID |
 | `DOB` | The learner's birth month and day as four digits, like `0309` for March 9 |
 | `ACPE_UAN` | The course's UAN for the learner's role, exactly as it is in ACPE's Provider Web Tool |
 | `Date_Of_Participation` | The completion date as MM/DD/YYYY, in your organization's time zone |
 
 The activity type and the contact hours aren't in the file. ACPE reads them from the activity you registered in the Provider Web Tool, so the UAN has to match it exactly.
-
-<Note>
-To take back a completion ACPE already has, ACPE uses a `D` in **Action**. Sessionboard doesn't send or build that yet, so remove the completion in CPE Monitor.
-</Note>
 
 ## Related
 
