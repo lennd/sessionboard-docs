@@ -273,7 +273,7 @@ Each `manage_*` tool handles all operations for an entity — create, update, de
 | `manage_contact` | `create`, `update`, `restore` | `write:contacts` | Contact CRUD (find-or-create by email) |
 | `manage_exhibitor` | `create`, `update`, `restore` | `write:exhibitors` | Exhibitor CRUD |
 | `manage_sponsor` | `create`, `update`, `restore` | `write:sponsors` | Sponsor CRUD |
-| `manage_agenda_draft` | `list`, `get`, `create`, `update`, `delete`, `get_changes`, `commit` | `write:events` | Agenda draft lifecycle |
+| `manage_agenda_draft` | `list`, `get`, `create`, `update`, `delete`, `get_changes`, `commit`, `read_brief` | `write:events` | Agenda draft lifecycle. `time_blocks` on create/update sets draft blocks (lunch, breaks, room holds) the Scheduler never places a session on; they stay on the draft and are never committed. `read_brief` reads a short brief into draft settings and blocks as lines; send the lines back with `apply: true` to save the ones you keep. |
 | `manage_draft_sessions` | `list`, `create`, `update`, `delete`, `bulk` | `write:events` | Session placements in drafts |
 | `manage_event_rules` | `list`, `get`, `create`, `update`, `delete` | `write:events` | Scheduling rules and constraints |
 | `manage_personas` | `list`, `get`, `create`, `update`, `delete` | `write:events` | Evaluation personas |
@@ -498,6 +498,17 @@ Put a contract you signed in another tool on a person or group, privately. It sh
 | `add_signed_contract` | `write:contracts` | Attach the uploaded PDF to a person (`contact`) or group (`account`) as a signed contract, with `title`, `signed_at` and optional signer, dates, `event_id` / `session_id`, notes and `external_reference`. A known `external_reference` returns the stored contract, so a retry is safe; an `upload_id` makes at most one contract. Calls `POST /v1/organization/{orgId}/contracts`. Reading it back with `get_crm_contract` needs `read:crm`, voiding with `void_crm_contract` needs `write:crm`. |
 
 Try: *"File this signed talent agreement on Dana Lee for Northwind Health Summit 2027."*
+
+### Contracts: counts and sending to many (2 tools)
+
+See where contracts stand, and send one template to many people of an event. Both need an organization-wide key and Contracts turned on.
+
+| Tool | Scope | Description |
+| --- | --- | --- |
+| `get_contract_stats` | `read:contracts` | Counts per status, missing signatures (sent, not signed), overdue (sent more than `overdue_days` ago, default 14), and the top events and templates. Filters: `event_id` (or `none`), `status`, `missing_signature`, `template_id`, `subject_type`. Calls `GET /v1/organization/{orgId}/contracts/stats`. |
+| `bulk_send_contracts` | `write:contracts` | Send a published Sessionboard e-sign template to `recipients` or to everyone in a speaker `pipeline_stage_id` for an event (up to 500). Runs as a dry run by default and shows the count and who is skipped; a real send needs `dry_run: false` and `confirmed: true` after the person says yes. People who already have the contract are never sent it twice. Calls `POST /v1/organization/{orgId}/contracts/bulk-send`. |
+
+Try: *"How many speaker agreements are still unsigned for Northwind Health Summit 2027? Send the agreement to everyone in the Confirmed stage."*
 
 ### Applications and Application Review (6 tools)
 
