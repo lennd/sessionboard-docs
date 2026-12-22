@@ -11185,6 +11185,106 @@
         }
       }
     },
+    "/v1/event/{eventId}/embeds/refresh": {
+      "post": {
+        "operationId": "refresh-event-embeds",
+        "summary": "Refresh an event's website embeds",
+        "description": "Makes every website embed of the event (speaker wall, agenda, schedule, sessions) rebuild from the latest data on its next view. Requires the `write:sessions` scope.\n\nYou rarely need this: creating, updating or deleting sessions, and updating contacts, fields or assignments through this API, refresh the event's embeds on their own. Changes appear on the embed's next view once its rebuild finishes, usually within a minute. A large program keeps showing its last copy while it rebuilds, so visitors never see an empty embed.\n\nCalling this again while a refresh is under way is harmless: it starts no extra work.\n",
+        "tags": [
+          "Session Writes"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The event ID."
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Refresh started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbedRefresh"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing write:sessions scope"
+          },
+          "404": {
+            "description": "Event or embed not found in your organization"
+          },
+          "429": {
+            "description": "Rate limit or daily quota exceeded"
+          }
+        }
+      }
+    },
+    "/v1/event/{eventId}/embeds/{embedId}/refresh": {
+      "post": {
+        "operationId": "refresh-event-embed",
+        "summary": "Refresh one website embed",
+        "description": "Same as refreshing every embed of the event, for one embed. Requires the `write:sessions` scope.",
+        "tags": [
+          "Session Writes"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The event ID."
+          },
+          {
+            "name": "embedId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The embed ID (the id in the embed's snippet)."
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Refresh started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbedRefresh"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Missing write:sessions scope"
+          },
+          "404": {
+            "description": "Event or embed not found in your organization"
+          },
+          "429": {
+            "description": "Rate limit or daily quota exceeded"
+          }
+        }
+      }
+    },
     "/v1/event/{eventId}/contacts/create": {
       "post": {
         "operationId": "create-contact",
@@ -32793,6 +32893,37 @@
                   "type": "object",
                   "description": "Entity-specific fields. Required for `create` and `update` actions.\nSession create supports `is_abstract` (boolean, default false).\n`is_abstract` cannot be changed on update.\n\n`data` takes the same fields as the matching single-record\ncreate/update endpoint, including `custom_fields` and\n`translated_fields`. A `translated_fields` entry for a\nlanguage the event has not enabled fails that operation with\n`400` and rolls it back — it is no longer accepted and\ndiscarded.\n\n`custom_fields` is honoured on the contacts, sessions,\nexhibitors and sponsors bulk endpoints. An unknown\n`internal_name`, a value of the wrong type, or a field owned\nby an integration fails **that operation only** — the\noperations around it in the same batch still commit.\n\n**Exception — draft sessions.** `POST\n/event/{eventId}/agenda-drafts/{draftId}/sessions/bulk` does\nnot accept `custom_fields`, and neither does its\nsingle-record sibling. A draft session is a scheduling\nplacement of an existing session inside a draft agenda, not a\nrecord of its own, so it has no custom fields to write. Set\ncustom fields on the underlying session through\n`/event/{eventId}/sessions`.\n"
                 }
+              }
+            }
+          }
+        }
+      },
+      "EmbedRefresh": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "refreshing"
+                ]
+              },
+              "embed_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "The embeds that will rebuild on their next view."
+              },
+              "refreshed_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "message": {
+                "type": "string"
               }
             }
           }
