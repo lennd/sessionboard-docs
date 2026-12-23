@@ -69,3 +69,35 @@ test('a page without accordions chunks exactly as before', () => {
   );
   assert.ok(!chunks.some((c) => c.text.includes('\u00a0')));
 });
+
+test('an h4 is its own section under its parent, with its own anchor', () => {
+  const html =
+    '<h3 id="manage-fields">Manage Fields</h3><p>Pick fields.</p>' +
+    '<h4 id="hold-edits">Hold profile edits for approval</h4><p>Turn on Profile changes.</p>' +
+    accordion('Who is notified?', '<p>The speaker.</p>') +
+    '<p>Decide in Approvals.</p>' +
+    '<h3 id="appearance">Appearance</h3><p>Colors.</p>';
+  const sections = splitSections(html, TITLE).filter((s) => s.html.replace(/<[^>]+>/g, '').trim());
+  assert.deepEqual(
+    sections.map((s) => [s.anchor, s.heading, s.parent ?? null]),
+    [
+      ['manage-fields', 'Manage Fields', null],
+      ['hold-edits', 'Hold profile edits for approval', 'Manage Fields'],
+      ['hold-edits', 'Who is notified?', 'Hold profile edits for approval'],
+      ['hold-edits', 'Hold profile edits for approval', 'Manage Fields'],
+      ['appearance', 'Appearance', null],
+    ],
+  );
+});
+
+test('an h4 chunk keeps its heading path and leads with its heading', () => {
+  const body = 'Edits wait for organizer approval before they go live in the portal. '.repeat(30);
+  const html = `<h3 id="manage-fields">Manage Fields</h3><h4 id="hold-edits">Hold profile edits for approval</h4><p>${body}</p>`;
+  const chunks = buildChunks(splitSections(html, TITLE), TITLE).filter((c) => c.anchor === 'hold-edits');
+  assert.ok(chunks.length >= 2);
+  for (const chunk of chunks) {
+    assert.deepEqual(chunk.headingPath, [TITLE, 'Manage Fields', 'Hold profile edits for approval']);
+    assert.ok(chunk.text.startsWith('Hold profile edits for approval\n'));
+    assert.ok(chunk.text.length <= MAX_CHUNK_CHARS);
+  }
+});

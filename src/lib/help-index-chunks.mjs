@@ -63,37 +63,58 @@ export function toText(html) {
  * it keeps the enclosing heading's anchor. Without this, a page of twenty FAQ
  * answers is one long section, cut at arbitrary paragraph or word boundaries,
  * and an answer's second half no longer carries the question it answers.
+ *
+ * An `<h4>` is a section of its own as well, under its h2/h3 parent, with its
+ * own anchor and its heading leading every piece. Before, an h4 was body text
+ * inside a long parent section, so its subject never reached the heading path
+ * and the step it names lost to shorter pages on retrieval.
  */
 export function splitSections(html, title) {
-  const boundaryRe = /<h([23])\b([^>]*)>([\s\S]*?)<\/h\1>|<summary\b[^>]*>([\s\S]*?)<\/summary>|<\/details\s*>/gi;
+  const boundaryRe =
+    /<h([234])\b([^>]*)>([\s\S]*?)<\/h\1>|<summary\b[^>]*>([\s\S]*?)<\/summary>|<\/details\s*>/gi;
   const sections = [];
   let lastIndex = 0;
   let heading = { level: 1, anchor: null, heading: title };
+  // The h4 we are inside, if any; an h2/h3 ends it.
+  let sub = null;
   let current = heading;
 
   let match;
   while ((match = boundaryRe.exec(html)) !== null) {
     sections.push({ ...current, html: html.slice(lastIndex, match.index) });
     const [, level, attrs, inner, summary] = match;
-    if (level) {
+    const anchorOf = () => /id="([^"]+)"/.exec(attrs)?.[1] ?? null;
+    if (level === '4') {
+      const text = toText(inner);
+      sub = {
+        level: 4,
+        anchor: anchorOf() ?? heading.anchor,
+        heading: text,
+        parent: heading.level === 1 ? null : heading.heading,
+        lead: text,
+      };
+      current = sub;
+    } else if (level) {
       heading = {
         level: Number(level),
-        anchor: /id="([^"]+)"/.exec(attrs)?.[1] ?? null,
+        anchor: anchorOf(),
         heading: toText(inner),
       };
+      sub = null;
       current = heading;
     } else if (summary !== undefined) {
       const question = toText(summary);
+      const owner = sub ?? heading;
       current = {
         level: 4,
-        anchor: heading.anchor,
+        anchor: owner.anchor,
         heading: question,
-        parent: heading.level === 1 ? null : heading.heading,
+        parent: owner.level === 1 ? null : owner.heading,
         question,
       };
     } else {
       // Text after an accordion closes belongs to the heading again.
-      current = heading;
+      current = sub ?? heading;
     }
     lastIndex = match.index + match[0].length;
   }
@@ -121,7 +142,7 @@ export function buildChunks(sections, title) {
         : [title, section.parent, section.heading].filter(Boolean);
     // An accordion answer leads with its question in every piece, so each
     // chunk still says what it answers once the section is split.
-    const lead = section.question ? `${section.question}\n` : '';
+    const lead = section.question || section.lead ? `${section.question || section.lead}\n` : '';
     const budget = MAX_CHUNK_CHARS - lead.length;
 
     // Last-resort bound. Paragraph splitting handles prose, but a single
@@ -141,7 +162,7 @@ export function buildChunks(sections, title) {
   for (const section of sections) {
     const text = toText(section.html);
     if (!text) continue;
-    const lead = section.question ? `${section.question}\n` : '';
+    const lead = section.question || section.lead ? `${section.question || section.lead}\n` : '';
     const budget = MAX_CHUNK_CHARS - lead.length;
 
     if (text.length <= budget) {
