@@ -20588,7 +20588,8 @@ paths:
         sign-in is saved, so this was practice and nothing left Sessionboard; `test` means one call went to ACPE's
         test service with ACPE's sample learner and nothing was recorded; `live` means claims went to ACPE's
         production service and each one now holds ACPE's answer. A claim counts as reported only when ACPE answered
-        Accepted. `unknown` lists claims that may have reached ACPE without a certain answer: they are not sent again
+        Accepted, or that it already has the credit (`already_on_file`). Accepted on a removal doesn't prove there was a
+        record to remove. `unknown` lists claims that may have reached ACPE without a certain answer: they are not sent again
         until a person settles them. Credit reversed since it was reported goes as a removal (`deletes`). At most 100
         claims a call; `remaining` is what is left. Sending waits for a person's OK
         (`202 needs_approval`), because it sends learners' NABP e-Profile IDs and birth month and day. `409
@@ -20610,14 +20611,54 @@ paths:
                 dryRun: { type: boolean, description: 'true = only count.' }
       responses:
         '200':
-          description: 'A count or a send: `mode`, `would_send`, `learners`, `sent`, `accepted`, `rejected`, `unknown`, `deletes`, `remaining`.'
+          description: 'A count or a send: `mode`, `would_send`, `learners`, `sent`, `accepted`, `already_on_file`, `rejected`, `unknown`, `deletes`, `remaining`.'
           content:
             application/json:
               schema:
                 type: object
                 properties:
                   success: { type: boolean }
-                  payload: { type: object }
+                  payload:
+                    type: object
+                    properties:
+                      mode: { type: string, enum: [export_only, test, live] }
+                      dry_run: { type: boolean }
+                      would_send: { type: integer, description: Rows ready to go now. }
+                      learners: { type: integer, description: People in this run. }
+                      sent: { type: integer, description: 'Rows ACPE answered: accepted, already on file and rejected.' }
+                      accepted: { type: integer, description: Rows ACPE accepted. Does not count `already_on_file`. }
+                      already_on_file:
+                        type: integer
+                        description: >-
+                          Additions ACPE answered with 800 (duplicate) and nothing else: it already has the credit. They count as
+                          reported and are not in `accepted`.
+                      deletes: { type: integer, description: Removals in this run. }
+                      remaining: { type: integer, description: Rows left for the next call. }
+                      rejected:
+                        type: array
+                        items: { $ref: '#/components/schemas/LearningCpeMonitorAnswer' }
+                      unknown:
+                        type: array
+                        description: Rows that may have reached ACPE without a certain answer. Not sent again until a person settles them.
+                        items: { $ref: '#/components/schemas/LearningCpeMonitorAnswer' }
+                      stopped:
+                        type: object
+                        description: Only when the send stopped early. The row named here is `unknown` if it may have reached ACPE; otherwise it stays as it was.
+                        properties:
+                          claim_id: { type: string, format: uuid }
+                          name: { type: [string, 'null'] }
+                          message: { type: string }
+                          access_refused: { type: boolean, description: '`true` when ACPE refused the sign-in or the address Sessionboard sends from.' }
+                      test:
+                        type: object
+                        description: '`test` mode only: what ACPE''s test service answered for its sample learner.'
+                        properties:
+                          answered: { type: boolean }
+                          status: { type: [string, 'null'], enum: [accepted, rejected, null] }
+                          message: { type: [string, 'null'] }
+                          uan: { type: string }
+                          already_on_file: { type: boolean, description: '`true` when ACPE already has the test record. The sign-in and UAN work.' }
+                          access_refused: { type: boolean, description: '`true` when ACPE refused the sign-in or the address Sessionboard sends from.' }
         '202':
           $ref: '#/components/responses/LearningNeedsApproval'
         '400':
@@ -20746,9 +20787,12 @@ paths:
       description: >-
         For credit whose status is `unknown`: it was sent to CPE Monitor and no certain answer came back, so Sessionboard
         does not send it again. Look in CPE Monitor first, then say what you found. Nothing is sent by this call.
-        `accepted` means the credit is there, so it counts as reported; `not_received` means it isn't, so it can be
-        sent again; `send_again` means nobody looked and the credit goes back in the queue, which is safe because ACPE
-        counts a repeated record once (CPE Monitor only, and not for a removal or for credit reversed since). For a removal, `removed` means the credit is no longer there and `still_there` means it is. The wrong answer can report a credit twice, or never. If any claim can't take that answer
+        For credit you are adding, `accepted` means you saw it there, so it counts as reported; `not_received` means it
+        isn't, so it can be sent again; `send_again` means nobody looked and the credit goes back in the queue, which is safe because ACPE
+        counts a repeated record once (CPE Monitor only, and not for a removal or for credit reversed since). `send_again`
+        is refused when `can_send_again` is `false`: the UAN, the date or the learner's details changed since the send, or
+        that can't be told, so a different record would go. If they change after `send_again` and before the next send, the
+        credit is `unknown` again and is not sent. For a removal, `removed` means the credit is no longer there and `still_there` means it is. ACPE also answers Accepted to a removal when it had no such record, so an accepted removal doesn't prove the credit was there. The wrong answer can report a credit twice, or never. If any claim can't take that answer
         the whole call is refused with `400`. From an assistant it waits for a person's OK (`202 needs_approval`).
         Requires `write:learning`; refused for a key restricted to particular events. Also at
         `POST /v1/learning/workspace/reporting/accreditors/cpe_monitor/resolve`.
@@ -54862,6 +54906,18 @@ components:
             issued_at: { type: [string, 'null'] }
         created_at: { type: [string, 'null'], format: date-time }
         updated_at: { type: [string, 'null'], format: date-time }
+    LearningCpeMonitorAnswer:
+      type: object
+      properties:
+        claim_id: { type: string, format: uuid }
+        name: { type: [string, 'null'] }
+        course: { type: [string, 'null'] }
+        uan: { type: [string, 'null'] }
+        action: { type: string, enum: [add, delete] }
+        message: { type: [string, 'null'], description: What ACPE said. }
+        errors:
+          type: array
+          items: { type: object }
     LearningCreditAttention:
       type: object
       properties:
@@ -54885,6 +54941,7 @@ components:
               activity_title: { type: [string, 'null'] }
               completed_at: { type: [string, 'null'], format: date-time }
               action: { type: string, enum: [add, delete] }
+              can_send_again: { type: boolean, description: 'CPE Monitor only. Present, and `true`, when `send_again` is allowed for an `unknown` addition.' }
               problems:
                 type: array
                 items:
@@ -54975,6 +55032,12 @@ components:
               amount: { type: number }
               completed_at: { type: [string, 'null'], format: date-time }
               status: { type: string, enum: [ready, missing, rejected, reported, to_delete, unknown] }
+              can_send_again:
+                type: boolean
+                description: >-
+                  CPE Monitor only, on an `unknown` addition. `true` while the row is still the record that was sent, so
+                  `send_again` is allowed. `false` when the UAN, the completion date, the provider number or the learner's details
+                  changed since, or that can't be told: look the credit up in CPE Monitor instead.
               reported_at: { type: [string, 'null'], format: date-time }
               problems:
                 type: array
