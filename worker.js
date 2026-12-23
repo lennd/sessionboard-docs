@@ -23,6 +23,7 @@ import { retiredApiDocsTarget } from './src/lib/api-docs/retired-host.mjs';
 import { academyRedirect } from './src/lib/academy.mjs';
 import { ACCOUNT_PREFIX, accountResponse, isAccountRequest, isSignedInRequest, isStaffRequest, recheckStaff } from './src/lib/account-session.mjs';
 import { articlesToKnowledgeBase } from './src/lib/legacy-articles.mjs';
+import { heldLearningCertificationsTarget } from './src/lib/held-suite-redirects.mjs';
 import { API_CATALOG_LINK, API_CATALOG_PATH, apiCatalogResponse } from './src/lib/api-catalog.mjs';
 import { mergeHeader, markdownResponse, pagePathForMarkdown, prefersMarkdown, markdownTwinPath, withMarkdownAlternate } from './src/lib/markdown-negotiation.mjs';
 
@@ -544,6 +545,14 @@ async function handleRequest(request, env) {
 
     if (BLOG_PREFIX.test(url.pathname)) {
       return Response.redirect(`https://${MARKETING_HOST}${url.pathname}${url.search}`, 301);
+    }
+
+    // Retired Learning certifications URLs: permanent 301 to the Platform
+    // certifications guide. Checked before the generic held-suite 302, which
+    // would otherwise send every /sessionboard-learning path to /learning/overview.
+    const certificationsTarget = heldLearningCertificationsTarget(url.pathname);
+    if (certificationsTarget) {
+      return Response.redirect(`${targetOrigin}${certificationsTarget}${url.search}`, 301);
     }
 
     // Held self-serve suites: temporary redirect to the Platform equivalent.
