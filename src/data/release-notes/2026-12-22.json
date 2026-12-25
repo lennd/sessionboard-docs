@@ -4269,6 +4269,550 @@
         },
         "emailed_at": "2026-12-23"
       }
+    },
+    {
+      "id": "subsessions-summary-email-correct-id",
+      "title": "Subsession Summary email tag shows the correct subsession ID",
+      "summary": "The **`{{{subsessions_summary}}}`** email merge tag now displays each subsession's own display ID (for example, `SESS-98-1`) instead of incorrectly joining the parent session's number to the subsession's record number (which previously produced values like `SESS-98-99`). The ID also respects the event's \"keep original ID\" setting and falls back to the `SESS` prefix when none is configured.",
+      "article": "/communications/email-campaigns#merge-tags-reference",
+      "kind": "fixed",
+      "module": "Communications",
+      "features": [
+        "email_campaigns"
+      ],
+      "availability": "everyone",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "event",
+        "path": "Communications → Email Campaigns → (email using the subsessions_summary merge tag)"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "Organizers who send session-detail emails containing the subsessions summary merge tag will now see accurate subsession IDs in those emails, making it easier for recipients to identify and reference the correct subsession.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "When a customer reports that subsession IDs in their summary emails look wrong or concatenated.",
+        "who_should_get_it": "Any customer using the subsessions_summary merge tag in email campaigns.",
+        "staff_path": null,
+        "gotchas": "The bug produced IDs like SESS-98-99 by joining the parent's number to the subsession's record number; after this fix the ID correctly reads SESS-98-1 (or whatever the event's ID prefix and subsession sequence dictate).",
+        "talk_track": "The subsession ID column in your summary emails now shows the right ID for each subsession, matching what you see in the admin and respecting your event's ID prefix settings.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The email campaigns merge tags reference should document the subsessions_summary tag, including how subsession IDs are formatted and how the event's \"keep original ID\" setting affects them.",
+          "why_use_it": null,
+          "at": "2026-12-22T15:02:23.399Z"
+        }
+      },
+      "product": "platform",
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#6420"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "related": [],
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    },
+    {
+      "id": "clone-event-sso-preserved",
+      "title": "Cloned events within the same org now keep their SSO login methods",
+      "summary": "When cloning an event within the same organization, the clone now always inherits the source event's SSO identity providers. Previously, the clone dialog silently sent a flag that stripped SSO providers from the copy, leaving SSO-only events with no working sign-in method and blocking speakers and reviewers at the **Account** step with \"Insufficient event authentication methods detected.\"",
+      "article": "/faq/clone-an-event",
+      "related": [
+        "/settings/portal-login-methods",
+        "/integrations/sso"
+      ],
+      "kind": "fixed",
+      "module": "Settings",
+      "features": [
+        "clone_events",
+        "sso"
+      ],
+      "availability": "on_request",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "org",
+        "path": "Events → Clone event"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "Organizations that enforce SSO-only sign-in can now clone last year's event without losing the SSO configuration, so speakers and reviewers can sign in to the new event's portal and call for proposals immediately after cloning.",
+      "internal": {
+        "cs_action": {
+          "kind": "reach_out",
+          "note": "Customers who cloned an SSO-only event before this fix will have a clone with no sign-in method. Identify affected events (clones of SSO-only events with no identity providers configured) and advise the organizer to re-add their SSO provider under Portal Login settings."
+        },
+        "when_to_bring_up": "When a customer reports that speakers or reviewers cannot sign in to a cloned event, or see 'Insufficient event authentication methods detected' on the portal or CFP.",
+        "who_should_get_it": "Any organization using SSO-only portal login that has cloned events in the past.",
+        "staff_path": "Event → Settings → Portal Login",
+        "gotchas": "Events already cloned before this fix are not backfilled — their SSO providers must be re-added manually. Cross-org clones still never copy SSO providers, because the provider belongs to the source org.",
+        "talk_track": "If you clone an SSO-enforced event, the new event now automatically carries over your SSO providers so your speakers and reviewers can sign in right away — no manual reconfiguration needed.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The clone-an-event guide should note that same-org clones always copy the source event's SSO identity providers, and that cross-org clones do not (because the provider belongs to the source org).",
+          "why_use_it": "null",
+          "at": "2026-12-22T16:31:36.566Z"
+        }
+      },
+      "product": "platform",
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#6422"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    },
+    {
+      "id": "ask-awards-tools-and-name-initials",
+      "title": "Ask can now read Awards data and show hidden contact names as initials in reports",
+      "summary": "Two related improvements to Ask (the AI assistant): (1) When a report column is hidden because it reads a contact's name, Ask now returns initials (e.g. \"A. L.\") instead of stripping the column entirely — so reviewers and other restricted users still get useful context without seeing full names. (2) Ask gains a new set of Platform Awards tools: it can list and read awards programs, check review progress and funnel stats, list nominations, read email template wording, and draft winner citations or reminder emails — all without sending or publishing anything.",
+      "article": "/skills/run-the-awards-review",
+      "related": [
+        "/agents/agent-window",
+        "/agents/overview",
+        "/api/insights/overview"
+      ],
+      "kind": "new",
+      "module": "Awards",
+      "features": [
+        "awards",
+        "ai_reports"
+      ],
+      "availability": "add_on",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "org",
+        "path": "Ask (Agent window) → Awards questions; Reports & Dashboards → any report with hidden name columns"
+      },
+      "permissions": [
+        "org.awards.read",
+        "org.awards.update"
+      ],
+      "audience": [
+        "organizer",
+        "reviewer"
+      ],
+      "use_case": "Awards administrators can ask Ask to summarise review progress, check funnel stats, or draft a winner citation without leaving the chat. Reviewers working under blind-review rules still see initials in report columns that hide full names, so they can cross-reference records without the restriction making the data useless.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": "Awards tools are org-scoped and default-on for orgs with the Awards add-on. No manual enablement needed."
+        },
+        "when_to_bring_up": "When a customer asks how to use Ask to manage their awards program, or when a reviewer complains that hidden-name columns in reports are blank and unhelpful.",
+        "who_should_get_it": "Customers running Platform Awards who also use Ask or AI assistants via MCP.",
+        "staff_path": null,
+        "gotchas": "The initials feature only applies to columns hidden solely because they read a contact name field (first, last, full, preferred). Other hidden fields (email, phone, relationships) are still stripped entirely. Pivot reports are not affected. The Awards tools are draft-only — Ask cannot send emails, publish results, pick winners or announce anything.",
+        "talk_track": "Ask can now walk through your awards review progress, pull nomination lists, and draft winner citations in chat. And if you have reviewers who can't see full names, they'll now see initials in report columns instead of a blank — enough to cross-reference without breaking blind review.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "medium",
+          "docs_gap": "The run-the-awards-review skills guide should document the new Ask tools (list_awards_programs, get_awards_review_progress, list_awards_nominations, get_awards_email_templates, draft_awards_winner_citation, preview_awards_reminder_draft), their read-only/draft-only guardrails, and the initials behaviour for hidden name columns in report results.",
+          "why_use_it": "Ask lets you query and act on your Awards program through conversation rather than navigating menus. You can check how many nominations are in each round, read the current wording of a reminder email, or get a draft winner citation — all in one place. The initials feature means that when your event's role settings hide a contact's name from a user, reports still surface enough context (first and last initials) to be useful, without exposing data that role is meant to protect.",
+          "at": "2026-12-22T17:59:24.508Z"
+        }
+      },
+      "product": "platform",
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#6426"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    },
+    {
+      "id": "credit-sharing-card-stale-answers",
+      "title": "Credit sharing card stays in step with saved answers",
+      "summary": "Two bugs in the credit-claiming **Sharing** card are fixed. First, answers the learner had already saved could reappear as selected after a page refresh and be re-submitted; the card now tracks only unsaved edits and always reflects the latest server state. Second, when a required question was left blank, the error was not linked to its question group, so screen readers could not identify which question needed an answer; the affected group is now marked invalid and described by the error message.",
+      "article": "/sessions/credit-claiming",
+      "kind": "fixed",
+      "module": "Learning",
+      "features": [
+        "credit_claiming"
+      ],
+      "availability": "on_request",
+      "enable": {
+        "how": "support",
+        "path": "Ask your Customer Success Manager to enable Credit Claiming; then Sessions → Credit Claiming → Sharing"
+      },
+      "where": {
+        "scope": "event",
+        "path": "Sessions → Credit Claiming → Sharing"
+      },
+      "permissions": [],
+      "audience": [
+        "participant"
+      ],
+      "use_case": "Learners who refresh the credit-claiming page mid-session will no longer see stale answers re-selected and accidentally submitted. Learners using screen readers will now hear which question is incomplete when they try to submit without answering a required question.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "When a customer reports that learners are seeing old answers re-appear on the credit sharing card after a refresh, or that screen-reader users cannot identify which question is missing an answer.",
+        "who_should_get_it": "Any customer using Credit Claiming with sharing questions on the claim site.",
+        "staff_path": null,
+        "gotchas": "Both fixes are default-on for all events that have Credit Claiming enabled; no configuration change is needed.",
+        "talk_track": "Learners who refresh the credit page mid-claim will always see their current saved answers, and anyone using a screen reader will now hear exactly which question still needs a response.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The Credit Claiming guide should document the sharing card's behaviour around saved vs. unsaved answers and its accessibility support for required questions.",
+          "why_use_it": null,
+          "at": "2026-12-22T18:05:12.597Z"
+        }
+      },
+      "product": "platform",
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-org-portal#499"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "related": [],
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    },
+    {
+      "id": "per-event-email-language",
+      "title": "Set a dedicated email language for each event",
+      "summary": "A new **Email language** setting on Event Details lets organizers choose one of 29 supported locales for all system-generated emails sent from that event — acceptance invitations, reminders, upload requests, reviewer calls, coordinator emails, and more — independently of the event's display language or the organization's default language. When left blank, emails continue to resolve language in the existing order: event language → organization language → English.",
+      "article": "/communications/automated-emails#which-language-they-are-in",
+      "related": [
+        "/events/event-details",
+        "/communications/automated-emails"
+      ],
+      "kind": "new",
+      "module": "Communications",
+      "features": [
+        "languages"
+      ],
+      "availability": "on_request",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "event",
+        "path": "Event Details → Email language"
+      },
+      "permissions": [
+        "event.settings.update"
+      ],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "Organizers running multilingual or international events can now force all outbound system emails for a specific event into a single locale — for example, French — without changing the event's display language or affecting other events in the organization.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": "The field is available to all events; no flag required. Leaving it blank preserves existing behaviour."
+        },
+        "when_to_bring_up": "When a customer runs an event in one display language but needs system emails delivered in a different language, or when they report that automated emails are arriving in the wrong language.",
+        "who_should_get_it": "Customers with international or multilingual events, especially those using Language Variants & Translations.",
+        "staff_path": "Event Details → Email language",
+        "gotchas": "Null value means no change — existing events are unaffected until an organizer explicitly sets the field. Unsupported locale codes return a 400 error before any write.",
+        "talk_track": "If your speakers are French-speaking but your event is configured in English, you can now set Email language to French on that event so every acceptance email, upload reminder, and coordinator message arrives in French — without touching anything else.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The automated-emails guide should document the new Email language field in Event Details, explain the three-level resolution order (email language → event language → org language → English), and list the 29 supported locale codes.",
+          "why_use_it": "System emails — acceptance invitations, upload reminders, reviewer calls, and coordinator messages — are sent in the language Sessionboard resolves for each event. When your event's display language differs from the language your speakers and reviewers expect in their inbox, the Email language setting lets you pin all outbound emails to the right locale for that event, keeping every automated message consistent and professional for your audience.",
+          "at": "2026-12-22T18:07:09.994Z"
+        }
+      },
+      "product": "platform",
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#6428"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    },
+    {
+      "id": "report-builder-email-these-people",
+      "title": "Email contacts directly from a filtered Report Builder report",
+      "summary": "A new **Email these people** button appears in the report bar next to **Export**. Clicking it resolves the email addresses behind the report's email column(s), applies the active filters, and opens the existing Send email composer pre-populated with those contacts. The button is hidden on pivoted reports and shows a clear message when no email column or matching address is found.",
+      "article": "/reporting/report-builder",
+      "related": [
+        "/communications/create-send-emails",
+        "/reporting/dashboards"
+      ],
+      "kind": "new",
+      "module": "Reporting",
+      "features": [
+        "ai_reports"
+      ],
+      "availability": "everyone",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "event",
+        "path": "Reports → Report Builder → (open a report) → Email these people"
+      },
+      "permissions": [
+        "event.emails.create",
+        "event.reports.read"
+      ],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "When an organizer filters a report to a specific subset of contacts — for example, speakers who haven't submitted their bio — they can immediately email exactly those people without exporting and re-importing a list into a separate email tool.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "When a customer asks how to email a specific filtered subset of contacts without exporting to a spreadsheet first.",
+        "who_should_get_it": "Any organizer who uses Report Builder to segment contacts and then needs to follow up with that group.",
+        "staff_path": null,
+        "gotchas": "Button is hidden on pivoted reports. Requires the report to have at least one email column and at least one matching address; otherwise an explanatory message is shown. Depends on web-api PR #6428 being deployed.",
+        "talk_track": "If you build a report filtered to, say, speakers missing a headshot, you can now hit 'Email these people' right there and send them a reminder — no export, no copy-paste.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The Report Builder guide should document the Email these people button: where it appears, when it is hidden (pivoted reports), what happens when there is no email column or no matching address, and the Send emails permission requirement.",
+          "why_use_it": "Report Builder lets you slice your event data any way you need — by session status, task completion, role, or any custom field. The **Email these people** action closes the loop between insight and action: the people behind a filtered report become the recipients of an email in one click, so follow-up happens while the data is in front of you rather than after a manual export step.",
+          "at": "2026-12-22T18:09:31.422Z"
+        }
+      },
+      "product": "platform",
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-ui-v2#2361"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    },
+    {
+      "id": "contacts-acceptance-filter",
+      "title": "Filter contacts and speakers by participant acceptance status",
+      "summary": "A new **Acceptance** filter in the Contacts/Speakers module lets organizers narrow the list to people whose session assignment matches a chosen acceptance status — **Accepted**, **Pending**, **Declined**, **Withdrawn**, or **Not Required** — and optionally scope it to one or more participant roles. The filter applies to the visible list, **Select All Matching**, bulk **Email**, and **Export All**.",
+      "article": "/faq/how-to-filter-contacts-by-session-status",
+      "related": [
+        "/speakers/speaker-acceptance",
+        "/sessions/edit-roles-and-order-in-the-assignments-grid"
+      ],
+      "kind": "new",
+      "module": "CRM",
+      "features": [
+        "speaker_acceptance"
+      ],
+      "availability": "on_request",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "event",
+        "path": "Contacts → Speakers (or Contacts list) → Filters → Acceptance"
+      },
+      "permissions": [
+        "event.contacts.read"
+      ],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "When you need to follow up only with speakers who have not yet accepted their invitation, or want to export a clean list of confirmed participants for a specific role, the Acceptance filter lets you isolate exactly that group in one step — no manual cross-referencing required.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": "Filter is available to any event using the speaker_acceptance feature; no additional enablement step needed."
+        },
+        "when_to_bring_up": "When a customer asks how to email only speakers who haven't responded to their invitation, or wants to export a confirmed-speakers list.",
+        "who_should_get_it": "Any event team using participant acceptance (Accept Speakers feature) who manages speaker follow-up from the Contacts or Speakers module.",
+        "staff_path": null,
+        "gotchas": "The filter matches per assignment, so a contact with multiple sessions can appear if any one assignment matches the filter criteria. Role IDs that don't exist in the event return a 400 error.",
+        "talk_track": "You can now filter your speaker list directly by acceptance status — accepted, pending, declined, withdrawn, or not required — and even scope it to a specific role like 'Keynote Speaker'. That filtered view drives bulk email and export, so your follow-up list is always accurate.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The guide should document the new Acceptance filter option, its status values, the optional role scoping, and how it interacts with Select All Matching, bulk Email, and Export All.",
+          "why_use_it": "Filtering contacts by session status lets you act on the right subset of people at each stage of your program. Whether you are chasing pending acceptances, confirming a final speaker roster, or bulk-emailing only those who declined so you can find replacements, the filter surfaces exactly who you need without building a custom report. Because it flows through to Select All Matching, bulk Email, and Export All, every downstream action stays scoped to the people you filtered.",
+          "at": "2026-12-22T18:47:20.642Z"
+        }
+      },
+      "product": "platform",
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#6429"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    },
+    {
+      "id": "acceptance-filter-contacts-sessions",
+      "title": "Filter contacts and session participants by acceptance status and role",
+      "summary": "Two new filters appear on the **Contacts**, **Speakers**, **Chairs**, **Moderators**, and **Submitters** tables when Participant Acceptance is enabled: an **Acceptance** picker (Any, Accepted, No response, Declined, Withdrawn, Not required) and an **Assignment role** picker. Combining them — for example, **Declined** + **Chair** — narrows the list to people who declined in that specific role. The filter is included in bulk **Email** and **Export** actions, persists in saved views, and is reset by **Clear filters**. On the session detail page, a **Show participants by acceptance** control (All, Accepted, No response, Declined) lets organizers view participants by status without saving the filter.",
+      "article": "/speakers/speaker-acceptance",
+      "kind": "new",
+      "module": "Program",
+      "features": [
+        "speaker_acceptance"
+      ],
+      "availability": "on_request",
+      "enable": {
+        "how": "support",
+        "path": "Ask your Customer Success Manager to enable Accept Speakers; then Event → Contacts (or Speakers / Chairs / Moderators / Submitters)"
+      },
+      "where": {
+        "scope": "event",
+        "path": "Event → Contacts (or Speakers / Chairs / Moderators / Submitters) → Acceptance filter; Event → Sessions → [session] → Participants → Show participants by acceptance"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "When chasing down speakers who declined as a Chair but accepted as a Speaker, or when bulk-emailing only the people who haven't responded in a specific role, organizers can now filter the contacts table by acceptance status and role in one step — and the filtered set flows directly into Email and Export.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": "Filters appear automatically for events that already have Participant Acceptance enabled; no additional setup required."
+        },
+        "when_to_bring_up": "When a customer using Accept Speakers asks how to email or export only the people who declined or haven't responded in a specific role.",
+        "who_should_get_it": "Any customer with the Accept Speakers (speaker_acceptance) feature enabled who manages multi-role participants.",
+        "staff_path": null,
+        "gotchas": "The Acceptance and Assignment role filters are hidden when Participant Acceptance is off for the event; they reappear if a saved view already carries the filter. The session-page acceptance view is display-only and does not save. Drag-to-reorder participants is disabled while the session-page filter is active.",
+        "talk_track": "If you use Participant Acceptance, you can now filter your Contacts or Speakers list by who accepted, declined, or hasn't responded — and even narrow it to a specific role like Chair. That filtered list feeds straight into bulk Email and Export, so you can act on exactly the right people without any manual sorting.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The Participant Acceptance guide should document the new Acceptance and Assignment role filters on the contacts/speakers tables, explain how they interact with bulk Email and Export, and describe the session-page \"Show participants by acceptance\" control including the drag-reorder limitation while filtered.",
+          "why_use_it": "Participant Acceptance lets you formally invite speakers, chairs, moderators, and other session participants and track whether each person has accepted, declined, or not yet responded — per role. Filtering by acceptance status and role makes it straightforward to act on that data: reach out to non-responders, follow up with people who declined in one role but accepted in another, or export a clean list of confirmed participants for your production team.",
+          "at": "2026-12-22T18:48:47.563Z"
+        }
+      },
+      "product": "platform",
+      "related": [
+        "/faq/how-to-filter-contacts-by-session-status",
+        "/sessions/edit-roles-and-order-in-the-assignments-grid"
+      ],
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-ui-v2#2362"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
     }
   ]
 }
