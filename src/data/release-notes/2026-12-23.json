@@ -55,6 +55,1027 @@
         "/learning/ce-broker-and-goals"
       ],
       "product": "platform"
+    },
+    {
+      "id": "block-manual-payment-while-online-pending",
+      "title": "Block manual payment recording while an online payment is still processing",
+      "summary": "When an online payment (such as a bank debit) is still processing on an order, clicking **Record a payment** now returns an error: \"An online payment for this order is still being processed. Bank payments can take several days. Record this payment only if the online one fails.\" The dialog stays open and the order balance is unchanged until the situation is resolved.",
+      "article": "/registration/orders-and-invoices#record-a-payment",
+      "kind": "fixed",
+      "module": "Event team",
+      "features": [
+        "registration"
+      ],
+      "availability": "beta",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "event",
+        "path": "Registration → Orders → [order] → Record a payment"
+      },
+      "permissions": [
+        "event.registration.money"
+      ],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "Events that accept bank debits (ACH) are most at risk: the debit can take several days to clear, leaving a visible balance. Staff who record a manual payment in that window end up with double the amount collected. This fix prevents that from happening automatically.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": "The guard is on by default for all Registration events. No action needed."
+        },
+        "when_to_bring_up": "When a customer reports duplicate payments on orders that use bank debit or ACH, or asks how to prevent staff from recording payments prematurely.",
+        "who_should_get_it": "Any customer using Registration with bank debit (ACH) payment methods.",
+        "staff_path": "Registration → Orders → [order] → Record a payment",
+        "gotchas": "Recording a payment is still allowed after a charge fails or is marked Needs review. A payment already in Needs review that later succeeds on top of a manually recorded one is a separate known issue not addressed by this PR.",
+        "talk_track": "If your team takes bank payments, staff can no longer accidentally double-count a payment that is still clearing — the system blocks the manual entry and explains why.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The orders-and-invoices guide should document that Record a payment is blocked while an online charge is in a processing or pending state, and explain the error message staff will see.",
+          "why_use_it": null,
+          "at": "2026-12-23T01:51:12.566Z"
+        }
+      },
+      "product": "platform",
+      "related": [
+        "/registration/payments"
+      ],
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#6437"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": "availability:beta",
+      "platform": false
+    },
+    {
+      "id": "staff-claim-credit-picker",
+      "title": "Staff must pick a specific credit before claiming it for a learner",
+      "summary": "In lesson setup, **Preview** > **Staff shortcuts**, staff now select which credit type to claim before clicking **Claim credit**. The panel names the learner whose record will be updated, or prompts staff to enter an email first. A credit the learner already holds shows as **Claimed** with an informational message instead of an error. If the course's credits cannot be loaded, a **Try again** button appears. Courses with a single credit still claim in one click.",
+      "article": "/learning/accreditation/course-claiming",
+      "kind": "fixed",
+      "module": "Learning",
+      "features": [
+        "lessons_credits"
+      ],
+      "availability": "add_on",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "event",
+        "path": "Lessons → [Lesson] → Setup → Preview → Staff shortcuts"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "When a course offers multiple credit types (for example, AMA PRA and ANCC), staff can now claim exactly the right credit for a learner without accidentally awarding every type at once — preventing incorrect records and the manual cleanup that follows.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": "Behaviour change is automatic; no enablement needed. Staff who previously used the one-click claim on multi-credit courses will now see a credit picker before the claim goes through."
+        },
+        "when_to_bring_up": "When a customer reports that staff-side credit claims are awarding the wrong credit type, or when onboarding a customer whose courses carry multiple accreditation types.",
+        "who_should_get_it": "Customers using Learning with courses that carry more than one credit type and who have staff claiming credit on behalf of learners.",
+        "staff_path": "Lessons → [Lesson] → Setup → Preview → Staff shortcuts",
+        "gotchas": "The companion API PR (sessionboard-web-api#6427) enforces server-side rejection of claims that name no credit on a multi-credit course; this UI change should be released before or together with that API change. Staff who can edit lessons but lack permission to view credits will see a load error and a Try again button — they cannot claim until the permission is resolved.",
+        "talk_track": "Staff can now pick exactly which credit to award when claiming on behalf of a learner, so a nurse attending a dual-accredited course gets only the credential they need — not both.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The course-claiming guide should document the staff credit picker in the Preview panel: how to select a credit type when multiple are available, what the learner-name confirmation shows, and how already-claimed credits are displayed.",
+          "why_use_it": "null",
+          "at": "2026-12-23T01:38:54.503Z"
+        }
+      },
+      "product": "platform",
+      "related": [
+        "/learning/accreditation/guide-set-up-an-accredited-course",
+        "/learning/accreditation/guide-fix-a-claim",
+        "/sessions/credit-claiming"
+      ],
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-ui-v2#2360"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    },
+    {
+      "id": "registration-late-payment-duplicate-guard",
+      "title": "Late gateway confirmations no longer double-count a payment staff already recorded",
+      "summary": "When a payment sits in **Needs review** and staff record the money by hand, a late success callback from the payment gateway no longer adds the same amount a second time. Instead, the payment stays in **Needs review** and the order drawer and **Failed transactions** report now show `late_success_already_paid` or `late_success_sold_out` so staff can see exactly why the late confirmation was held.",
+      "article": "/registration/orders-and-invoices",
+      "kind": "fixed",
+      "module": "Event team",
+      "features": [
+        "registration"
+      ],
+      "availability": "beta",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "event",
+        "path": "Registration → Orders → order drawer; Registration → Reports → Failed transactions"
+      },
+      "permissions": [
+        "event.registration.finance_reports",
+        "event.registration.money"
+      ],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "An organizer who manually records a payment for an order stuck in Needs review no longer risks the order showing double the amount received if the gateway later sends a delayed success callback.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "A customer reports that an order shows double the expected payment amount, or asks why a late gateway callback did not post.",
+        "who_should_get_it": "Any customer using Registration with a connected payment gateway.",
+        "staff_path": "Registration → Orders → order drawer; Registration → Reports → Failed transactions",
+        "gotchas": "If the buyer genuinely paid twice, or autopay charged a later installment between the manual recording and the late callback, that second payment also waits in Needs review — nothing is lost, but staff must review it manually. Refunds for payments left in review must be issued from the gateway's own dashboard, not from Sessionboard.",
+        "talk_track": "If a gateway goes quiet and staff record the money by hand, a late confirmation from the gateway now stays in Needs review instead of posting again. The order drawer tells staff exactly why it was held.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "medium",
+          "docs_gap": "The guide should note that when a payment in Needs review has already been settled manually, a late gateway success is held rather than applied, and that the order drawer and Failed transactions report display a reason code (late_success_already_paid or late_success_sold_out) explaining why.",
+          "why_use_it": "null",
+          "at": "2026-12-23T04:41:59.046Z"
+        }
+      },
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#6443"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "related": [],
+      "ideas": [],
+      "media": [],
+      "gated": "availability:beta",
+      "product": "platform",
+      "platform": false
+    },
+    {
+      "id": "credit-reporting-completion-date-timezone",
+      "title": "Credit reporting: completion date now matches what the accrediting body receives",
+      "summary": "**Learning → Results → Credit reporting** now shows the same calendar date for each completion that was sent to the accrediting body. CPE Monitor rows, CE Broker rows, and **Needs attention** items display the local calendar day the body was sent (for example, an 8:46 pm Central completion on December 17 now shows December 17, not December 18). A **Due** date — 60 days after that completion day — also appears on CPE Monitor rows and Needs attention items. Credits removed from CPE Monitor show the day they were originally reported, or blank when no day was saved.",
+      "article": "/learning/ce-broker-and-goals",
+      "related": [
+        "/learning/accreditation/cpe-monitor-reporting",
+        "/learning/accreditation-types/acpe-pharmacy",
+        "/learning/accreditation-types/ce-broker"
+      ],
+      "kind": "fixed",
+      "module": "Learning",
+      "features": [
+        "credits_reporting"
+      ],
+      "availability": "add_on",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "org",
+        "path": "Learning → Results → Credit reporting"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "A pharmacy or nursing education team can now confirm at a glance that the completion date shown in the credit reporting queue is exactly the date ACPE, CE Broker, or ACCME received — eliminating confusion when a late-evening completion crosses midnight in a different time zone.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "A customer notices a mismatch between the date shown in credit reporting and the date on the file sent to ACPE or CE Broker, or asks why a completion near midnight shows the wrong day.",
+        "who_should_get_it": "Customers using CPE Monitor or CE Broker reporting, especially those whose learners complete courses in the evening.",
+        "staff_path": "Learning → Results → Credit reporting",
+        "gotchas": "Nothing sent to ACPE, ACCME, or CE Broker changed — this is a display fix only. The existing completed_at timestamp and overdue/due-soon logic are unchanged; only the displayed calendar day and the new due_on date field are new. Removed CPE Monitor credits show null dates when no day was saved at the time of removal.",
+        "talk_track": "The date you see in the reporting queue is now the exact calendar day the accrediting body received — no more off-by-one when a learner finishes late in the evening.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The guide should note that completion dates in the reporting queue reflect the local calendar day sent to each body, and explain the 60-day due date shown for CPE Monitor and Needs attention items.",
+          "why_use_it": "Credit reporting gives you a single place to prepare, review, and reconcile the completion records you send to accrediting bodies. The queue shows each learner's completion date, due date, and reporting status so you can catch problems before a deadline and keep your records in step with what ACPE, ACCME, and CE Broker hold.",
+          "at": "2026-12-23T05:22:53.647Z"
+        }
+      },
+      "product": "platform",
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#6442"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    },
+    {
+      "id": "advocacy-launch-preview-embed-hints",
+      "title": "Advocacy: accurate Reminders card on Launch, working card preview, and merge-field hints on embed codes",
+      "summary": "The **Launch** step of an Advocacy campaign now shows the campaign's real **Reminders** card (hidden for ended campaigns and in demo mode) instead of a non-existent \"Follow-up nudge email / Enterprise\" placeholder. On an Attendees campaign's **Share** tab, clicking **Preview** on the personal card embed now draws the campaign's actual card, including on draft campaigns. Both embed code panels display a note explaining which fields in braces to replace, and the web-team setup page uses the same hint on its signup form.",
+      "article": "/marketing/advocacy-attendees",
+      "related": [
+        "/marketing/advocacy",
+        "/marketing/advocacy-embeds"
+      ],
+      "kind": "fixed",
+      "module": "Marketing",
+      "features": [
+        "marketing_advocacy"
+      ],
+      "availability": "everyone",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "event",
+        "path": "Marketing → Advocacy → [Campaign] → Launch / Share → Personal card embed"
+      },
+      "permissions": [
+        "event.marketing.advocacy_read",
+        "event.marketing.advocacy_update"
+      ],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "Organizers setting up an Attendees Advocacy campaign can now confirm their Reminders are configured correctly from the Launch step, see a real card in the embed preview before going live, and know exactly which placeholder fields to swap out in the embed code — reducing setup errors and support questions.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "When a customer reports that the Launch step showed an Enterprise feature they don't have, that the personal card preview was blank, or that they weren't sure which fields to replace in the embed snippet.",
+        "who_should_get_it": "Any customer running an Attendees Advocacy campaign with a personal card embed.",
+        "staff_path": "Marketing → Advocacy → [Attendees campaign] → Launch or Share tab",
+        "gotchas": "The Reminders card on Launch is hidden for ended campaigns and in demo mode, matching the behaviour on the main campaign page. The preview uses the campaign's own card to answer the sample registrant lookup — no attendee is created and submitting is still blocked on drafts.",
+        "talk_track": "The Launch step now shows your actual Reminders setup so you can verify it before going live. The personal card preview draws a real card, and both embed snippets tell you exactly which placeholder fields to replace.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The guide should add a section on the Launch step's Reminders card and note that the personal card preview works on draft campaigns; it should also document the merge-field replacement hint shown under embed codes.",
+          "why_use_it": "Advocacy for attendees lets every registrant share a personalised card promoting the event, turning your audience into a distributed marketing channel. The personal card embed drops directly into confirmation pages or emails so attendees see their own card the moment they register. Reminders keep advocates engaged after the initial share, and the Launch step gives you a single place to confirm everything is ready before you go live.",
+          "at": "2026-12-23T13:38:13.721Z"
+        }
+      },
+      "product": "platform",
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-ui-v2#2370"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    },
+    {
+      "id": "accme-pars-send-from-sessionboard",
+      "title": "Send learner credit and activities to ACCME PARS directly from Sessionboard",
+      "summary": "A new **Send to ACCME** card in **Learning → Results → Credit reporting** lets you save your ACCME client ID and secret, choose Test or Production mode, run a test send, and turn on **Send to ACCME from Sessionboard**. Once sending is on, learner records are submitted to PARS in the background; each credit row shows ACCME's answer, including a new **Waiting for the board** status. Activities can be added, updated, and deleted in PARS from their row. Turning sending on hides the manual PARS learner files so credit is not reported twice.",
+      "article": "/learning/guide-report-credit-pars-cpe-monitor#send-to-accme-from-sessionboard",
+      "related": [
+        "/learning/accreditation-types/accme-cme",
+        "/learning/ce-broker-and-goals"
+      ],
+      "kind": "new",
+      "module": "Learning",
+      "features": [
+        "lessons_credits",
+        "credits_reporting"
+      ],
+      "availability": "on_request",
+      "enable": {
+        "how": "support",
+        "path": "Ask your Customer Success Manager to enable ACCME PARS sending; then Learning → Results → Credit reporting → Send to ACCME"
+      },
+      "where": {
+        "scope": "org",
+        "path": "Learning → Results → Credit reporting → Send to ACCME"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "A CME team that previously downloaded PARS files and uploaded them manually can now have Sessionboard submit learner credit and activities to ACCME PARS automatically, with per-credit status feedback and the ability to manage activities without leaving the platform.",
+      "product": "platform",
+      "internal": {
+        "cs_action": {
+          "kind": "review_before_customers_see",
+          "note": "The integration has been tested against a local mock only — not yet run against ACCME's real service. A first sandbox run requires a customer to sponsor access. Do not enable for a customer until a real PARS test has been completed."
+        },
+        "when_to_bring_up": "When a customer awards ACCME CME credit and currently downloads PARS files manually or asks about automating PARS reporting.",
+        "who_should_get_it": "Customers accredited by ACCME who report to PARS and want to eliminate the manual file download/upload workflow.",
+        "staff_path": "Learning → Results → Credit reporting → Send to ACCME",
+        "gotchas": "Not yet validated against ACCME's live service — only tested against a local mock. Turning sending on hides the manual PARS learner files; warn customers so they do not expect both. Credentials (client ID and secret) are never shown again after saving. Machine-translated UI strings in all non-English languages have not been reviewed by native speakers.",
+        "talk_track": "Instead of downloading a PARS file and uploading it yourself, Sessionboard can send learner credit directly to ACCME. You save your credentials once, run a test, and flip it on. Every credit row shows what ACCME said back, and you can manage activities right there.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The guide should document the Send to ACCME card: saving credentials, choosing Test vs Production, running a test send with an ACCME test learner, turning sending on, the Waiting for the board status, and managing activities (add/update/delete) from the credit row.",
+          "why_use_it": "Reporting CME credit to ACCME PARS is a compliance requirement, and doing it by hand — downloading files, logging into PARS, uploading, and reconciling answers — takes time and introduces errors. The Send to ACCME card keeps your ACCME credentials secure, submits learner records in the background, and surfaces ACCME's answer for every credit so you know exactly what was accepted, rejected, or is still waiting for the board. You can also add, update, and delete activities in PARS from the same page, without switching systems.",
+          "at": "2026-12-23T14:08:57.066Z"
+        }
+      },
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-ui-v2#2372"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    },
+    {
+      "id": "accme-pars-json-sending",
+      "title": "ACCME PARS: send learner credit records directly from Sessionboard via JSON",
+      "summary": "Sessionboard can now send CME credit records to ACCME PARS over their JSON API instead of requiring a manual file upload. Save your ACCME **Client ID** and **Client Secret** (sandbox or production) in the app connection, run **Send a test to ACCME** to verify the connection in sandbox, then turn on live sending to have Sessionboard submit one learner record at a time in the background. When live sending is on, learner file exports are turned off so records travel one way only. An hourly job checks open answers and marks each credit **waiting**, **accepted** or **refused**; only refused credits are retried. Every send is recorded in the audit log with plain-English translations of ACCME's error codes.",
+      "article": "/learning/guide-report-credit-pars-cpe-monitor",
+      "related": [
+        "/learning/accreditation-types/accme-cme",
+        "/learning/ce-broker-and-goals",
+        "/learning/accreditation/cpe-monitor-reporting"
+      ],
+      "kind": "new",
+      "module": "Learning",
+      "features": [
+        "credits_reporting",
+        "lessons_credits"
+      ],
+      "availability": "on_request",
+      "enable": {
+        "how": "support",
+        "path": "Ask your Customer Success Manager to enable ACCME PARS JSON sending; then Learning → Results → Credit reporting → PARS → Connection settings"
+      },
+      "where": {
+        "scope": "org",
+        "path": "Learning → Results → Credit reporting → PARS"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "A CME team no longer has to download a PARS file, log in to the ACCME website and upload it by hand. Sessionboard sends each learner's credit automatically and shows the accepted or refused status without leaving the platform.",
+      "internal": {
+        "cs_action": {
+          "kind": "review_before_customers_see",
+          "note": "A first sandbox run requires a customer to sponsor ACCME access. The feature is not active until the org saves its own ACCME client ID and secret and switches to Production with live sending on. Coordinate with the customer before enabling."
+        },
+        "when_to_bring_up": "When a customer reports ACCME CME credit and asks about automating PARS submission or is frustrated by the manual file-upload workflow.",
+        "who_should_get_it": "Organizations that award ACCME CME credit and are ready to provide their own ACCME API credentials.",
+        "staff_path": "Learning → Results → Credit reporting → PARS",
+        "gotchas": "Live sending disables the learner file export — records go one way at a time. REMS credit still requires a file (ACCME's JSON API does not support it). The client secret is encrypted and never returned after save. The sandbox test uses ACCME's own test learner IDs; last name 'Refused' is always rejected by the mock. An hourly job (PARS_FOLLOW_CRON) must be running for answer polling to work.",
+        "talk_track": "Instead of downloading a file and uploading it to ACCME yourself, Sessionboard sends each learner's credit directly and checks back for ACCME's answer. You see accepted and refused statuses right in the credit reporting page, and refused records are retried automatically.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The guide should add a section covering the JSON/direct-send path: how to save ACCME credentials, run the sandbox test, turn on live sending, read credit statuses (waiting / accepted / refused), and understand that REMS remains file-only.",
+          "why_use_it": "Reporting CME credit to ACCME PARS is a regulatory requirement, and doing it by file upload means your team must remember to export, log in to a separate system and check back for answers. Direct JSON sending keeps the full loop — submit, wait for ACCME's answer, retry refused records — inside Sessionboard, so your credit reporting status is always visible in one place without manual steps between systems.",
+          "at": "2026-12-23T14:09:32.625Z"
+        }
+      },
+      "product": "platform",
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#6441"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    },
+    {
+      "id": "credit-reporting-completion-date-fix",
+      "title": "Credit reporting: completion dates now match what was sent to the accrediting body",
+      "summary": "The **CPE Monitor**, **PARS** and **CE Broker** tables and the **Needs attention** panel now show the same completion date that was transmitted to the accrediting body, instead of the UTC calendar day. Evening completions in US time zones no longer appear one day later than the date on file with the body. CPE Monitor removals with no saved date show a dash.",
+      "article": "/learning/ce-broker-and-goals",
+      "related": [
+        "/learning/accreditation/cpe-monitor-reporting",
+        "/learning/guide-report-credit-pars-cpe-monitor"
+      ],
+      "kind": "fixed",
+      "module": "Learning",
+      "features": [
+        "credits_reporting"
+      ],
+      "availability": "add_on",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "org",
+        "path": "Learning → Results → Credit reporting"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "A pharmacy or nursing education team can now trust that the completion date shown in the credit reporting tables is exactly the date sent to CPE Monitor, PARS or CE Broker — no more reconciling discrepancies caused by time-zone offsets for evening completions.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "A customer questions why a completion date in the credit reporting tables differs from what the accrediting body received, or when they report evening completions appearing a day late.",
+        "who_should_get_it": "Customers using CPE Monitor, PARS or CE Broker credit reporting, especially those with learners in US time zones completing sessions in the evening.",
+        "staff_path": "Learning → Results → Credit reporting",
+        "gotchas": "CPE Monitor removals where the reported day was never saved will show a dash rather than a date. The fix requires the matching web-api changes; against an older API it falls back to the UTC day.",
+        "talk_track": "The date you see in the credit reporting table is now the exact date that was sent to the accrediting body, so your records and theirs will always agree.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The guide should note that completion dates in the CPE Monitor, PARS and CE Broker tables reflect the date transmitted to the accrediting body, and that CPE Monitor removals with no saved date display a dash.",
+          "why_use_it": null,
+          "at": "2026-12-23T14:09:52.814Z"
+        }
+      },
+      "product": "platform",
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-ui-v2#2369"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    },
+    {
+      "id": "ask-report-names-counts-awards",
+      "title": "Ask shows full names in reports where permitted, initials where not, and a row count on every list",
+      "summary": "When you ask **Ask** a question that returns a report, names you have permission to see appear in full; names your role hides appear as initials instead of disappearing. Every list reply now says **\"Showing N of M\"** so you know whether the answer is complete. Ask also gains Awards tools — programs, nominations, review progress, email templates, and drafting winner citations and reminder previews — while keeping all sends and publishing decisions in the product (**Winners**, **Notifications** settings).",
+      "article": "/agents/team-lead",
+      "kind": "improved",
+      "module": "Agents",
+      "features": [
+        "coordinators",
+        "awards"
+      ],
+      "availability": "add_on",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "both",
+        "path": "Ask (sidebar or Agent window)"
+      },
+      "permissions": [
+        "event.reports.ai_access",
+        "org.data_insights.ai_access"
+      ],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "An organizer asking Ask about submission or nomination data now sees exactly who they are allowed to see — full names where their role permits, initials otherwise — and always knows how many rows the answer covers versus the full result set. Awards teams can ask Ask to draft a winner citation or preview a reminder without worrying about it sending anything on their behalf.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "When a customer asks why Ask was showing blank name columns in reports, or when an Awards customer wants to know what Ask can help with.",
+        "who_should_get_it": "Any customer using Ask with report access, and Awards customers using AI Agents.",
+        "staff_path": "Ask sidebar or Agent window → run a report query or ask about nominations",
+        "gotchas": "Awards tools are draft-only: Ask will never send, publish, pick winners, or announce results. All sends stay in Winners and Notifications settings in the product. The row-count feature requires the updated web-api (lennd/sessionboard-web-api#6426); older web-api versions fall back gracefully.",
+        "talk_track": "Ask now shows you initials instead of blank cells when your role hides a name column, and every list tells you 'Showing 25 of 112' so you know if there's more. For Awards, you can ask Ask to draft a winner citation or preview a reminder email — it hands the draft back to you and you decide when to send.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "medium",
+          "docs_gap": "The guide should document the \"Showing N of M\" row-count behaviour, the initials-fallback for hidden name columns, and the Awards tools available in Ask (programs, nominations, review progress, email templates, winner citation drafts, reminder previews) along with the guardrail that Ask never sends or publishes.",
+          "why_use_it": "Ask lets you query your event data, reports and Awards programs in plain language without building a report yourself. It respects your role's field-level permissions, so sensitive names stay protected while still giving you useful context. For Awards, Ask can draft citations and preview notifications so you can review the copy before you publish or send anything from the product.",
+          "at": "2026-12-23T14:11:00.838Z"
+        }
+      },
+      "related": [
+        "/skills/run-the-awards-review",
+        "/skills/launch-an-awards-program",
+        "/agents/agent-window"
+      ],
+      "product": "platform",
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-agents#262"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    },
+    {
+      "id": "sites-show-to-audience-filtering",
+      "title": "Sites: show landing blocks, welcome messages and builder previews to specific audiences",
+      "summary": "Landing page blocks and the signed-in **Welcome** section can now be targeted to specific audiences (everyone, signed-out visitors, signed-in users, submitters, or reviewers), so each visitor sees only the content meant for them. In the Site builder, the **View as** control filters the canvas to match what that audience would see — including per-block **Reviewers only**-style badges on narrower blocks — and org staff see a **Staff view: &lt;audience&gt;** notice above audience-specific blocks on the live site.",
+      "article": "/awards/setting-up-your-sessionboard-site",
+      "kind": "new",
+      "module": "Portals",
+      "features": [
+        "new_portals"
+      ],
+      "availability": "everyone",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "org",
+        "path": "Sites → [Site] → Builder → Landing page / Welcome section"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "An organizer running a combined CFP and reviewer portal can show a \"Submit your abstract\" welcome block to submitters and a separate \"Review your assigned sessions\" block to reviewers — each group sees only what is relevant to them, without any manual workaround.",
+      "internal": {
+        "cs_action": {
+          "kind": "review_before_customers_see",
+          "note": "Requires the companion API PR lennd/sessionboard-web-api#6407 to be deployed first; without it the audience fields are absent and the site behaves as before."
+        },
+        "when_to_bring_up": "When a customer asks how to show different content to speakers vs. reviewers on the same Site, or when they want a personalised signed-in welcome.",
+        "who_should_get_it": "Any customer using Program Sites with both submitters and reviewers, or who wants a tailored signed-in landing experience.",
+        "staff_path": "Sites → [Site] → Builder → Landing page blocks or Welcome section",
+        "gotchas": "The API PR (lennd/sessionboard-web-api#6407) must be merged and deployed before this front-end change has any effect. Until then, all blocks behave as 'everyone'. Staff org users see a 'Staff view: <audience>' banner on the live site above audience-scoped blocks — this is intentional, not a bug.",
+        "talk_track": "You can now write one landing page and one welcome section, then tag each block for the right audience. Submitters see their call to action, reviewers see theirs, and the public sees the open pitch — all from the same URL. Use View as in the builder to check each experience before you go live.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The guide should add a section explaining how to set the \"Show to\" audience on landing blocks and welcome variants, how the View as control works in the builder, and what the staff view banner looks like on the live site.",
+          "why_use_it": "Program Sites let you run your call for speakers, reviewer portal and public agenda from a single branded URL. Audience targeting on landing and welcome blocks means you write content once and let Sessionboard decide who sees each piece — signed-out visitors get a public pitch, submitters get their task list, and reviewers get their scorecard prompt, all from the same page. The builder's View as control lets you proof every audience's experience before you publish, so nothing leaks to the wrong group.",
+          "at": "2026-12-23T14:11:31.766Z"
+        }
+      },
+      "product": "platform",
+      "related": [
+        "/site/site-builder",
+        "/site/program-site"
+      ],
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-org-portal#497"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    },
+    {
+      "id": "sites-show-to-welcome-versions-view-as",
+      "title": "Control which visitors see each Site block, add welcome copy per audience, and preview the Site as any visitor type",
+      "summary": "A **Show to** chip on every block row lets you target each block to **Everyone** (default), **Signed-out visitors**, **Signed-in visitors**, **Reviewers**, or **Submitters** — a narrower audience shows as a labelled chip. The **Home** section gains **Welcome versions** so you can write a separate title and description for reviewers or submitters alongside the default copy shown to everyone else. A **View as** selector in the draft toolbar lets you preview the Site exactly as each visitor type would see it — **Staff**, **Signed-out visitor**, **Signed-in visitor**, **Submitter**, or **Reviewer** — with audience badges visible in Staff view.",
+      "article": "/awards/setting-up-your-sessionboard-site",
+      "kind": "new",
+      "module": "Awards",
+      "features": [
+        "awards"
+      ],
+      "availability": "add_on",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "org",
+        "path": "Awards → [Program] → Site → Builder"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "An awards team can show a reviewer-specific welcome message and hide submission-only blocks from judges — and confirm exactly what each audience sees before publishing, without needing a separate test account.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "When a customer asks how to show different content to reviewers vs. submitters on their Awards Site, or wants to confirm what a signed-out visitor sees before going live.",
+        "who_should_get_it": "Any customer using Awards with a published or in-progress Site.",
+        "staff_path": "Awards → [Program] → Site → Builder → block row chip / Home section / View as selector",
+        "gotchas": "Existing sites are byte-identical after save — the Everyone audience stores no key, so no migration is needed. Welcome versions with empty title and description are dropped on save (none → null). The View as filter in the canvas matches server-side logic exactly.",
+        "talk_track": "You can now target each content block to a specific audience — reviewers see their own welcome message and relevant blocks, submitters see theirs, and you can preview it all from the editor before publishing.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The guide should add a section covering the Show to chip on block rows, Welcome versions for the Home section, and the View as preview selector, including the available audience options and how they interact with the published site.",
+          "why_use_it": "The Site builder lets you create a single public-facing site for your awards program that serves every audience — prospective submitters, active reviewers, and signed-out visitors — from one place. Audience targeting on blocks and welcome versions mean each visitor sees only the content relevant to them, keeping the site clean and reducing confusion. The View as preview lets you verify the experience for every audience type before you publish, so you can catch gaps or mismatches without leaving the editor.",
+          "at": "2026-12-23T14:11:57.716Z"
+        }
+      },
+      "product": "platform",
+      "related": [
+        "/site/site-builder",
+        "/site/program-site"
+      ],
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-ui-v2#2346"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    },
+    {
+      "id": "site-block-audience-filtering",
+      "title": "Show Site blocks and welcome messages to specific audiences",
+      "summary": "Every block on a Site landing page, custom page, or column can now be set to display to one of five audiences: **Everyone** (default), **Signed out**, **Signed in**, **Reviewers**, or **Submitters**. A matching set of signed-in welcome variants (**portal_loggedin_variants**) lets you show a different title and description to reviewers or submitters when they land on the portal. Blocks not matching the viewer's audience are filtered on the server and never appear in the page source.",
+      "article": "/awards/setting-up-your-sessionboard-site",
+      "kind": "new",
+      "module": "Portals",
+      "features": [
+        "awards",
+        "new_portals"
+      ],
+      "availability": "everyone",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "org",
+        "path": "Sites → [Site] → Site builder → Landing page / Custom pages → Block settings → Show to"
+      },
+      "permissions": [
+        "org.external_sites.update"
+      ],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "An organizer running a combined CFP and reviewer portal can show a \"Submit your abstract\" hero block only to signed-out visitors, a \"Your review queue is open\" block only to reviewers, and a \"Thank you for submitting\" welcome only to submitters — all on the same Site without building separate pages.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "When a customer asks how to show different content to reviewers vs. submitters on the same Site, or wants to hide a call-to-action from people who are already signed in.",
+        "who_should_get_it": "Any customer using Sites with mixed audiences — CFP + review, awards + portal, or org-level sites with multiple contact types.",
+        "staff_path": "Sites → [Site] → Site builder → block settings",
+        "gotchas": "Audience filtering is server-side; existing Sites with no audience set on blocks render exactly as before (absent = Everyone). The admin preview token bypasses filtering so organizers always see all blocks. UI and portal PRs (web-ui-v2 and web-org-portal) must also be merged before the feature is visible to end users.",
+        "talk_track": "You can now target each block on your Site to a specific audience — signed-out visitors see the registration CTA, reviewers see their queue link, and submitters see a thank-you message, all on the same page.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The guide should add a section explaining how to set the \"Show to\" audience on a block and how to configure signed-in welcome variants for reviewers and submitters.",
+          "why_use_it": "Sites serve multiple audiences at once — prospective submitters, active reviewers, accepted speakers, and anonymous visitors — but a single set of blocks shown to everyone forces you to write generic copy or build separate pages. Audience targeting lets you tailor each block and the signed-in welcome message to exactly who is looking at it, so every visitor sees content that is relevant to their role without any extra pages or portals.",
+          "at": "2026-12-23T14:12:22.017Z"
+        }
+      },
+      "product": "platform",
+      "related": [
+        "/site/site-builder",
+        "/site/program-site"
+      ],
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#6407"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
+    },
+    {
+      "id": "build-registration-approval-receipt-crm-fixes",
+      "title": "Registration approvals, receipts, CRM rules and live sign-up: multiple fixes in Build",
+      "summary": "Several issues in the Build registration and CRM flows are resolved. **Approval** now sends approved-for-paid-ticket registrants a link to pay, and waiting-list registrants no longer see a message saying they are registered. **Receipts** print upright, open in their own window, are named after the receipt, and show **Invoice** while a balance is owed. **CRM rules** preview the effect of a change before it is saved, and the history log names what changed. **Vouchers** declined for the wrong account now say which address is signed in and offer a way to switch. Company **credit and tax certificates** are restricted to people who manage that company's record. Live-session sign-up waits until the email address is verified. Keyboard focus moves to a sensible place after removing a code or a credit.",
+      "article": "/registration/approvals",
+      "related": [
+        "/registration/orders-and-invoices",
+        "/registration/promo-codes"
+      ],
+      "kind": "fixed",
+      "module": "Program",
+      "features": [
+        "registration",
+        "approvals"
+      ],
+      "availability": "beta",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "event",
+        "path": "Registration → Approvals; Registration → Orders; Build flows"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer",
+        "participant"
+      ],
+      "use_case": "Organizers using Build no longer have to manually chase approved-but-unpaid registrants for payment — the approval email now includes the payment link. Waiting-list registrants get accurate status messages, and receipts print cleanly for finance teams.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "A customer using Build reports that approved registrants are not paying, receipts look wrong, or CRM rule history is unclear.",
+        "who_should_get_it": "Customers using the Build super-user registration flows.",
+        "staff_path": "Build → Registration / Commerce / CRM Sync",
+        "gotchas": "These fixes are in the Build super-user interface only, not the standard Registration module UI.",
+        "talk_track": "Approving someone for a paid ticket now automatically gives them the link to pay. Receipts print correctly and say Invoice until the balance is cleared. CRM rule changes show a preview before saving.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "medium",
+          "docs_gap": "The approvals guide should note that approving a registrant for a paid ticket automatically sends them a payment link, and that waiting-list registrants see a distinct status message rather than a confirmation of registration.",
+          "why_use_it": "null",
+          "at": "2026-12-23T19:53:42.306Z"
+        }
+      },
+      "product": "platform",
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-ui-v2#2380"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": "availability:beta",
+      "platform": false
+    },
+    {
+      "id": "awards-site-preview-payment-dates",
+      "title": "Awards Site editor preview shows real payment flow and submission dates",
+      "summary": "The **Site editor** preview for Awards programs now shows the correct payment badge (or no badge for free programs), submission window dates, and open/closed status on every program card — matching what submitters see on the live Site. Previously the preview always showed \"Pay on Submit\", \"Open\", and an empty date range regardless of the program's actual settings.",
+      "article": "/awards/setting-up-your-sessionboard-site",
+      "kind": "fixed",
+      "module": "Awards",
+      "features": [
+        "awards"
+      ],
+      "availability": "add_on",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "org",
+        "path": "Awards → Sites → [Site] → Builder → Programs"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "Awards teams can now trust the Site editor preview to reflect the real payment requirements and submission window before publishing, avoiding surprises for submitters.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "A customer reports that the Site preview showed wrong payment or date info on their Awards program cards.",
+        "who_should_get_it": "Any customer using Awards with a Program Site.",
+        "staff_path": "Awards → Sites → [Site] → Builder",
+        "gotchas": "Fix is automatic for all existing sites — no action needed. Older admin builds ignore the new fields harmlessly.",
+        "talk_track": "The Site editor preview now shows the real payment badge and submission dates, so what you see in the builder is what submitters see on the live site.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The guide should note that the program cards in the Site builder preview reflect live payment flow and submission window dates.",
+          "why_use_it": "null",
+          "at": "2026-12-23T19:56:13.209Z"
+        }
+      },
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-api#6447"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "related": [],
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "product": "platform",
+      "platform": false
+    },
+    {
+      "id": "awards-site-preview-payment-badge-fix",
+      "title": "Awards Site preview: payment badge and submission round now match the real program",
+      "summary": "The **Site** editor preview no longer shows a **Pay on Submit** badge on Awards program cards for free programs. When the program has no payment flow, no badge appears. The preview also uses the program's real submission round and dates instead of a placeholder **Open** round with blank dates.",
+      "article": "/awards/setting-up-your-sessionboard-site",
+      "kind": "fixed",
+      "module": "Awards",
+      "features": [
+        "awards"
+      ],
+      "availability": "add_on",
+      "enable": {
+        "how": "default_on",
+        "path": null
+      },
+      "where": {
+        "scope": "org",
+        "path": "Awards → Sites → Site builder → Preview"
+      },
+      "permissions": [],
+      "audience": [
+        "organizer"
+      ],
+      "use_case": "An organizer previewing their Awards Site before publishing can now trust that the program cards reflect the actual payment setup and submission window — free programs show no payment badge, and the open/closed state and dates match what submitters will see.",
+      "internal": {
+        "cs_action": {
+          "kind": "none",
+          "note": null
+        },
+        "when_to_bring_up": "A customer reports that their Awards Site preview showed 'Pay on Submit' on a free program, or that the submission window showed wrong or blank dates.",
+        "who_should_get_it": "Any customer using Awards with a Site and at least one free program or a program with defined submission rounds.",
+        "staff_path": "Awards → Sites → Site builder → Preview",
+        "gotchas": "The fix requires the matching web-api and web-ui-v2 builds to be deployed for real payment flow and round data to reach the preview; with an older admin build the preview falls back to the 'Open' placeholder without the erroneous badge.",
+        "talk_track": "The Site preview now shows exactly what submitters will see — no payment badge on free programs, and the real submission window dates.",
+        "draft": {
+          "by": "release-intake",
+          "model": "claude-sonnet-4-6",
+          "confidence": "high",
+          "docs_gap": "The guide should note that the Site builder preview reflects the program's actual payment flow and submission round dates, and that free programs display no payment badge.",
+          "why_use_it": null,
+          "at": "2026-12-23T19:57:20.077Z"
+        }
+      },
+      "product": "platform",
+      "related": [
+        "/awards/awards-pricing-payments-invoices",
+        "/awards/getting-started"
+      ],
+      "shipped": {
+        "prs": [
+          "lennd/sessionboard-web-org-portal#501"
+        ],
+        "docs_only": false,
+        "pending": null,
+        "live": {
+          "us": null,
+          "eu": null,
+          "me": null
+        },
+        "announced_at": null,
+        "emailed_at": null
+      },
+      "ideas": [],
+      "media": [],
+      "gated": null,
+      "platform": false
     }
   ]
 }
