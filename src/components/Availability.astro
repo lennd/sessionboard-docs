@@ -16,7 +16,8 @@
  * personalise it ("On for this event") the way IfFeature is personalised.
  */
 import contract from '../data/product-contract.json';
-import { AVAILABILITY, ENABLE_HOW, featureFacts } from '../lib/release-notes.mjs';
+import { AVAILABILITY } from '../lib/release-notes.mjs';
+import { availabilityFacts, SESSIONBOARD_ENABLES_TEXT } from '../lib/availability.mjs';
 
 interface Props {
   features: string[];
@@ -29,44 +30,12 @@ interface Props {
   included_with?: string;
 }
 
-const { features = [], where, availability, cs_enabled, enable_path, included_with, permissions = [] } = Astro.props;
-
-const RANK: Record<string, number> = { everyone: 0, preview: 1, on_request: 2, beta: 3, limited_release: 4, add_on: 5, enterprise: 6 };
-const facts = features.map((f) => featureFacts(f, contract));
-
-// Most restrictive wins when an article spans several features.
-const derivedAvailability = facts.reduce<string>((acc, f) => (RANK[f.availability] > RANK[acc] ? f.availability : acc), 'everyone');
-const avail = availability || derivedAvailability;
-
-const scopes = new Set<string>();
-for (const f of facts) for (const s of f.scopes) scopes.add(s);
-const derivedWhere = scopes.size === 2 ? 'both' : scopes.size === 1 ? [...scopes][0] : null;
-const scope = where || derivedWhere;
-const scopeLabel = { org: 'Organization', event: 'Event', both: 'Organization and event' }[scope as string] || null;
-
-const enableHow = facts.find((f) => f.availability === avail)?.enable_how || (avail === 'everyone' ? 'default_on' : 'csm');
-// Included with another product (Contracts with CRM, GA 2026-10-28): it is on
-// wherever that product is on, so the add-on / CSM wording would be wrong.
-const includedName = included_with
-  ? (contract.featureNames as Record<string, string>)[included_with] || included_with
-  : null;
-const INCLUDED_LINKS: Record<string, string> = { crm: '/speaker-crm/overview' };
-const includedHref = included_with ? INCLUDED_LINKS[included_with] : undefined;
-const sessionboardEnables = includedName ? false : cs_enabled ?? ['beta', 'on_request', 'add_on', 'limited_release', 'enterprise'].includes(avail);
-
-const names = facts.map((f) => f.name);
-// "Settings · Update" exists at both scopes; qualify so the two read differently.
-const SCOPE_WORD: Record<string, string> = { org: 'Organization', event: 'Event' };
-const permissionNames = [
-  ...new Set(
-    permissions.map((p) => {
-      const name = (contract.permissionNames as Record<string, string>)[p] || p;
-      const sc = ((contract.permissionScopes as Record<string, string[]>)[p] || [])[0];
-      return sc && SCOPE_WORD[sc] ? `${SCOPE_WORD[sc]} ${name}` : name;
-    }),
-  ),
-];
-const show = features.length > 0 || where || availability || enable_path || included_with || permissions.length > 0;
+const { features = [], included_with } = Astro.props;
+// Shared with the Ask index (scripts/build-help-index.mjs), so Ask answers
+// "how do I turn it on?" from exactly what this box shows.
+const f = availabilityFacts(Astro.props, contract);
+const show = !!f;
+const { avail, names, scopeLabel, includedName, includedHref, includedSub, turnOn, sessionboardEnables, permissionNames } = f ?? {};
 ---
 
 {show && (
@@ -79,7 +48,7 @@ const show = features.length > 0 || where || availability || enable_path || incl
             <strong>Included with {includedName}</strong>
             {names.length > 0 && <span class="sb-availability-names"> · {names.join(', ')}</span>}
             <span class="sb-availability-sub">
-              {enable_path ? `Comes with ${includedName}; nothing extra to buy.` : `Every organization with ${includedName} has it; nothing extra to buy.`}
+              {includedSub}
               {includedHref && <> <a href={includedHref}>About {includedName}</a></>}
             </span>
           </dd>
@@ -100,10 +69,10 @@ const show = features.length > 0 || where || availability || enable_path || incl
       <div>
         <dt>Turn it on</dt>
         <dd>
-          {enable_path ? enable_path : includedName ? `On whenever ${includedName} is on — nothing to turn on` : ENABLE_HOW[enableHow]}
+          {turnOn}
           {sessionboardEnables && (
             <span class="sb-availability-sub">
-              Sessionboard turns this on for you — ask your Customer Success Manager.
+              {SESSIONBOARD_ENABLES_TEXT}
             </span>
           )}
         </dd>

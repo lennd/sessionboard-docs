@@ -35,6 +35,7 @@ import { isSignedInOnlySlug, isStaffOnlySlug } from '../src/lib/staff-only.mjs';
 import { ACADEMY_SLUG, academyOpen } from '../src/lib/academy.mjs';
 import { buildChunks, splitSections } from '../src/lib/help-index-chunks.mjs';
 import { PLATFORM, deployedSuites, keepEntry, suiteForId } from '../src/lib/suites.mjs';
+import { availabilityFacts, availabilityText } from '../src/lib/availability.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DOCS = join(ROOT, 'src', 'content', 'docs');
@@ -49,6 +50,31 @@ const markerSpec = JSON.parse(
 ).specVersion;
 
 const CHECK_ONLY = process.argv.includes('--check');
+
+const contract = JSON.parse(readFileSync(join(ROOT, 'src', 'data', 'product-contract.json'), 'utf8'));
+
+/**
+ * The availability box (src/components/Availability.astro) renders under the
+ * title, outside sl-markdown-content, so the body never carries it. Index it
+ * as its own chunk so Ask can answer "how do I get X turned on?".
+ */
+function availabilityChunk(front, title) {
+  const bool = (v) => (v === 'true' ? true : v === 'false' ? false : undefined);
+  const facts = availabilityFacts(
+    {
+      features: front.features ?? [],
+      where: front.where,
+      availability: front.availability,
+      cs_enabled: bool(front.cs_enabled),
+      enable_path: front.enable_path,
+      included_with: front.included_with,
+      permissions: front.permissions ?? [],
+    },
+    contract,
+  );
+  const text = availabilityText(facts, title);
+  return text ? { anchor: null, headingPath: [title, 'Availability'], text } : null;
+}
 
 /** Shape of this artifact. web-api refuses an index version it does not know. */
 const INDEX_VERSION = 1;
@@ -251,6 +277,9 @@ for (const file of walk(DOCS).sort()) {
     chunks = [{ anchor: null, headingPath: [title], text: fallback }];
   }
 
+  const availability = availabilityChunk(front, title);
+  if (availability) chunks = [availability, ...chunks];
+
   chunks = chunks.map((chunk) => ({
     ...chunk,
     canonicalUrl: canonical(slug, chunk.anchor),
@@ -273,6 +302,8 @@ for (const file of walk(DOCS).sort()) {
         // Only for a self-serve suite, so Platform articles hash as before.
         ...(suite !== PLATFORM ? { suite } : {}),
         bodyHtml,
+        // Only when present, so articles without the box hash as before.
+        ...(availability ? { availability: availability.text } : {}),
       }),
     )
     .digest('hex');
